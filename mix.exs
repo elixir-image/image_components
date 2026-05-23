@@ -8,7 +8,7 @@ defmodule Image.Components.MixProject do
     [
       app: :image_components,
       version: @version,
-      elixir: "~> 1.15",
+      elixir: "~> 1.17",
       description:
         "Phoenix.Component wrappers and per-CDN URL builders that project a canonical " <>
           "Image.Plug.Pipeline IR onto Cloudflare, Cloudinary, imgix, and ImageKit URL grammars.",
@@ -28,43 +28,14 @@ defmodule Image.Components.MixProject do
   defp deps do
     [
       {:phoenix_live_view, "~> 1.1"},
-      image_dep_with_path("image_plug", "~> 0.1"),
+      {:image_plug, "~> 0.1"},
+      {:image, "~> 0.67"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
-
-      # Test-only — round-trip property tests + live-CDN HTTP checks.
-      # See test/image/components/{property_test,live_cdn_test}.exs.
       {:stream_data, "~> 1.1", only: :test},
-      {:req, "~> 0.5", only: :test},
-
-      # `:image` is pulled transitively by `:image_plug`. We declare
-      # it explicitly so the sibling-checkout override (when there's
-      # an `../image/` directory) wins over the Hex resolution. The
-      # test suite uses `Image.from_binary/1` to verify response
-      # dimensions on live-CDN fetches; without that consumer-side
-      # use, this dep wouldn't need to be declared at all.
-      image_dep_with_path("image", "~> 0.67")
+      {:req, "~> 0.5", only: :test}
     ]
   end
 
-  # In a sibling-checkout dev layout, prefer the on-disk path
-  # override; otherwise fall back to the published Hex version.
-  # Mirrors the helper in `image_playground/mix.exs`.
-  defp image_dep_with_path(name, version, extra_options \\ []) do
-    base =
-      if File.exists?(Path.join(__DIR__, "../#{name}/mix.exs")) do
-        [path: "../#{name}", override: true]
-      else
-        version
-      end
-
-    case base do
-      list when is_list(list) -> {String.to_atom(name), Keyword.merge(list, extra_options)}
-      version_string -> {String.to_atom(name), version_string, extra_options} |> normalise_dep()
-    end
-  end
-
-  defp normalise_dep({name, version, []}), do: {name, version}
-  defp normalise_dep({name, version, opts}), do: {name, version, opts}
 
   defp package do
     [

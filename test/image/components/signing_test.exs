@@ -57,7 +57,7 @@ defmodule Image.Components.SigningTest do
       # so a signature emitted here verifies on the back-end.
       path = "/cdn-cgi/image/width=200/photo.jpg"
       url = Signing.sign(path, ["test_key"])
-      <<_::binary-size(byte_size(path)), "?sig=", hex::binary-size(64)>> = url
+      <<_::binary-size(byte_size(^path)), "?sig=", hex::binary-size(64)>> = url
       # Recompute manually and compare.
       expected = :crypto.mac(:hmac, :sha256, "test_key", path) |> Base.encode16(case: :lower)
       assert hex == expected
