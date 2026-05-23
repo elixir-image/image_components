@@ -586,17 +586,18 @@ defmodule Image.Components.URL do
     |> cl_opt_unless_default("dpr", r.dpr, 1)
     |> cl_opt_unless_default("c", cloudinary_fit(r.fit), "fit")
     |> cl_opt_unless_default("g", cloudinary_gravity(r.gravity), "center")
-    # `z_<float>` matches the new Cloudinary URL parser in
-    # image_plug; face-zoom in `[0, 1]`. Only meaningful with
-    # `g_face` but emitted regardless to mirror the IR.
-    |> cl_opt_unless_default("z", cloudinary_face_zoom(r.face_zoom), nil)
+    # `z_<float>` is only valid in Cloudinary's URL grammar when
+    # paired with `g_face` — emitting `z_` alone causes the parser
+    # to treat the rest of the path as malformed and return
+    # `source_not_found`. Gate on gravity to avoid that.
+    |> cl_opt_unless_default("z", cloudinary_face_zoom(r.gravity, r.face_zoom), nil)
   end
 
-  defp cloudinary_face_zoom(z) when is_number(z) and z > 0.0 do
+  defp cloudinary_face_zoom(:face, z) when is_number(z) and z > 0.0 do
     :erlang.float_to_binary(z * 1.0, [:compact, decimals: 4])
   end
 
-  defp cloudinary_face_zoom(_), do: nil
+  defp cloudinary_face_zoom(_gravity, _z), do: nil
 
   defp cloudinary_fit(:contain), do: "fit"
   defp cloudinary_fit(:cover), do: "fill"

@@ -132,6 +132,15 @@ defmodule Image.Components.URLTest do
       refute url =~ "facepad"
       refute url =~ "face-zoom"
     end
+
+    test "Cloudinary drops z_ when gravity is not :face — regression: bare z_ caused source_not_found" do
+      pipeline = %Pipeline{
+        ops: [%Ops.Resize{width: 400, fit: :cover, gravity: :auto, face_zoom: 0.7}],
+        output: nil
+      }
+
+      refute URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "z_"
+    end
   end
 
   describe "vignette is expressible only in Cloudinary's URL grammar" do
