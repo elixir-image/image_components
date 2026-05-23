@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.1.1] — 2026-06-23
+
+### Bug Fixes
+
+* Don't emit `g_face` parameter when focus is not `face`.
+
 ## [v0.1.0] — 2026-06-23
 
 Phoenix.Component wrappers and per-CDN URL builders for the [`elixir-image`](https://github.com/elixir-image) ecosystem. Same canonical `Image.Plug.Pipeline` IR drives every URL grammar, so a single attribute set yields equivalent URLs across providers — modulo each CDN's grammar gaps.
