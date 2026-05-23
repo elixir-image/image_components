@@ -176,7 +176,8 @@ defmodule Image.Components.IIIFComponentTest do
           source_height: 512
         )
 
-      assert html =~ "https://iiif.wellcomecollection.org/image/x.jpg/0,0,512,512/512,512/0/default.jpg"
+      assert html =~
+               "https://iiif.wellcomecollection.org/image/x.jpg/0,0,512,512/512,512/0/default.jpg"
     end
   end
 
@@ -190,7 +191,10 @@ defmodule Image.Components.IIIFComponentTest do
         )
 
       assert html =~ ~s(<div )
-      assert html =~ ~s(data-iiif-info-url="https://iiif.example.org/iiif/3/portrait.jpg/info.json")
+
+      assert html =~
+               ~s(data-iiif-info-url="https://iiif.example.org/iiif/3/portrait.jpg/info.json")
+
       assert html =~ ~s(data-iiif-viewer="openseadragon")
       assert html =~ ~s(<img )
     end

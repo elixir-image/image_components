@@ -29,9 +29,11 @@ defmodule Image.Components.Signing.ImageKitTest do
     test "wire format: HMAC-SHA1 over the path-and-query (after ik-t added)" do
       url = ImageKit.sign("/demo/cat.jpg", ["secret"])
       [sig] = Regex.run(~r/\?ik-s=([0-9a-f]+)$/, url, capture: :all_but_first)
+
       expected =
         :crypto.mac(:hmac, :sha, "secret", "/demo/cat.jpg")
         |> Base.encode16(case: :lower)
+
       assert sig == expected
     end
 

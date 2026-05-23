@@ -37,11 +37,13 @@ defmodule Image.Components.RoundTripTest do
   # invariant).
 
   defp resize_generator(provider) do
-    gen all width <- one_of([constant(nil), integer(50..2000)]),
-            height <- one_of([constant(nil), integer(50..2000)]),
-            fit <- non_default_fit(provider),
-            gravity <- non_default_gravity(provider),
-            dpr <- integer(1..3) do
+    gen all(
+          width <- one_of([constant(nil), integer(50..2000)]),
+          height <- one_of([constant(nil), integer(50..2000)]),
+          fit <- non_default_fit(provider),
+          gravity <- non_default_gravity(provider),
+          dpr <- integer(1..3)
+        ) do
       %Ops.Resize{
         width: width,
         height: height,
@@ -72,8 +74,10 @@ defmodule Image.Components.RoundTripTest do
   end
 
   defp format_generator do
-    gen all type <- member_of([:auto, :jpeg, :png, :webp, :avif]),
-            quality <- integer(1..100) do
+    gen all(
+          type <- member_of([:auto, :jpeg, :png, :webp, :avif]),
+          quality <- integer(1..100)
+        ) do
       %Ops.Format{
         type: type,
         quality: quality,
@@ -86,8 +90,10 @@ defmodule Image.Components.RoundTripTest do
 
   describe "Cloudflare" do
     property "Resize round-trips" do
-      check all resize <- resize_generator(:cloudflare),
-                output <- format_generator() do
+      check all(
+              resize <- resize_generator(:cloudflare),
+              output <- format_generator()
+            ) do
         pipeline = %Pipeline{ops: [resize], output: output}
 
         url = URL.cloudflare(pipeline, source_path: "/x.jpg")
@@ -98,7 +104,7 @@ defmodule Image.Components.RoundTripTest do
     end
 
     property "Blur round-trips" do
-      check all sigma <- float(min: 0.5, max: 20.0) do
+      check all(sigma <- float(min: 0.5, max: 20.0)) do
         pipeline = %Pipeline{ops: [%Ops.Blur{sigma: sigma}], output: nil}
         url = URL.cloudflare(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_cloudflare(url)
@@ -114,8 +120,10 @@ defmodule Image.Components.RoundTripTest do
 
   describe "Cloudinary" do
     property "Resize round-trips" do
-      check all resize <- resize_generator(:cloudinary),
-                output <- format_generator() do
+      check all(
+              resize <- resize_generator(:cloudinary),
+              output <- format_generator()
+            ) do
         pipeline = %Pipeline{ops: [resize], output: output}
 
         url = URL.cloudinary(pipeline, source_path: "/x.jpg")
@@ -126,7 +134,7 @@ defmodule Image.Components.RoundTripTest do
     end
 
     property "Vignette round-trips" do
-      check all strength <- float(min: 0.05, max: 1.0) do
+      check all(strength <- float(min: 0.05, max: 1.0)) do
         pipeline = %Pipeline{ops: [%Ops.Vignette{strength: strength}], output: nil}
         url = URL.cloudinary(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_cloudinary(url)
@@ -141,8 +149,10 @@ defmodule Image.Components.RoundTripTest do
 
   describe "imgix" do
     property "Resize round-trips" do
-      check all resize <- resize_generator(:imgix),
-                output <- format_generator() do
+      check all(
+              resize <- resize_generator(:imgix),
+              output <- format_generator()
+            ) do
         pipeline = %Pipeline{ops: [resize], output: output}
 
         url = URL.imgix(pipeline, source_path: "/x.jpg")
@@ -153,8 +163,10 @@ defmodule Image.Components.RoundTripTest do
     end
 
     property "Adjust round-trips" do
-      check all brightness <- float(min: 0.5, max: 1.99),
-                contrast <- float(min: 0.5, max: 1.99) do
+      check all(
+              brightness <- float(min: 0.5, max: 1.99),
+              contrast <- float(min: 0.5, max: 1.99)
+            ) do
         adjust = %Ops.Adjust{
           brightness: brightness,
           contrast: contrast,
@@ -174,8 +186,10 @@ defmodule Image.Components.RoundTripTest do
 
   describe "ImageKit" do
     property "Resize (no adjust ops — ImageKit drops them) round-trips" do
-      check all resize <- resize_generator(:imagekit),
-                output <- format_generator() do
+      check all(
+              resize <- resize_generator(:imagekit),
+              output <- format_generator()
+            ) do
         pipeline = %Pipeline{ops: [resize], output: output}
 
         url = URL.imagekit(pipeline, source_path: "/x.jpg")

@@ -98,7 +98,8 @@ defmodule Image.Components.CrossSdkTest do
         output: nil
       }
 
-      ours = URL.cloudinary(pipeline, source_path: "/portrait.jpg", host: "https://res.cloudinary.com")
+      ours =
+        URL.cloudinary(pipeline, source_path: "/portrait.jpg", host: "https://res.cloudinary.com")
 
       theirs =
         sdk_url("cloudinary", "/portrait.jpg", %{

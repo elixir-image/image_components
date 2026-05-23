@@ -205,11 +205,13 @@ defmodule Image.Components.IIIFTest do
 
   describe "properties" do
     property "every URL has exactly 5 segments after the prefix" do
-      check all width <- one_of([constant(nil), integer(50..2000)]),
-                height <- one_of([constant(nil), integer(50..2000)]),
-                rotate <- integer(0..360),
-                upscale? <- boolean(),
-                format <- member_of([:auto, :jpeg, :png, :webp, :avif, :tiff, :jp2]) do
+      check all(
+              width <- one_of([constant(nil), integer(50..2000)]),
+              height <- one_of([constant(nil), integer(50..2000)]),
+              rotate <- integer(0..360),
+              upscale? <- boolean(),
+              format <- member_of([:auto, :jpeg, :png, :webp, :avif, :tiff, :jp2])
+            ) do
         pipeline = %Pipeline{
           ops: [
             %Ops.Resize{width: width, height: height, fit: :contain, upscale?: upscale?},
@@ -228,12 +230,15 @@ defmodule Image.Components.IIIFTest do
     end
 
     property "identifier always lands at the right position" do
-      check all path <- one_of([
+      check all(
+              path <-
+                one_of([
                   constant("/cat.jpg"),
                   constant("/sub/cat.jpg"),
                   constant("/sub dir/cat&dog.jpg"),
                   constant("/01234.tif")
-                ]) do
+                ])
+            ) do
         url = URL.iiif(%Pipeline{ops: [], output: nil}, source_path: path)
 
         # The identifier is the third segment (`iiif`, `3`, identifier).

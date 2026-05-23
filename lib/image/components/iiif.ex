@@ -141,33 +141,34 @@ defmodule Image.Components.IIIF do
     (viewer).
 
   """
-  attr :src, :string, required: true
-  attr :host, :string, default: ""
-  attr :iiif_prefix, :string, default: "/iiif/3"
-  attr :mode, :atom, values: [:static, :tiles, :viewer], default: :static
+  attr(:src, :string, required: true)
+  attr(:host, :string, default: "")
+  attr(:iiif_prefix, :string, default: "/iiif/3")
+  attr(:mode, :atom, values: [:static, :tiles, :viewer], default: :static)
 
   # Static-mode attrs (shared with <.image>).
-  attr :width, :integer, default: nil
-  attr :height, :integer, default: nil
-  attr :fit, :atom, default: nil
-  attr :region, :any, default: nil
-  attr :iiif_quality, :atom, values: [:default, :color, :gray, :bitonal, nil], default: nil
-  attr :format, :atom, default: nil
-  attr :iiif_format, :atom, default: :jpeg
+  attr(:width, :integer, default: nil)
+  attr(:height, :integer, default: nil)
+  attr(:fit, :atom, default: nil)
+  attr(:region, :any, default: nil)
+  attr(:iiif_quality, :atom, values: [:default, :color, :gray, :bitonal, nil], default: nil)
+  attr(:format, :atom, default: nil)
+  attr(:iiif_format, :atom, default: :jpeg)
 
   # Tiles-mode attrs.
-  attr :source_width, :integer, default: nil
-  attr :source_height, :integer, default: nil
-  attr :tile_width, :integer, default: 512
-  attr :tile_height, :integer, default: nil
-  attr :scale_factor, :integer, default: 1
+  attr(:source_width, :integer, default: nil)
+  attr(:source_height, :integer, default: nil)
+  attr(:tile_width, :integer, default: 512)
+  attr(:tile_height, :integer, default: nil)
+  attr(:scale_factor, :integer, default: 1)
 
   # Viewer-mode attrs.
-  attr :viewer, :atom, default: :openseadragon
-  attr :fallback_size, :integer, default: 800
+  attr(:viewer, :atom, default: :openseadragon)
+  attr(:fallback_size, :integer, default: 800)
 
-  attr :rest, :global,
+  attr(:rest, :global,
     include: ~w(alt class id loading decoding fetchpriority phx-hook phx-update style)
+  )
 
   def iiif(%{mode: :static} = assigns), do: render_static(assigns)
   def iiif(%{mode: :tiles} = assigns), do: render_tiles(assigns)
@@ -179,7 +180,9 @@ defmodule Image.Components.IIIF do
     pipeline = build_static_pipeline(assigns)
 
     assigns =
-      assign(assigns, :__src,
+      assign(
+        assigns,
+        :__src,
         URL.iiif(pipeline,
           source_path: assigns.src,
           host: assigns.host,
@@ -399,7 +402,7 @@ defmodule Image.Components.IIIF do
 
     fallback_pipeline = %Pipeline{
       ops: [%Ops.Resize{width: fallback_size, upscale?: false}],
-      output: nil
+      output: %Ops.Format{}
     }
 
     fallback_url =

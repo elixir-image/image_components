@@ -39,9 +39,11 @@ defmodule Image.Components.Signing.ImgixTest do
     test "wire format: HMAC-SHA256 over (key <> path)" do
       url = Imgix.sign("/cat.jpg?w=200", ["secret"])
       [sig] = Regex.run(~r/&s=([0-9a-f]+)$/, url, capture: :all_but_first)
+
       expected =
         :crypto.mac(:hmac, :sha256, "secret", "secret/cat.jpg?w=200")
         |> Base.encode16(case: :lower)
+
       assert sig == expected
     end
   end

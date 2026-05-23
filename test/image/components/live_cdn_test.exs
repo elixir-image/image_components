@@ -53,7 +53,9 @@ defmodule Image.Components.LiveCdnTest do
         output: %Ops.Format{type: :jpeg, quality: 75}
       }
 
-      url = URL.cloudinary(pipeline, source_path: @source, host: @host, cloudinary_account: "demo")
+      url =
+        URL.cloudinary(pipeline, source_path: @source, host: @host, cloudinary_account: "demo")
+
       {:ok, image, content_type} = fetch_image(url)
 
       assert content_type =~ ~r{^image/}
@@ -69,7 +71,9 @@ defmodule Image.Components.LiveCdnTest do
         output: %Ops.Format{type: :jpeg, quality: 75}
       }
 
-      url = URL.cloudinary(pipeline, source_path: @source, host: @host, cloudinary_account: "demo")
+      url =
+        URL.cloudinary(pipeline, source_path: @source, host: @host, cloudinary_account: "demo")
+
       {:ok, image, content_type} = fetch_image(url)
 
       assert content_type =~ ~r{^image/}
@@ -85,7 +89,9 @@ defmodule Image.Components.LiveCdnTest do
         output: %Ops.Format{type: :jpeg, quality: 75}
       }
 
-      url = URL.cloudinary(pipeline, source_path: @source, host: @host, cloudinary_account: "demo")
+      url =
+        URL.cloudinary(pipeline, source_path: @source, host: @host, cloudinary_account: "demo")
+
       {:ok, image, content_type} = fetch_image(url)
 
       assert content_type =~ ~r{^image/}
@@ -251,13 +257,11 @@ defmodule Image.Components.LiveCdnTest do
     height = Image.height(image)
 
     if expected = Keyword.get(expectations, :expected_width) do
-      assert_in_delta width, expected, 2,
-        "expected width near #{expected}, got #{width}"
+      assert_in_delta width, expected, 2, "expected width near #{expected}, got #{width}"
     end
 
     if expected = Keyword.get(expectations, :expected_height) do
-      assert_in_delta height, expected, 2,
-        "expected height near #{expected}, got #{height}"
+      assert_in_delta height, expected, 2, "expected height near #{expected}, got #{height}"
     end
   end
 end

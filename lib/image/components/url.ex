@@ -932,8 +932,11 @@ defmodule Image.Components.URL do
   defp iiif_region(%{__struct__: mod, x: x, y: y, width: w, height: h, units: units})
        when mod == Ops.Crop do
     case units do
-      :percent -> "pct:#{format_iiif_num(x)},#{format_iiif_num(y)},#{format_iiif_num(w)},#{format_iiif_num(h)}"
-      _ -> "#{x},#{y},#{w},#{h}"
+      :percent ->
+        "pct:#{format_iiif_num(x)},#{format_iiif_num(y)},#{format_iiif_num(w)},#{format_iiif_num(h)}"
+
+      _ ->
+        "#{x},#{y},#{w},#{h}"
     end
   end
 
