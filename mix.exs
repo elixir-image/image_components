@@ -66,6 +66,7 @@ defmodule Image.Components.MixProject do
       main: "readme",
       source_url: @source_url,
       source_ref: "v#{@version}",
+      formatters: ["html", "markdown"],
       extras: [
         "README.md",
         "guides/usage.md",
