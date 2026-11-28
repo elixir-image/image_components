@@ -31,7 +31,7 @@ Renders to:
 <picture>
   <source type="image/avif" srcset="/cdn-cgi/image/width=800,fit=cover,format=avif/uploads/cat.jpg" />
   <source type="image/webp" srcset="/cdn-cgi/image/width=800,fit=cover,format=webp/uploads/cat.jpg" />
-  <img src="/cdn-cgi/image/width=800,fit=cover/uploads/cat.jpg" />
+  <img src="/cdn-cgi/image/width=800,fit=cover/uploads/cat.jpg" width="800" />
 </picture>
 ```
 

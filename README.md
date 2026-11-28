@@ -10,28 +10,32 @@ Phoenix.Component wrappers (`<.image>` and `<.picture>`) that emit URLs in the d
 
 Point the `host=` attribute at your real Cloudflare / Cloudinary / imgix / ImageKit account and the URLs `<.image>` produces hit those services directly. There is no Elixir-side image processing in the request path, no proxy server you have to run, and no operational dependency on the rest of the `elixir-image` libraries — just URL string construction in your render template, exactly like every other Phoenix.Component.
 
-## Use it directly with your CDN account
+## Features
 
-```heex
-<.image
-  src="/cat.jpg"
-  provider={:cloudflare}
-  host="https://imagedelivery.net/<your-account-hash>"
-  width={600}
-  fit={:cover}
-  format={:webp}
-  quality={80}
-/>
-```
+* **Five URL grammars** — Cloudflare Images, Cloudinary, imgix, ImageKit and IIIF Image API 3.0, from one attribute set.
 
-That's it — the rendered `<img src="…">` URL is the one Cloudflare Images itself parses and transforms. Same template against any of the four providers; just change `provider=` and `host=`.
+* **`<.image>`, `<.picture>` and `<.iiif>`** — plain HTML output with no JavaScript; `<.picture>` adds per-format `<source>` rows and `<.iiif>` adds tile grids and viewer mounts.
+
+* **Responsive images** — `widths` generates a width-descriptor `srcset` with a default `sizes`, and `width`, `height` and `aspect_ratio` set the `<img>` dimensions so layouts do not shift.
+
+* **Signed URLs** — `sign` signs every emitted URL in the provider's scheme, including the `?sig=` HMAC that `image_plug` verifies.
+
+* **Placeholders** — a blurred placeholder behind the image while it loads, built once with `Image.Components.Placeholder`.
+
+* **Strict Content-Security-Policy support** — with a `nonce`, every bit of CSS the components need goes in a `<style nonce>` element, never an inline `style` attribute.
+
+* **Safe on the render path** — an invalid attribute value is left out of the URL; the components never raise on one.
+
+## Supported Elixir and OTP versions
+
+`image_components` supports **Elixir 1.17** and later on **OTP 26** and later.
 
 ## Installation
 
 ```elixir
 def deps do
   [
-    {:image_components, "~> 0.1"}
+    {:image_components, "~> 0.2"}
   ]
 end
 ```
@@ -72,6 +76,22 @@ end
 ```
 
 The components render plain HTML (`<img>` and `<picture>`); the only "magic" is that `src=` (or each `<source srcset=>`) is built by `Image.Components.URL.<provider>/2`. There is no JavaScript and no LiveView-specific behaviour.
+
+## Use it directly with your CDN account
+
+```heex
+<.image
+  src="/cat.jpg"
+  provider={:cloudflare}
+  host="https://imagedelivery.net/<your-account-hash>"
+  width={600}
+  fit={:cover}
+  format={:webp}
+  quality={80}
+/>
+```
+
+That's it — the rendered `<img src="…">` URL is the one Cloudflare Images itself parses and transforms. Same template against any of the four providers; just change `provider=` and `host=`.
 
 ## Required configuration per provider
 
@@ -194,23 +214,15 @@ URL.cloudflare(pipeline, source_path: "/cat.jpg", host: "/img")
 
 ## Provider semantic differences
 
-Adjust effects (`brightness`, `contrast`, `saturation`, `gamma`)
-have one IR — multipliers where `1.0` = no change — but the four
-CDNs encode them differently:
+Adjust effects (`brightness`, `contrast`, `saturation`, `gamma`) have one IR — multipliers where `1.0` = no change — but the four CDNs encode them differently:
 
 * **Cloudflare** takes the raw multiplier directly: `contrast=1.4`.
-* **Cloudinary** and **imgix** take centred percentages in
-  `-100..100`: `e_contrast:40` / `con=40` (both equivalent to
-  `1.4`).
-* **ImageKit** has no parameterised brightness/contrast/saturation/
-  gamma in its URL grammar — only an unparameterised `e-contrast`
-  toggle. The IR multiplier cannot be faithfully expressed and is
-  silently dropped. No approximation is performed; the resulting
-  URL is what ImageKit can carry.
 
-Similarly: `vignette` survives only into Cloudinary
-(`e_vignette:N`); `tint` survives only into imgix
-(`monochrome=<hex>`). The other CDNs drop these silently.
+* **Cloudinary** and **imgix** take centred percentages in `-100..100`: `e_contrast:40` / `con=40` (both equivalent to `1.4`).
+
+* **ImageKit** has no parameterised brightness/contrast/saturation/gamma in its URL grammar — only an unparameterised `e-contrast` toggle. The IR multiplier cannot be faithfully expressed and is silently dropped. No approximation is performed; the resulting URL is what ImageKit can carry.
+
+Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` survives only into imgix (`monochrome=<hex>`). The other CDNs drop these silently.
 
 ## Provider feature gaps
 
@@ -328,7 +340,7 @@ When the new CDN's URL grammar can't faithfully express an IR op, drop it silent
 
 If your new CDN warrants two-way compatibility (URL parsing as well as URL building) so the in-process `image_plug` can serve it during development, the parser side lives in [`image_plug`](https://hex.pm/packages/image_plug) — see its provider modules for examples of the inverse mapping.
 
-## Guides
+## Documentation
 
 * [Usage](https://hexdocs.pm/image_components/usage.html) — `<.image>` and `<.picture>` walk-through, host/mount configuration, face-aware crops, per-CDN encoding of adjust effects, vignette and tint, `<.picture>` content negotiation, pre-computing pipelines.
 
@@ -339,6 +351,8 @@ If your new CDN warrants two-way compatibility (URL parsing as well as URL build
 * [Local server in dev, native CDN in prod](https://hexdocs.pm/image_components/environments.html) — recipe for running an in-process `image_plug` in development and test, then pointing at the real Cloudflare / Cloudinary / imgix / ImageKit edge in production.
 
 For source resolution (file vs HTTP vs S3 vs custom), see [`image_plug`'s sources guide](https://hexdocs.pm/image_plug/sources.html).
+
+The full API reference is on [HexDocs](https://hexdocs.pm/image_components).
 
 ## Testing
 
@@ -352,14 +366,14 @@ The test suite has three layers, each at a different point on the speed/coverage
 
 For the cross-SDK suite, install the Node helper deps once:
 
-```sh
+```bash
 cd test/support/cross_sdk && npm install
 mix test --include cross_sdk
 ```
 
 Run all three layers together:
 
-```sh
+```bash
 mix test --include cross_sdk --include live_cdn
 ```
 
@@ -373,4 +387,4 @@ The shape of this library — the multi-CDN URL projector, the `<.image>` / `<.p
 
 ## License
 
-Apache-2.0.
+Apache-2.0; see [LICENSE.md](https://github.com/elixir-image/image_components/blob/v0.2.0/LICENSE.md).

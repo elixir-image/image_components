@@ -1,6 +1,6 @@
 # Usage
 
-A practical walk-through of `<.image>` and `<.picture>` and the four URL builders that back them. For an overview of what the library does and the per-CDN feature gap table, see the [README](../README.md).
+A practical walk-through of `<.image>` and `<.picture>` and the URL builders that back them. For an overview of what the library does and the per-CDN feature gap table, see the [README](../README.md).
 
 ## The two components
 
@@ -57,7 +57,7 @@ The IR is the contract — the four URL builders project it to URLs; the four `i
 
 ## Choosing a provider
 
-`provider` is required and accepts one of `:cloudflare`, `:cloudinary`, `:imgix`, `:imagekit`. The four URL grammars are very different, but `Image.Components` papers over those differences: the same component call works against any of them.
+`provider` is required and accepts one of `:cloudflare`, `:cloudinary`, `:imgix`, `:imagekit`, or `:iiif` (see the [IIIF guide](iiif.md)). The URL grammars are very different, but `Image.Components` papers over those differences: the same component call works against any of them.
 
 ```heex
 <.image src="/cat.jpg" provider={:cloudflare} width={600} fit={:cover} />
@@ -196,6 +196,20 @@ pipeline =
 ```
 
 `build_pipeline/1` is what `<.image>` and `<.picture>` use internally. It's hidden from ExDoc because it's not part of the stable public API surface, but it's useful for callers that want the same attr-map → IR translation.
+
+## Beyond transforms
+
+Both components also take attributes that shape the HTML around the URL rather than the transform itself:
+
+* **`widths` and `sizes`** — a generated width-descriptor `srcset`; see [responsive patterns](responsive.md).
+
+* **`aspect_ratio`** — fills in the `<img>`'s missing `width` or `height` so the layout does not shift.
+
+* **`sign` and `sign_expires_at`** — signed URLs for a public `image_plug` endpoint; see the README's "Signed URLs" section.
+
+* **`source_prefix`** — strips a leading path such as `/uploads` from `src`; see [the environments guide](environments.md).
+
+* **`placeholder` and `nonce`** — a blurred placeholder while the image loads, CSP-safe with a nonce; see `Image.Components.Placeholder`.
 
 ## See also
 

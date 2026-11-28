@@ -1,7 +1,7 @@
 defmodule Image.Components.MixProject do
   use Mix.Project
 
-  @version "0.1.1"
+  @version "0.2.0"
   @source_url "https://github.com/elixir-image/image_components"
 
   def project do
@@ -11,7 +11,7 @@ defmodule Image.Components.MixProject do
       elixir: "~> 1.17",
       description:
         "Phoenix.Component wrappers and per-CDN URL builders that project a canonical " <>
-          "Image.Plug.Pipeline IR onto Cloudflare, Cloudinary, imgix, and ImageKit URL grammars.",
+          "Image.Plug.Pipeline IR onto Cloudflare, Cloudinary, imgix, ImageKit and IIIF URL grammars.",
       package: package(),
       docs: docs(),
       deps: deps(),
@@ -56,6 +56,7 @@ defmodule Image.Components.MixProject do
       licenses: ["Apache-2.0"],
       links: %{
         "GitHub" => @source_url,
+        "README" => "#{@source_url}/blob/v#{@version}/README.md",
         "Changelog" => "#{@source_url}/blob/v#{@version}/CHANGELOG.md"
       },
       files: ~w(lib guides mix.exs README.md CHANGELOG.md LICENSE.md)

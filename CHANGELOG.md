@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [v0.2.0] — Unreleased
+## [v0.2.0] — 2026-11-28
 
 ### Features
 
@@ -16,9 +16,9 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * New `placeholder` and `nonce` attributes show a blurred placeholder behind the `<img>`, through a `<style nonce>` element when a nonce is given; `Image.Components.Placeholder` builds one from an image or a BlurHash.
 
-* Requires `image ~> 0.74`, whose `Image.Blurhash.decode/3` returns an `%Image.Error{}` for every invalid hash.
-
 * New `nonce` attribute on `<.iiif>` moves the `:tiles` and `:viewer` sizing CSS into a `<style nonce>` element, for policies that refuse inline `style` attributes.
+
+* Requires `image ~> 0.74`, whose `Image.Blurhash.decode/3` returns an `%Image.Error{}` for every invalid hash.
 
 ### Bug Fixes
 
@@ -32,13 +32,13 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * The README no longer credits a `:fixed | :constrained | :full_width` layout vocabulary, which the components do not have.
 
-## [v0.1.1] — 2026-06-23
+## [v0.1.1] — 2026-05-23
 
 ### Bug Fixes
 
 * The Cloudinary URL builder emits the `z_<n>` face-zoom token only when the gravity is `:face`; elsewhere Cloudinary read the rest of the path as the source and answered `source_not_found`.
 
-## [v0.1.0] — 2026-06-23
+## [v0.1.0] — 2026-05-23
 
 Phoenix.Component wrappers and per-CDN URL builders for the [`elixir-image`](https://github.com/elixir-image) ecosystem. Same canonical `Image.Plug.Pipeline` IR drives every URL grammar, so a single attribute set yields equivalent URLs across providers — modulo each CDN's grammar gaps.
 

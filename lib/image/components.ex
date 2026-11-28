@@ -29,6 +29,14 @@ defmodule Image.Components do
   `<picture>`); the only "magic" is constructing the URL. There
   is no JavaScript and no LiveView-specific behavior.
 
+  Beyond the transform attributes, both components take `widths`
+  and `sizes` for a generated `srcset`, `aspect_ratio` for the
+  `<img>`'s intrinsic size, `sign` for signed URLs, `source_prefix`
+  to strip a leading path from `src`, and `placeholder` with a
+  Content-Security-Policy `nonce` for a blurred placeholder. An
+  attribute value outside its domain is left out of the URL; the
+  components never raise on one.
+
   ## Provider feature gaps
 
   Not every transform is expressible in every CDN's URL grammar.

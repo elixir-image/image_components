@@ -25,7 +25,7 @@ The five positional segments after the identifier are always present — IIIF se
 Renders to:
 
 ```html
-<img src="https://iiif.wellcomecollection.org/image/V0007727.jpg/full/^400,/0/default.jpg" />
+<img src="https://iiif.wellcomecollection.org/image/V0007727.jpg/full/^400,/0/default.jpg" width="400" />
 ```
 
 The `iiif_prefix` here is `"/image"` because Wellcome's server publishes under that prefix; for a vanilla Image API 3.0 server the prefix is typically `"/iiif/3"` (the default).
