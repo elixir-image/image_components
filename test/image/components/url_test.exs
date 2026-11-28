@@ -222,4 +222,72 @@ defmodule Image.Components.URLTest do
                "/my-account/x.jpg"
     end
   end
+
+  describe ":source_prefix" do
+    @resize %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
+    @source "/uploads/site-1/media/cat.jpg"
+
+    test "is removed from the source in every builder" do
+      options = [source_path: @source, source_prefix: "/uploads"]
+
+      assert URL.cloudflare(@resize, options) == "/cdn-cgi/image/width=200/site-1/media/cat.jpg"
+      assert URL.cloudinary(@resize, options) == "/demo/image/upload/w_200/site-1/media/cat.jpg"
+      assert URL.imgix(@resize, options) == "/site-1/media/cat.jpg?w=200"
+      assert URL.imagekit(@resize, options) == "/demo/tr:w-200/site-1/media/cat.jpg"
+
+      assert URL.iiif(@resize, options) ==
+               "/iiif/3/site-1%2Fmedia%2Fcat.jpg/full/^200,/0/default.jpg"
+
+      assert URL.iiif_info_url(options) == "/iiif/3/site-1%2Fmedia%2Fcat.jpg/info.json"
+    end
+
+    test "leading and trailing slashes are not significant" do
+      for prefix <- ["/uploads", "uploads", "/uploads/", "uploads/", "//uploads//"] do
+        assert URL.imgix(@resize, source_path: @source, source_prefix: prefix) ==
+                 "/site-1/media/cat.jpg?w=200"
+      end
+
+      assert URL.imgix(@resize, source_path: "uploads/cat.jpg", source_prefix: "/uploads") ==
+               "/cat.jpg?w=200"
+    end
+
+    test "strips several segments" do
+      assert URL.imgix(@resize, source_path: @source, source_prefix: "/uploads/site-1") ==
+               "/media/cat.jpg?w=200"
+    end
+
+    test "matches whole segments only" do
+      for source <- ["/uploads-old/cat.jpg", "/uploadscat.jpg", "/other/uploads/cat.jpg"] do
+        assert URL.imgix(@resize, source_path: source, source_prefix: "/uploads") ==
+                 "#{source}?w=200"
+      end
+    end
+
+    test "leaves a source that is only the prefix as given" do
+      for source <- ["/uploads", "/uploads/"] do
+        assert URL.imgix(@resize, source_path: source, source_prefix: "/uploads") ==
+                 "#{source}?w=200"
+      end
+    end
+
+    test "an empty or invalid prefix leaves the source as given" do
+      for prefix <- [nil, "", "/", "//", :uploads, :"", 42, ["/uploads"]] do
+        assert URL.imgix(@resize, source_path: @source, source_prefix: prefix) ==
+                 "#{@source}?w=200"
+      end
+    end
+
+    test "the signature covers the stripped URL" do
+      url =
+        URL.cloudflare(@resize,
+          source_path: @source,
+          source_prefix: "/uploads",
+          host: "/img",
+          sign: ["k"]
+        )
+
+      assert String.starts_with?(url, "/img/cdn-cgi/image/width=200/site-1/media/cat.jpg?sig=")
+      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+    end
+  end
 end

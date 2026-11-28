@@ -91,6 +91,10 @@ defmodule Image.Components.IIIF do
 
   * `mode` — `:static` (default), `:tiles`, or `:viewer`.
 
+  * `source_prefix` — a leading path removed from `src` before it
+    becomes the IIIF identifier, in every mode; see
+    `Image.Components.image/1`. Optional.
+
   * `sign` — a non-empty list of secret keys. The static `<img>`,
     every tile URL and the viewer's fallback `<img>` are signed
     with the first key (the `?sig=` HMAC that `Image.Plug.Signing`
@@ -174,6 +178,7 @@ defmodule Image.Components.IIIF do
   attr(:tile_height, :integer, default: nil)
   attr(:scale_factor, :integer, default: 1)
 
+  attr(:source_prefix, :string, default: nil)
   attr(:sign, :list, default: nil)
   attr(:sign_expires_at, :any, default: nil)
 
@@ -202,6 +207,7 @@ defmodule Image.Components.IIIF do
           pipeline,
           [
             source_path: assigns.src,
+            source_prefix: assigns.source_prefix,
             host: assigns.host,
             iiif_prefix: assigns.iiif_prefix,
             iiif_format: assigns.iiif_format
@@ -362,7 +368,7 @@ defmodule Image.Components.IIIF do
   defp build_tile_url(tile, assigns) do
     quality = iiif_quality_token(assigns.iiif_quality)
     format = iiif_format_token(assigns.format || assigns.iiif_format)
-    identifier_path = "#{assigns.host}#{assigns.iiif_prefix}/#{encode_identifier(assigns.src)}"
+    identifier_path = identifier_path(assigns)
 
     region = "#{tile.x},#{tile.y},#{tile.region_w},#{tile.region_h}"
     size = "#{tile.rendered_w},#{tile.rendered_h}"
@@ -391,12 +397,19 @@ defmodule Image.Components.IIIF do
   defp iiif_format_token(:jp2), do: "jp2"
   defp iiif_format_token(_), do: "jpg"
 
-  # Strip leading slash, percent-encode embedded slashes — same
-  # rule as the URL builder.
-  defp encode_identifier(path) do
-    path
-    |> String.trim_leading("/")
-    |> URI.encode(&URI.char_unreserved?/1)
+  # `<host><prefix>/<identifier>`, taken from the info.json URL so
+  # that `source_prefix` and identifier encoding are applied
+  # exactly as the URL builder applies them.
+  defp identifier_path(assigns) do
+    info_url =
+      URL.iiif_info_url(
+        source_path: assigns.src,
+        source_prefix: assigns.source_prefix,
+        host: assigns.host,
+        iiif_prefix: assigns.iiif_prefix
+      )
+
+    String.replace_suffix(info_url, "/info.json", "")
   end
 
   defp ceil_div(a, b), do: div(a + b - 1, b)
@@ -418,6 +431,7 @@ defmodule Image.Components.IIIF do
     info_url =
       URL.iiif_info_url(
         source_path: assigns.src,
+        source_prefix: assigns.source_prefix,
         host: assigns.host,
         iiif_prefix: assigns.iiif_prefix
       )
@@ -436,6 +450,7 @@ defmodule Image.Components.IIIF do
         fallback_pipeline,
         [
           source_path: assigns.src,
+          source_prefix: assigns.source_prefix,
           host: assigns.host,
           iiif_prefix: assigns.iiif_prefix,
           iiif_format: assigns.iiif_format

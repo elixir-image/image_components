@@ -280,4 +280,25 @@ defmodule Image.Components.IIIFComponentTest do
       assert html =~ ~s(data-iiif-info-url="/iiif/3/cat.jpg/info.json")
     end
   end
+
+  describe "source_prefix" do
+    test "is stripped from the identifier in every mode" do
+      common = [src: "/uploads/site-1/cat.jpg", source_prefix: "/uploads"]
+
+      static = render_component(&IIIF.iiif/1, common ++ [width: 400])
+      assert static =~ "/iiif/3/site-1%2Fcat.jpg/full/^400,/0/default.jpg"
+
+      tiles =
+        render_component(
+          &IIIF.iiif/1,
+          common ++ [mode: :tiles, source_width: 512, source_height: 512, tile_width: 512]
+        )
+
+      assert tiles =~ ~s(src="/iiif/3/site-1%2Fcat.jpg/0,0,512,512/512,512/0/default.jpg")
+
+      viewer = render_component(&IIIF.iiif/1, common ++ [mode: :viewer])
+      assert viewer =~ ~s(data-iiif-info-url="/iiif/3/site-1%2Fcat.jpg/info.json")
+      refute static <> tiles <> viewer =~ "uploads"
+    end
+  end
 end

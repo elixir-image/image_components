@@ -61,6 +61,14 @@ defmodule Image.Components do
   * `host` — optional URL prefix (e.g. `"https://cdn.example.com"`
     or `"/img"`). Defaults to `""` (relative URL).
 
+  * `source_prefix` — a leading path removed from `src` before it
+    is placed in the URL. With `src="/uploads/site/cat.jpg"` and
+    `source_prefix="/uploads"` the URL carries `/site/cat.jpg`, so
+    an `image_plug` file resolver can be rooted at the uploads
+    directory instead of the whole static folder. Whole path
+    segments only; a `src` that does not start with it is used as
+    given. Optional.
+
   * `width`, `height` — pixel dimensions. They set the transform
     and are emitted as the `<img>`'s `width` and `height`
     attributes, so the browser reserves the space before the image
@@ -189,6 +197,7 @@ defmodule Image.Components do
   # Fallback format extension when `Format.type` is `:auto`. IIIF
   # requires an explicit format in the URL.
   attr(:iiif_format, :atom, default: :jpeg)
+  attr(:source_prefix, :string, default: nil)
   attr(:sign, :list, default: nil)
   attr(:sign_expires_at, :any, default: nil)
   attr(:aspect_ratio, :any, default: nil)
@@ -282,6 +291,7 @@ defmodule Image.Components do
   attr(:imagekit_endpoint, :string, default: "demo")
   attr(:iiif_prefix, :string, default: "/iiif/3")
   attr(:iiif_format, :atom, default: :jpeg)
+  attr(:source_prefix, :string, default: nil)
   attr(:sign, :list, default: nil)
   attr(:sign_expires_at, :any, default: nil)
   attr(:aspect_ratio, :any, default: nil)
@@ -508,6 +518,7 @@ defmodule Image.Components do
   defp url_options(assigns) do
     [
       source_path: assigns.src,
+      source_prefix: assigns[:source_prefix],
       host: assigns.host,
       cloudinary_account: assigns.cloudinary_account,
       imagekit_endpoint: assigns.imagekit_endpoint,

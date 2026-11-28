@@ -313,6 +313,32 @@ defmodule Image.ComponentsTest do
     end
   end
 
+  describe "source_prefix" do
+    test "<.image> strips it from src and every srcset row" do
+      html =
+        image_html(
+          src: "/uploads/site-1/cat.jpg",
+          source_prefix: "/uploads",
+          host: "/img",
+          width: 800,
+          widths: [400]
+        )
+
+      assert html =~ ~s(src="/img/cdn-cgi/image/width=800/site-1/cat.jpg")
+      assert html =~ ~s(srcset="/img/cdn-cgi/image/width=400/site-1/cat.jpg 400w")
+      refute html =~ "uploads"
+    end
+
+    test "<.picture> strips it from every <source> and the fallback" do
+      html =
+        picture_html(src: "/uploads/cat.jpg", source_prefix: "/uploads", formats: [:webp])
+
+      assert html =~ ~s(srcset="/cdn-cgi/image/format=webp/cat.jpg")
+      assert html =~ ~s(src="/cdn-cgi/image/format=auto/cat.jpg")
+      refute html =~ "uploads"
+    end
+  end
+
   describe "picture/1 render" do
     test "emits one <source> per format plus a fallback <img>" do
       html =

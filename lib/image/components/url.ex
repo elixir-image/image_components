@@ -88,6 +88,17 @@ defmodule Image.Components.URL do
     * `:imagekit_endpoint` — ImageKit's per-account endpoint
       segment. Default `\"demo\"`.
 
+    * `:source_prefix` — a leading path removed from
+      `:source_path` before it is placed in the URL. With
+      `source_path: \"/uploads/site/cat.jpg\"` and
+      `source_prefix: \"/uploads\"` the URL carries `/site/cat.jpg`,
+      so an `image_plug` file resolver can be rooted at the uploads
+      directory rather than the whole static folder. It matches whole
+      path segments only (`\"/uploads\"` does not strip
+      `/uploads-old/…`); a source that does not start with it, or a
+      prefix that is not a non-empty string, leaves the path as
+      given. Default `nil`.
+
     * `:sign` — a non-empty list of secret keys. The URL's path
       and query (everything after the origin, so a path `:host`
       such as `\"/img\"` is covered) is signed with the first key
@@ -117,6 +128,8 @@ defmodule Image.Components.URL do
   ### Options
 
   * `:source_path` is the URL-relative source path. Defaults to `\"/sample.jpg\"`.
+
+  * `:source_prefix` is a leading path removed from `:source_path` before it is placed in the URL, such as `\"/uploads\"`. See the `t:options/0` type. Defaults to `nil`.
 
   * `:host` is prepended verbatim — e.g. `\"https://playground.example.com\"` or `\"/img\"` to scope under a path. Defaults to `\"\"` (relative URL).
 
@@ -164,6 +177,8 @@ defmodule Image.Components.URL do
 
   * `:source_path` is the URL-relative source path. Defaults to `\"/sample.jpg\"`.
 
+  * `:source_prefix` is a leading path removed from `:source_path` before it is placed in the URL, such as `\"/uploads\"`. See the `t:options/0` type. Defaults to `nil`.
+
   * `:host` is prepended verbatim. Defaults to `\"\"` (relative URL).
 
   * `:cloudinary_account` is the `<cloud-name>` segment. Defaults to `\"demo\"`.
@@ -210,6 +225,8 @@ defmodule Image.Components.URL do
 
   * `:source_path` is the URL-relative source path. Defaults to `\"/sample.jpg\"`.
 
+  * `:source_prefix` is a leading path removed from `:source_path` before it is placed in the URL, such as `\"/uploads\"`. See the `t:options/0` type. Defaults to `nil`.
+
   * `:host` is prepended verbatim. Defaults to `\"\"` (relative URL).
 
   ### Returns
@@ -252,6 +269,8 @@ defmodule Image.Components.URL do
   ### Options
 
   * `:source_path` is the URL-relative source path. Defaults to `\"/sample.jpg\"`.
+
+  * `:source_prefix` is a leading path removed from `:source_path` before it is placed in the URL, such as `\"/uploads\"`. See the `t:options/0` type. Defaults to `nil`.
 
   * `:host` is prepended verbatim. Defaults to `\"\"` (relative URL).
 
@@ -298,6 +317,8 @@ defmodule Image.Components.URL do
   ### Options
 
   * `:source_path` is the URL-relative source path used as the IIIF identifier. Leading `/` is stripped; embedded `/` characters are percent-encoded as `%2F` per the spec. Defaults to `\"/sample.jpg\"`.
+
+  * `:source_prefix` is a leading path removed from `:source_path` before it is placed in the URL, such as `\"/uploads\"`. See the `t:options/0` type. Defaults to `nil`.
 
   * `:host` is prepended verbatim — e.g. `\"https://iiif.example.org\"` or `\"\"` for a relative URL.
 
@@ -365,6 +386,8 @@ defmodule Image.Components.URL do
   * `:source_path` is the URL-relative source path used as the IIIF
     identifier. Default `\"/sample.jpg\"`.
 
+  * `:source_prefix` is a leading path removed from `:source_path` before it is placed in the URL, such as `\"/uploads\"`. See the `t:options/0` type. Defaults to `nil`.
+
   * `:host` is prepended verbatim. Default `\"\"`.
 
   * `:iiif_prefix` is the server's IIIF version prefix. Default
@@ -393,7 +416,37 @@ defmodule Image.Components.URL do
 
   # ─── shared helpers ──────────────────────────────────────────────
 
-  defp source_path(options), do: Keyword.get(options, :source_path, "/sample.jpg")
+  defp source_path(options) do
+    options
+    |> Keyword.get(:source_path, "/sample.jpg")
+    |> strip_source_prefix(Keyword.get(options, :source_prefix))
+  end
+
+  # Removes `prefix` from the front of `source` when it matches
+  # whole path segments, keeping a leading `/`. Leading and
+  # trailing slashes on either side are not significant. Anything
+  # that does not match leaves `source` as given.
+  defp strip_source_prefix(source, prefix) when is_binary(source) and is_binary(prefix) do
+    case String.trim(prefix, "/") do
+      "" -> source
+      segments -> strip_prefix_segments(source, segments <> "/")
+    end
+  end
+
+  defp strip_source_prefix(source, _prefix), do: source
+
+  defp strip_prefix_segments(source, lead) do
+    relative = trim_leading_slash(source)
+    lead_size = byte_size(lead)
+    rest_size = byte_size(relative) - lead_size
+
+    if rest_size > 0 and String.starts_with?(relative, lead) do
+      "/" <> binary_part(relative, lead_size, rest_size)
+    else
+      source
+    end
+  end
+
   defp trim_leading_slash("/" <> rest), do: rest
   defp trim_leading_slash(s), do: s
 

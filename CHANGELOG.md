@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * New `sign` and `sign_expires_at` attributes on `<.image>`, `<.picture>` and `<.iiif>` sign every emitted URL; `Image.Components.URL.sign/3` signs a hand-built one.
 
+* New `source_prefix` attribute and `:source_prefix` builder option remove a leading path such as `/uploads` from `src`, so an `image_plug` file resolver can be rooted at the uploads directory.
+
 ### Bug Fixes
 
 * An invalid `:sign` or `:sign_expires_at` leaves the URL unsigned instead of raising.

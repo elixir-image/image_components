@@ -37,12 +37,14 @@ Then override in the environment-specific config files where the value differs:
 # config/dev.exs
 config :my_app, :image_cdn,
   provider: :cloudflare,
-  host: "/img"       # in-process image_plug at /img on the dev endpoint
+  host: "/img",              # in-process image_plug at /img on the dev endpoint
+  source_prefix: "/uploads"  # its file resolver is rooted at priv/static/uploads
 
 # config/test.exs
 config :my_app, :image_cdn,
   provider: :cloudflare,
-  host: "/img"       # same in-process mount; tests don't hit the network
+  host: "/img",              # same in-process mount; tests don't hit the network
+  source_prefix: "/uploads"
 
 # config/runtime.exs (production)
 config :my_app, :image_cdn,
@@ -82,6 +84,8 @@ config :my_app, :image_plug_local?, true
 config :my_app, :image_plug_local?, false
 ```
 
+The resolver is rooted at the uploads directory, not the whole static folder, so a request can only reach uploaded images. Templates keep the site path (`src="/uploads/cat.jpg"`), and the `source_prefix: "/uploads"` set in step 1 removes the `/uploads` segment from the URL, so the resolver is asked for `cat.jpg` under its root. In production, where the CDN fetches `/uploads/cat.jpg` from your origin, leave `source_prefix` unset.
+
 `Application.compile_env/3` is evaluated at compile time, so the forward route is conditionally included in the compiled router — no runtime cost in prod, no risk of accidentally serving image transforms from the production node.
 
 For a deeper look at source resolution — including the directory layout, the `Composite` dispatcher for serving file/HTTP/hosted sources from one mount, and how to add an S3 resolver — see [`image_plug`'s sources guide](https://hexdocs.pm/image_plug/sources.html).
@@ -103,10 +107,15 @@ defmodule MyAppWeb.Components.Image do
 
   def img(assigns) do
     cdn = Application.get_env(:my_app, :image_cdn, [])
-    assigns = assign(assigns, provider: cdn[:provider], host: cdn[:host] || "")
+    assigns =
+      assign(assigns,
+        provider: cdn[:provider],
+        host: cdn[:host] || "",
+        source_prefix: cdn[:source_prefix]
+      )
 
     ~H"""
-    <.image src={@src} provider={@provider} host={@host} {@rest} />
+    <.image src={@src} provider={@provider} host={@host} source_prefix={@source_prefix} {@rest} />
     """
   end
 
@@ -119,10 +128,22 @@ defmodule MyAppWeb.Components.Image do
 
   def pic(assigns) do
     cdn = Application.get_env(:my_app, :image_cdn, [])
-    assigns = assign(assigns, provider: cdn[:provider], host: cdn[:host] || "")
+    assigns =
+      assign(assigns,
+        provider: cdn[:provider],
+        host: cdn[:host] || "",
+        source_prefix: cdn[:source_prefix]
+      )
 
     ~H"""
-    <.picture src={@src} provider={@provider} host={@host} formats={@formats} {@rest} />
+    <.picture
+      src={@src}
+      provider={@provider}
+      host={@host}
+      source_prefix={@source_prefix}
+      formats={@formats}
+      {@rest}
+    />
     """
   end
 end

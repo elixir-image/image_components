@@ -38,7 +38,7 @@ end
 
 That's the whole runtime requirement. `image_components` brings in `phoenix_live_view` (for the component machinery) and `image_plug` (for the canonical `Pipeline` IR struct that the URL builders consume — image_plug is *not* invoked at runtime, the struct is just a convenient data carrier shared with the server-side library).
 
-If you also want to self-host the image-processing service — for development, for tests, or as your production origin — mount [`image_plug`](https://hex.pm/packages/image_plug) somewhere on your Phoenix endpoint and set `host=` accordingly. See [Local server in dev, native CDN in prod](https://hexdocs.pm/image_components/environments.html) for the recipe. The components don't care whether the URL ends up at the real CDN's edge or at your own `image_plug` mount; both speak the same URL grammar.
+If you also want to self-host the image-processing service — for development, for tests, or as your production origin — mount [`image_plug`](https://hex.pm/packages/image_plug) somewhere on your Phoenix endpoint and set `host=` accordingly. See [Local server in dev, native CDN in prod](https://hexdocs.pm/image_components/environments.html) for the recipe. The components don't care whether the URL ends up at the real CDN's edge or at your own `image_plug` mount; both speak the same URL grammar. Root the plug's file resolver at your uploads directory rather than the whole static folder, and set `source_prefix="/uploads"` so that `src="/uploads/cat.jpg"` reaches it as `cat.jpg`.
 
 ## Quick start
 
