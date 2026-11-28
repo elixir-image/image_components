@@ -61,7 +61,30 @@ defmodule Image.Components do
   * `host` — optional URL prefix (e.g. `"https://cdn.example.com"`
     or `"/img"`). Defaults to `""` (relative URL).
 
-  * `width`, `height` — pixel dimensions. Optional.
+  * `width`, `height` — pixel dimensions. They set the transform
+    and are emitted as the `<img>`'s `width` and `height`
+    attributes, so the browser reserves the space before the image
+    loads. Optional.
+
+  * `aspect_ratio` — the output's width-to-height ratio, as a
+    number (`1.5`) or a `{width, height}` tuple of positive
+    integers (such as the source's stored dimensions). When only
+    one of `width` and `height` is given, the other `<img>`
+    attribute is derived from it; the transform is unchanged.
+    Invalid values are ignored. Optional.
+
+  * `widths` — a list of pixel widths. Each becomes one
+    `<url> <w>w` row of a generated `srcset`, keeping the
+    `width`:`height` ratio when both are given and leaving out
+    `dpr`. Invalid entries are dropped. Optional.
+
+  * `sizes` — the `sizes` attribute. When `widths` generates the
+    `srcset` and no `sizes` is given it defaults to
+    `"(min-width: <width>px) <width>px, 100vw"`, or `"100vw"`
+    without a `width`. Optional.
+
+  * `srcset` — an explicit `srcset`, emitted as given in place of
+    the generated one. Optional.
 
   * `fit` — one of `:contain`, `:cover`, `:crop`, `:pad`,
     `:scale_down`, `:squeeze`. Optional.
@@ -99,6 +122,15 @@ defmodule Image.Components do
   ### Examples
 
       <.image src="/cat.jpg" provider={:cloudflare} width={600} fit={:cover} />
+
+      <.image
+        src="/cat.jpg"
+        provider={:cloudflare}
+        width={800}
+        aspect_ratio={{3000, 2000}}
+        widths={[400, 800, 1600]}
+        sizes="(max-width: 768px) 100vw, 800px"
+      />
 
       <.image
         src="/cat.jpg"
@@ -146,25 +178,36 @@ defmodule Image.Components do
   # Fallback format extension when `Format.type` is `:auto`. IIIF
   # requires an explicit format in the URL.
   attr(:iiif_format, :atom, default: :jpeg)
-  attr(:rest, :global, include: ~w(alt class srcset sizes loading decoding fetchpriority))
+  attr(:aspect_ratio, :any, default: nil)
+  attr(:widths, :list, default: [])
+  attr(:srcset, :string, default: nil)
+  attr(:sizes, :string, default: nil)
+  attr(:rest, :global, include: ~w(alt class loading decoding fetchpriority))
 
   def image(assigns) do
-    pipeline = build_pipeline(assigns)
+    url_options = url_options(assigns)
+    url = build_url(assigns.provider, build_pipeline(assigns), url_options)
+    {width, height} = intrinsic_size(assigns)
+    {srcset, sizes} = srcset_and_sizes(assigns, url_options, width)
 
-    url =
-      build_url(assigns.provider, pipeline,
-        source_path: assigns.src,
-        host: assigns.host,
-        cloudinary_account: assigns.cloudinary_account,
-        imagekit_endpoint: assigns.imagekit_endpoint,
-        iiif_prefix: assigns[:iiif_prefix] || "/iiif/3",
-        iiif_format: assigns[:iiif_format] || :jpeg
+    assigns =
+      assign(assigns,
+        __src: url,
+        __width: width,
+        __height: height,
+        __srcset: srcset,
+        __sizes: sizes
       )
 
-    assigns = assign(assigns, :__src, url)
-
     ~H"""
-    <img src={@__src} {@rest} />
+    <img
+      src={@__src}
+      width={@__width}
+      height={@__height}
+      srcset={@__srcset}
+      sizes={@__sizes}
+      {@rest}
+    />
     """
   end
 
@@ -181,6 +224,11 @@ defmodule Image.Components do
     Defaults to `[:avif, :webp]`. The fallback `<img>` uses
     `format` if given, otherwise the original format.
 
+  `width`, `height` and `aspect_ratio` set the fallback `<img>`'s
+  `width` and `height` attributes. With `widths`, each `<source>`
+  and the fallback `<img>` carry a width-descriptor `srcset` in
+  their own format, and all of them carry `sizes`.
+
   ### Returns
 
   * Renders a `<picture>` element with one `<source>` per
@@ -189,6 +237,8 @@ defmodule Image.Components do
   ### Examples
 
       <.picture src="/cat.jpg" provider={:cloudflare} width={600} formats={[:avif, :webp]} />
+
+      <.picture src="/cat.jpg" provider={:cloudflare} width={600} aspect_ratio={1.5} widths={[300, 600, 1200]} />
 
   """
   attr(:src, :string, required: true)
@@ -217,35 +267,54 @@ defmodule Image.Components do
   attr(:imagekit_endpoint, :string, default: "demo")
   attr(:iiif_prefix, :string, default: "/iiif/3")
   attr(:iiif_format, :atom, default: :jpeg)
+  attr(:aspect_ratio, :any, default: nil)
+  attr(:widths, :list, default: [])
+  attr(:sizes, :string, default: nil)
   attr(:rest, :global, include: ~w(alt class loading decoding fetchpriority))
 
   def picture(assigns) do
     base = Map.drop(assigns, [:formats, :rest])
-    common_url_options = picture_url_options(assigns)
+    url_options = url_options(assigns)
+    {width, height} = intrinsic_size(assigns)
+    {srcset, sizes} = srcset_and_sizes(base, url_options, width)
 
     sources =
-      Enum.map(assigns.formats, fn fmt ->
-        url =
-          build_url(
-            assigns.provider,
-            build_pipeline(%{base | format: fmt}),
-            common_url_options
-          )
-
-        %{format: fmt, url: url, mime: mime(fmt)}
+      Enum.map(assigns.formats, fn format ->
+        row = %{base | format: format}
+        %{mime: mime(format), srcset: source_srcset(row, url_options)}
       end)
 
-    fallback_url =
-      build_url(assigns.provider, build_pipeline(base), common_url_options)
+    fallback_url = build_url(assigns.provider, build_pipeline(base), url_options)
 
-    assigns = assign(assigns, sources: sources, fallback_url: fallback_url)
+    assigns =
+      assign(assigns,
+        sources: sources,
+        fallback_url: fallback_url,
+        __width: width,
+        __height: height,
+        __srcset: srcset,
+        __sizes: sizes
+      )
 
     ~H"""
     <picture>
-      <source :for={s <- @sources} type={s.mime} srcset={s.url} />
-      <img src={@fallback_url} {@rest} />
+      <source :for={s <- @sources} type={s.mime} srcset={s.srcset} sizes={@__sizes} />
+      <img
+        src={@fallback_url}
+        width={@__width}
+        height={@__height}
+        srcset={@__srcset}
+        sizes={@__sizes}
+        {@rest}
+      />
     </picture>
     """
+  end
+
+  # A `<source>`'s `srcset`: width-descriptor rows when `:widths`
+  # is given, otherwise the single URL.
+  defp source_srcset(row, url_options) do
+    width_srcset(row, url_options) || build_url(row.provider, build_pipeline(row), url_options)
   end
 
   # ─── shared internals ─────────────────────────────────────────────
@@ -402,7 +471,7 @@ defmodule Image.Components do
 
   defp maybe_prepend_region(ops, _), do: ops
 
-  defp picture_url_options(assigns) do
+  defp url_options(assigns) do
     [
       source_path: assigns.src,
       host: assigns.host,
@@ -412,6 +481,99 @@ defmodule Image.Components do
       iiif_format: assigns[:iiif_format] || :jpeg
     ]
   end
+
+  # The `width` and `height` HTML attributes of the rendered
+  # `<img>`. Both transform dimensions when given; otherwise the
+  # missing one is derived from `:aspect_ratio`. Invalid values
+  # are ignored rather than raised on.
+  defp intrinsic_size(assigns) do
+    width = positive_integer(assigns[:width])
+    height = positive_integer(assigns[:height])
+    ratio = normalise_aspect_ratio(assigns[:aspect_ratio])
+    derive_size(width, height, ratio)
+  end
+
+  defp derive_size(nil, nil, _ratio), do: {nil, nil}
+  defp derive_size(width, nil, nil), do: {width, nil}
+  defp derive_size(nil, height, nil), do: {nil, height}
+  defp derive_size(width, nil, ratio), do: {width, max(round(width / ratio), 1)}
+  defp derive_size(nil, height, ratio), do: {max(round(height * ratio), 1), height}
+  defp derive_size(width, height, _ratio), do: {width, height}
+
+  defp positive_integer(value) when is_integer(value) and value > 0, do: value
+  defp positive_integer(_value), do: nil
+
+  defp normalise_aspect_ratio(ratio) when is_number(ratio) and ratio > 0, do: ratio
+
+  defp normalise_aspect_ratio({width, height})
+       when is_integer(width) and is_integer(height) and width > 0 and height > 0 do
+    width / height
+  end
+
+  defp normalise_aspect_ratio(_ratio), do: nil
+
+  # An explicit `srcset` wins and is emitted with the caller's
+  # `sizes` as given. Otherwise a width-descriptor `srcset` is
+  # generated from `:widths`, with a default `sizes` when the
+  # caller gave none.
+  defp srcset_and_sizes(%{srcset: srcset} = assigns, _url_options, _width)
+       when is_binary(srcset) do
+    {srcset, assigns[:sizes]}
+  end
+
+  defp srcset_and_sizes(assigns, url_options, width) do
+    case width_srcset(assigns, url_options) do
+      nil -> {nil, assigns[:sizes]}
+      srcset -> {srcset, assigns[:sizes] || default_sizes(width)}
+    end
+  end
+
+  defp default_sizes(nil), do: "100vw"
+  defp default_sizes(width), do: "(min-width: #{width}px) #{width}px, 100vw"
+
+  # One `<url> <w>w` row per valid entry of `:widths`, ascending
+  # and de-duplicated. Each row keeps the `width`:`height` ratio
+  # when both are given and drops `dpr`, which a width descriptor
+  # already accounts for. `nil` when there are no valid widths.
+  defp width_srcset(assigns, url_options) do
+    case valid_widths(assigns[:widths]) do
+      [] ->
+        nil
+
+      widths ->
+        Enum.map_join(widths, ", ", fn row_width ->
+          "#{srcset_row_url(assigns, row_width, url_options)} #{row_width}w"
+        end)
+    end
+  end
+
+  defp valid_widths(widths) when is_list(widths) do
+    widths
+    |> Enum.filter(&(is_integer(&1) and &1 > 0))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  defp valid_widths(_widths), do: []
+
+  defp srcset_row_url(assigns, row_width, url_options) do
+    row_height =
+      scaled_height(
+        positive_integer(assigns[:width]),
+        positive_integer(assigns[:height]),
+        row_width
+      )
+
+    row = Map.merge(assigns, %{width: row_width, height: row_height, dpr: nil})
+    build_url(assigns.provider, build_pipeline(row), url_options)
+  end
+
+  defp scaled_height(base_width, base_height, row_width)
+       when is_integer(base_width) and is_integer(base_height) do
+    max(round(row_width * base_height / base_width), 1)
+  end
+
+  defp scaled_height(_base_width, _base_height, _row_width), do: nil
 
   defp build_url(:cloudflare, pipeline, options), do: URL.cloudflare(pipeline, options)
   defp build_url(:cloudinary, pipeline, options), do: URL.cloudinary(pipeline, options)

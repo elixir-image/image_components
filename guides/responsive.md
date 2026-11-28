@@ -64,7 +64,7 @@ For Retina-class displays you want to send a 2× pixel-density variant of the sa
 
 The browser picks based on `window.devicePixelRatio`. The `<img>` element is laid out at its CSS dimensions (`src`'s natural width by default, or whatever `width=` / CSS sets); the URL chosen from `srcset` controls *resolution*, not layout size.
 
-`<.image>` doesn't yet ship a high-level helper for density variants, but the `srcset` attribute passes through via the `:rest` global and you can build the value by calling the URL projector directly:
+`<.image>` doesn't yet ship a high-level helper for density variants, but an explicit `srcset` attribute is emitted as given, so you can build the value by calling the URL projector directly:
 
 ```elixir
 defmodule MyAppWeb.Components.RetinaImage do
@@ -126,59 +126,33 @@ When the image's layout slot changes width across viewports — e.g. it's full-w
 
 The browser combines `sizes` (which tells it the image's slot width at the current viewport) with `devicePixelRatio` to compute the ideal pixel width, then picks the closest entry from `srcset`. On a 768 px-wide phone with DPR 2 the ideal is `768 * 2 = 1536 px`, so the `1600w` row wins; on a 1440 px desktop displaying the image at 50vw with DPR 1 the ideal is `720 px`, so the `800w` row wins.
 
-The same wrapper pattern as the density example, with width descriptors instead:
-
-```elixir
-defmodule MyAppWeb.Components.FluidImage do
-  use Phoenix.Component
-  import Image.Components, only: [image: 1]
-
-  alias Image.Components.URL
-  alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
-
-  @breakpoints [400, 800, 1200, 1600]
-
-  attr :src, :string, required: true
-  attr :sizes, :string, required: true
-  attr :base_width, :integer, default: 800
-  attr :rest, :global
-
-  def fluid(assigns) do
-    srcset =
-      Enum.map_join(@breakpoints, ", ", fn w ->
-        pipeline = %Pipeline{
-          ops: [%Ops.Resize{width: w, fit: :contain}],
-          output: %Ops.Format{type: :auto, quality: 80}
-        }
-        "#{URL.cloudflare(pipeline, source_path: assigns.src)} #{w}w"
-      end)
-
-    assigns = assign(assigns, srcset: srcset)
-
-    ~H"""
-    <.image
-      src={@src}
-      provider={:cloudflare}
-      width={@base_width}
-      srcset={@srcset}
-      sizes={@sizes}
-      {@rest}
-    />
-    """
-  end
-end
-```
-
-Use it:
+`<.image>` generates this from a `widths` list. Each width becomes one row whose URL carries that width; when both `width` and `height` are given, each row keeps their ratio, and `dpr` is left out because the width descriptor already accounts for pixel density:
 
 ```heex
-<.fluid
+<.image
   src="/uploads/cat.jpg"
+  provider={:cloudflare}
+  width={800}
+  aspect_ratio={{3000, 2000}}
+  widths={[400, 800, 1200, 1600]}
   sizes="(max-width: 768px) 100vw, 50vw"
   alt="A cat"
 />
 ```
+
+```html
+<img src="/cdn-cgi/image/width=800/uploads/cat.jpg"
+     width="800" height="533"
+     srcset="/cdn-cgi/image/width=400/uploads/cat.jpg 400w,
+             /cdn-cgi/image/width=800/uploads/cat.jpg 800w,
+             /cdn-cgi/image/width=1200/uploads/cat.jpg 1200w,
+             /cdn-cgi/image/width=1600/uploads/cat.jpg 1600w"
+     sizes="(max-width: 768px) 100vw, 50vw" alt="A cat" />
+```
+
+`width` is the URL of `src`, for browsers that ignore `srcset`, and the layout width. When `sizes` is not given it defaults to `(min-width: <width>px) <width>px, 100vw` — the image fills narrow viewports and stops at `width` on wide ones — or to `100vw` without a `width`. An explicit `srcset` replaces the generated one.
+
+`<.picture>` takes the same `widths` and `sizes`: each `<source>` gets width-descriptor rows in its own format, and so does the fallback `<img>`.
 
 ### Picking breakpoints
 
@@ -325,7 +299,7 @@ The four patterns compose. The fully-loaded `<picture>` for a hero image might d
 </picture>
 ```
 
-This is six `<source>` rows for two crops × three formats × N widths each. Unwieldy to write inline; build it with the same wrapper pattern as `HeroImage` above, only with the source URLs computed from a list of formats and widths:
+This is six `<source>` rows for two crops × three formats × N widths each. Format negotiation with width selection alone is `<.picture widths={…}>`; art direction on top of it is not built in, so build it with the same wrapper pattern as `HeroImage` above, only with the source URLs computed from a list of formats and widths:
 
 ```elixir
 defp source_rows(crop_pipeline, src, formats, widths) do
@@ -353,7 +327,7 @@ This is the point where it's worth stepping back. A six-source `<picture>` typic
 | Same image, AVIF/WebP fallback to JPEG | `<.picture formats={[:avif, :webp]}>` |
 | Same image, format chosen server-side | `<.image format={:auto}>` (rely on `Vary: Accept`) |
 | Same image, 2× variant for Retina | `<.image srcset={"<1x> 1x, <2x> 2x"}>` |
-| Same image, sized to layout slot | `<.image srcset={…widths…} sizes={"…"}>` |
+| Same image, sized to layout slot | `<.image widths={[…]} sizes="…">` |
 | Different crop per breakpoint | Hand-rolled `<picture>` with `<source media>` |
 | All of the above | Hand-rolled `<picture>` with sources × formats × widths |
 
@@ -398,7 +372,7 @@ All three pass through via `:rest` on both `<.image>` and `<.picture>`:
 
 Whether you use `<.image>` or `<.picture>`, set the layout `width` *and* `height` (in CSS pixels) so the browser reserves the correct space before the image decodes. Without it, you get layout shift as each image loads — bad for users and bad for Core Web Vitals (CLS).
 
-Your `width=` attribute serves two purposes in `<.image>`: it goes into the URL (`/cdn-cgi/image/width=400/…`) and it sets the `<img width="…">` HTML attribute. The second use prevents layout shift; the first ensures the byte payload matches the layout. Don't skip either.
+Your `width=` and `height=` attributes serve two purposes in `<.image>` and `<.picture>`: they go into the URL (`/cdn-cgi/image/width=400/…`) and they set the `<img width="…" height="…">` HTML attributes. The second use prevents layout shift; the first ensures the byte payload matches the layout. When you resize by width alone, pass `aspect_ratio` — a number or the source's `{width, height}` — and the component derives the `height` attribute without adding a height to the transform.
 
 For art-directed `<picture>` cases where the crop's aspect ratio differs across breakpoints, set the dimensions in CSS — `<img>` HTML `width`/`height` describe a single intrinsic ratio, which is wrong for the multi-aspect case.
 

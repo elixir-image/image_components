@@ -201,7 +201,7 @@ Empty cells = no equivalent in that grammar. **IIIF** is the only entry that act
 
 ### `<.image>`
 
-Renders a single `<img>` whose `src` is the projected URL.
+Renders a single `<img>` whose `src` is the projected URL. `width` and `height` also become the `<img>`'s own attributes (with `aspect_ratio` filling in a missing one), and `widths` generates a width-descriptor `srcset` with a default `sizes`.
 
 ```heex
 <.image

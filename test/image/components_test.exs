@@ -121,6 +121,138 @@ defmodule Image.ComponentsTest do
     end
   end
 
+  describe "image/1 intrinsic size" do
+    test "emits width and height from the transform dimensions" do
+      html = image_html(width: 800, height: 400, fit: :cover)
+
+      assert html =~ ~s(width="800")
+      assert html =~ ~s(height="400")
+    end
+
+    test "derives height from a {width, height} aspect ratio" do
+      html = image_html(width: 600, aspect_ratio: {3000, 2000})
+
+      assert html =~ ~s(width="600")
+      assert html =~ ~s(height="400")
+    end
+
+    test "derives width from a numeric aspect ratio" do
+      html = image_html(height: 300, aspect_ratio: 1.5)
+
+      assert html =~ ~s(width="450")
+      assert html =~ ~s(height="300")
+    end
+
+    test "emits only width when nothing gives the height" do
+      html = image_html(width: 600)
+
+      assert html =~ ~s(width="600")
+      refute html =~ ~s( height=")
+    end
+
+    test "emits neither when no dimension is given" do
+      html = image_html([])
+
+      refute html =~ ~s( width=")
+      refute html =~ ~s( height=")
+    end
+
+    test "ignores invalid dimensions and aspect ratios" do
+      for aspect_ratio <- [nil, "", :"", "3:2", 0, -1.5, {0, 2}, {3, -2}, {1.5, 2}, %{}, [3, 2]] do
+        html = image_html(width: 600, aspect_ratio: aspect_ratio)
+
+        assert html =~ ~s(width="600")
+        refute html =~ ~s( height=")
+      end
+
+      html = image_html(width: 0, height: -5, aspect_ratio: 1.5)
+      refute html =~ ~s( width=")
+      refute html =~ ~s( height=")
+    end
+  end
+
+  describe "image/1 srcset" do
+    test "generates width-descriptor rows from :widths" do
+      html = image_html(width: 800, widths: [1600, 400, 800])
+
+      assert html =~
+               ~s(srcset="/cdn-cgi/image/width=400/cat.jpg 400w, /cdn-cgi/image/width=800/cat.jpg 800w, /cdn-cgi/image/width=1600/cat.jpg 1600w")
+
+      assert html =~ ~s(src="/cdn-cgi/image/width=800/cat.jpg")
+    end
+
+    test "rows keep the width:height ratio and drop dpr" do
+      html = image_html(width: 800, height: 400, fit: :cover, dpr: 2, widths: [400])
+
+      assert html =~ ~s(srcset="/cdn-cgi/image/width=400,height=200,fit=cover/cat.jpg 400w")
+    end
+
+    test "defaults sizes to the layout width" do
+      html = image_html(width: 800, widths: [400, 800])
+      assert html =~ ~s[sizes="(min-width: 800px) 800px, 100vw"]
+    end
+
+    test "defaults sizes to 100vw without a width" do
+      html = image_html(widths: [400, 800])
+      assert html =~ ~s(sizes="100vw")
+    end
+
+    test "an explicit sizes wins" do
+      html = image_html(width: 800, widths: [400], sizes: "50vw")
+      assert html =~ ~s(sizes="50vw")
+    end
+
+    test "an explicit srcset wins and gets no default sizes" do
+      html = image_html(width: 800, widths: [400], srcset: "/a.jpg 1x, /b.jpg 2x")
+
+      assert html =~ ~s(srcset="/a.jpg 1x, /b.jpg 2x")
+      refute html =~ ~s(sizes=)
+    end
+
+    test "invalid widths are dropped and duplicates removed" do
+      html = image_html(width: 800, widths: [400, 400, 0, -1, "800", nil, 1.5])
+      assert html =~ ~s(srcset="/cdn-cgi/image/width=400/cat.jpg 400w")
+    end
+
+    test "no srcset or sizes without valid widths" do
+      for widths <- [[], [0, "x"], nil] do
+        html = image_html(width: 800, widths: widths)
+
+        refute html =~ ~s(srcset=)
+        refute html =~ ~s(sizes=)
+      end
+    end
+  end
+
+  describe "picture/1 intrinsic size and srcset" do
+    test "the fallback <img> carries width and height" do
+      html = picture_html(width: 600, aspect_ratio: 1.5, formats: [:avif])
+
+      assert html =~ ~r{<img[^>]* width="600"}
+      assert html =~ ~r{<img[^>]* height="400"}
+    end
+
+    test "each <source> and the fallback get width-descriptor rows and sizes" do
+      html = picture_html(width: 600, widths: [300, 600], formats: [:avif])
+
+      assert html =~
+               ~s(srcset="/cdn-cgi/image/width=300,format=avif/cat.jpg 300w, /cdn-cgi/image/width=600,format=avif/cat.jpg 600w")
+
+      assert html =~
+               ~s(srcset="/cdn-cgi/image/width=300/cat.jpg 300w, /cdn-cgi/image/width=600/cat.jpg 600w")
+
+      assert html =~ ~r{<source[^>]* sizes="\(min-width: 600px\) 600px, 100vw"}
+      assert html =~ ~r{<img[^>]* sizes="\(min-width: 600px\) 600px, 100vw"}
+    end
+
+    test "without widths, a <source> carries the single URL and no sizes" do
+      html = picture_html(width: 600, formats: [:webp])
+
+      assert html =~ ~s(srcset="/cdn-cgi/image/width=600,format=webp/cat.jpg")
+      refute html =~ ~s(sizes=)
+    end
+  end
+
   describe "picture/1 render" do
     test "emits one <source> per format plus a fallback <img>" do
       html =
@@ -148,6 +280,20 @@ defmodule Image.ComponentsTest do
 
       assert html =~ ~r{srcset="[^"]*format=avif[^"]*"}
     end
+  end
+
+  defp image_html(attributes) do
+    render_component(
+      &Components.image/1,
+      Keyword.merge([src: "/cat.jpg", provider: :cloudflare], attributes)
+    )
+  end
+
+  defp picture_html(attributes) do
+    render_component(
+      &Components.picture/1,
+      Keyword.merge([src: "/cat.jpg", provider: :cloudflare], attributes)
+    )
   end
 
   defp rendered_to_string(rendered) do

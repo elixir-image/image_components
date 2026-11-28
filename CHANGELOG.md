@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ## [v0.2.0] — Unreleased
 
+### Features
+
+* `<.image>` and `<.picture>` emit the `<img>`'s `width` and `height`, deriving a missing one from the new `aspect_ratio` attribute.
+
+* New `widths` attribute generates a width-descriptor `srcset` on `<.image>` and on every `<.picture>` row, with a default `sizes`; `srcset` and `sizes` are explicit attributes.
+
 ### Bug Fixes
 
 * The README no longer credits a `:fixed | :constrained | :full_width` layout vocabulary, which the components do not have.
