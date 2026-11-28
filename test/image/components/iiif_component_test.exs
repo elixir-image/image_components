@@ -245,4 +245,39 @@ defmodule Image.Components.IIIFComponentTest do
       assert html =~ ~s(phx-hook="OpenSeadragon")
     end
   end
+
+  describe "signing" do
+    test ":static signs the <img> URL" do
+      html = render_component(&IIIF.iiif/1, src: "/cat.jpg", width: 400, sign: ["k"])
+      [url] = Regex.run(~r{src="([^"]*)"}, html, capture: :all_but_first)
+      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+    end
+
+    test ":tiles signs every tile URL" do
+      html =
+        render_component(&IIIF.iiif/1,
+          src: "/cat.jpg",
+          mode: :tiles,
+          source_width: 1024,
+          source_height: 600,
+          tile_width: 512,
+          sign: ["k"]
+        )
+
+      urls = Regex.scan(~r{src="([^"]*)"}, html, capture: :all_but_first)
+      assert length(urls) == 4
+
+      for [url] <- urls do
+        assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+      end
+    end
+
+    test ":viewer signs the fallback <img> but not the info.json URL" do
+      html = render_component(&IIIF.iiif/1, src: "/cat.jpg", mode: :viewer, sign: ["k"])
+      [url] = Regex.run(~r{<img[^>]* src="([^"]*)"}, html, capture: :all_but_first)
+
+      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+      assert html =~ ~s(data-iiif-info-url="/iiif/3/cat.jpg/info.json")
+    end
+  end
 end

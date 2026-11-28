@@ -86,6 +86,17 @@ defmodule Image.Components do
   * `srcset` — an explicit `srcset`, emitted as given in place of
     the generated one. Optional.
 
+  * `sign` — a non-empty list of secret keys. Every URL emitted
+    (`src` and each generated `srcset` row) is signed with the
+    first key in the provider's scheme; for an `image_plug`
+    origin that is the `?sig=` HMAC that `Image.Plug.Signing`
+    verifies. Any other value leaves the URLs unsigned, which a
+    back-end that requires signatures refuses. Keep the keys in
+    runtime configuration, not in templates. Optional.
+
+  * `sign_expires_at` — a `DateTime` or unix-seconds integer at
+    which the signatures expire. Optional.
+
   * `fit` — one of `:contain`, `:cover`, `:crop`, `:pad`,
     `:scale_down`, `:squeeze`. Optional.
 
@@ -178,6 +189,8 @@ defmodule Image.Components do
   # Fallback format extension when `Format.type` is `:auto`. IIIF
   # requires an explicit format in the URL.
   attr(:iiif_format, :atom, default: :jpeg)
+  attr(:sign, :list, default: nil)
+  attr(:sign_expires_at, :any, default: nil)
   attr(:aspect_ratio, :any, default: nil)
   attr(:widths, :list, default: [])
   attr(:srcset, :string, default: nil)
@@ -269,6 +282,8 @@ defmodule Image.Components do
   attr(:imagekit_endpoint, :string, default: "demo")
   attr(:iiif_prefix, :string, default: "/iiif/3")
   attr(:iiif_format, :atom, default: :jpeg)
+  attr(:sign, :list, default: nil)
+  attr(:sign_expires_at, :any, default: nil)
   attr(:aspect_ratio, :any, default: nil)
   attr(:widths, :list, default: [])
   attr(:sizes, :string, default: nil)
@@ -497,7 +512,9 @@ defmodule Image.Components do
       cloudinary_account: assigns.cloudinary_account,
       imagekit_endpoint: assigns.imagekit_endpoint,
       iiif_prefix: assigns[:iiif_prefix] || "/iiif/3",
-      iiif_format: assigns[:iiif_format] || :jpeg
+      iiif_format: assigns[:iiif_format] || :jpeg,
+      sign: assigns[:sign],
+      sign_expires_at: assigns[:sign_expires_at]
     ]
   end
 

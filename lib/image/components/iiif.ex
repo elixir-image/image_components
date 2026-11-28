@@ -91,6 +91,18 @@ defmodule Image.Components.IIIF do
 
   * `mode` — `:static` (default), `:tiles`, or `:viewer`.
 
+  * `sign` — a non-empty list of secret keys. The static `<img>`,
+    every tile URL and the viewer's fallback `<img>` are signed
+    with the first key (the `?sig=` HMAC that `Image.Plug.Signing`
+    verifies). The viewer's `data-iiif-info-url`, and the tile
+    URLs a JavaScript viewer builds from it, cannot be signed
+    here, so a server that requires signatures cannot serve
+    viewer mode. Any other value leaves the URLs unsigned.
+    Optional.
+
+  * `sign_expires_at` — a `DateTime` or unix-seconds integer at
+    which the signatures expire. Optional.
+
   Static mode uses every per-transform attribute that
   `Image.Components.image/1` accepts (`width`, `height`, `fit`,
   `region`, `iiif_quality`, `format`, …) — see that component's docs.
@@ -162,6 +174,9 @@ defmodule Image.Components.IIIF do
   attr(:tile_height, :integer, default: nil)
   attr(:scale_factor, :integer, default: 1)
 
+  attr(:sign, :list, default: nil)
+  attr(:sign_expires_at, :any, default: nil)
+
   # Viewer-mode attrs.
   attr(:viewer, :atom, default: :openseadragon)
   attr(:fallback_size, :integer, default: 800)
@@ -183,11 +198,14 @@ defmodule Image.Components.IIIF do
       assign(
         assigns,
         :__src,
-        URL.iiif(pipeline,
-          source_path: assigns.src,
-          host: assigns.host,
-          iiif_prefix: assigns.iiif_prefix,
-          iiif_format: assigns.iiif_format
+        URL.iiif(
+          pipeline,
+          [
+            source_path: assigns.src,
+            host: assigns.host,
+            iiif_prefix: assigns.iiif_prefix,
+            iiif_format: assigns.iiif_format
+          ] ++ signing_options(assigns)
         )
       )
 
@@ -349,7 +367,15 @@ defmodule Image.Components.IIIF do
     region = "#{tile.x},#{tile.y},#{tile.region_w},#{tile.region_h}"
     size = "#{tile.rendered_w},#{tile.rendered_h}"
 
-    "#{identifier_path}/#{region}/#{size}/0/#{quality}.#{format}"
+    URL.sign(
+      "#{identifier_path}/#{region}/#{size}/0/#{quality}.#{format}",
+      :iiif,
+      signing_options(assigns)
+    )
+  end
+
+  defp signing_options(assigns) do
+    [sign: assigns[:sign], sign_expires_at: assigns[:sign_expires_at]]
   end
 
   defp iiif_quality_token(:gray), do: "gray"
@@ -406,11 +432,14 @@ defmodule Image.Components.IIIF do
     }
 
     fallback_url =
-      URL.iiif(fallback_pipeline,
-        source_path: assigns.src,
-        host: assigns.host,
-        iiif_prefix: assigns.iiif_prefix,
-        iiif_format: assigns.iiif_format
+      URL.iiif(
+        fallback_pipeline,
+        [
+          source_path: assigns.src,
+          host: assigns.host,
+          iiif_prefix: assigns.iiif_prefix,
+          iiif_format: assigns.iiif_format
+        ] ++ signing_options(assigns)
       )
 
     assigns =

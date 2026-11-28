@@ -139,6 +139,23 @@ Then everywhere else in your app:
 
 The full per-environment recipe (different `host=` in dev/test/prod, conditionally mounting `image_plug` for local development) is in the [environments guide](https://hexdocs.pm/image_components/environments.html).
 
+## Signed URLs
+
+An `image_plug` endpoint that is open to the public should require signed URLs, so that nobody can ask it for arbitrary transforms. Pass the same keys the plug verifies with as `sign`; every URL the component emits, `srcset` rows included, then carries the `?sig=` HMAC that `Image.Plug.Signing` checks:
+
+```heex
+<.image
+  src="/cat.jpg"
+  provider={:cloudflare}
+  host="/img"
+  width={600}
+  sign={Application.fetch_env!(:my_app, :image_signing_keys)}
+  sign_expires_at={DateTime.add(DateTime.utc_now(), 1, :day)}
+/>
+```
+
+The signature covers everything after the origin, so a path `host` such as `/img` (where `image_plug` is mounted) is included, as the plug expects. For Cloudinary, imgix and ImageKit the same attribute signs in that vendor's scheme. Keep the keys in runtime configuration, not in templates. A `sign` value that is not a non-empty list of non-empty strings leaves the URLs unsigned, which a plug that requires signatures refuses. `Image.Components.URL.sign/3` signs a URL built by hand.
+
 ## URLs without rendering
 
 If you only need URLs, skip the components and call the projector directly:

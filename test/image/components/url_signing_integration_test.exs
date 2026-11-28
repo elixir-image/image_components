@@ -112,4 +112,51 @@ defmodule Image.Components.URLSigningIntegrationTest do
       assert url =~ ~r/[?&]ik-t=1900000000&ik-s=[0-9a-f]{40}$/
     end
   end
+
+  describe "invalid signing options" do
+    test "leave the URL unsigned rather than raising" do
+      unsigned = URL.cloudflare(@pipeline, source_path: "/cat.jpg")
+
+      for sign <- [[], "secret", :secret, :"", [""], [nil], ["ok", 1], %{keys: ["k"]}, 42] do
+        for builder <- [:cloudflare, :cloudinary, :imgix, :imagekit, :iiif] do
+          url = apply(URL, builder, [@pipeline, [source_path: "/cat.jpg", sign: sign]])
+          refute url =~ ~r/[?&](sig|s|ik-s)=|s--/
+        end
+
+        assert URL.cloudflare(@pipeline, source_path: "/cat.jpg", sign: sign) == unsigned
+      end
+    end
+
+    test "an invalid expiry never yields a signed URL without one" do
+      for expires_at <- ["1900000000", 1.9e9, ~D[2030-01-01], :never, ""] do
+        url =
+          URL.cloudflare(@pipeline,
+            source_path: "/cat.jpg",
+            sign: ["secret"],
+            sign_expires_at: expires_at
+          )
+
+        assert url == URL.cloudflare(@pipeline, source_path: "/cat.jpg")
+      end
+    end
+  end
+
+  describe "sign/3" do
+    test "signs a hand-built URL as Image.Plug.Signing verifies it" do
+      url = URL.sign("/img/iiif/3/cat.jpg/0,0,512,512/512,512/0/default.jpg", :iiif, sign: ["k"])
+      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+    end
+
+    test "signs only the path of an absolute URL" do
+      url = URL.sign("https://cdn.example.com/img/cat.jpg", :cloudflare, sign: ["k"])
+      "https://cdn.example.com" <> path = url
+      assert Image.Plug.Signing.verify(path, ["k"], required?: true) == :ok
+    end
+
+    test "returns the URL unchanged without valid signing options or provider" do
+      assert URL.sign("/cat.jpg", :iiif, []) == "/cat.jpg"
+      assert URL.sign("/cat.jpg", :iiif, sign: []) == "/cat.jpg"
+      assert URL.sign("/cat.jpg", :unknown, sign: ["k"]) == "/cat.jpg"
+    end
+  end
 end

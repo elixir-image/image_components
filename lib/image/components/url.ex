@@ -88,6 +88,20 @@ defmodule Image.Components.URL do
     * `:imagekit_endpoint` — ImageKit's per-account endpoint
       segment. Default `\"demo\"`.
 
+    * `:sign` — a non-empty list of secret keys. The URL's path
+      and query (everything after the origin, so a path `:host`
+      such as `\"/img\"` is covered) is signed with the first key
+      in the provider's scheme: `?sig=` HMAC-SHA256 as
+      `Image.Plug.Signing` verifies it for Cloudflare and IIIF,
+      and `Image.Components.Signing.Cloudinary`, `.Imgix` and
+      `.ImageKit` for those providers. Any other value leaves
+      the URL unsigned. Default `nil` (unsigned).
+
+    * `:sign_expires_at` — a `DateTime` or unix-seconds integer
+      the signature expires at. Ignored by Cloudinary, whose
+      scheme has no expiry. Any other value leaves the URL
+      unsigned. Default `nil` (no expiry).
+
   """
   @type options :: keyword()
 
@@ -387,6 +401,53 @@ defmodule Image.Components.URL do
     Enum.find(pipeline.ops, fn op -> op.__struct__ == module end)
   end
 
+  @doc """
+  Signs a URL built for `provider`, as the `:sign` option of the
+  builders does.
+
+  Use it for a URL assembled outside the builders, such as an IIIF
+  tile URL. The path and query (everything after the origin) are
+  signed with the first key, in the provider's scheme.
+
+  ### Arguments
+
+  * `url` is the URL to sign: absolute, or a path.
+
+  * `provider` is one of `:cloudflare`, `:cloudinary`, `:imgix`,
+    `:imagekit` or `:iiif`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:sign` is a non-empty list of non-empty secret-key strings.
+
+  * `:sign_expires_at` is a `DateTime` or unix-seconds integer at
+    which the signature expires. Ignored by Cloudinary.
+
+  ### Returns
+
+  * The signed URL, or
+
+  * `url` unchanged when `:sign` is absent or either option is not
+    a value described above. A back-end that requires signatures
+    refuses the unsigned URL.
+
+  ### Examples
+
+      iex> Image.Components.URL.sign("/iiif/3/cat.jpg/full/max/0/default.jpg", :iiif, sign: ["secret"])
+      ...> |> String.starts_with?("/iiif/3/cat.jpg/full/max/0/default.jpg?sig=")
+      true
+
+      iex> Image.Components.URL.sign("/cat.jpg", :iiif, sign: "secret")
+      "/cat.jpg"
+
+  """
+  @spec sign(String.t(), atom(), options()) :: String.t()
+  def sign(url, provider, options) when is_binary(url) and is_list(options) do
+    maybe_sign(url, options, provider)
+  end
+
   # Dispatch a built URL to the right per-provider signer when
   # `:sign` is supplied in the options. The signer takes the
   # request path-and-query (origin stripped, since back-end
@@ -394,23 +455,54 @@ defmodule Image.Components.URL do
   # vendor-specific signature appended. Each vendor uses a
   # different algorithm and parameter name — see the per-provider
   # `Image.Components.Signing.*` modules.
+  defp maybe_sign(url, _options, provider)
+       when provider not in [:cloudflare, :cloudinary, :imgix, :imagekit, :iiif] do
+    url
+  end
+
   defp maybe_sign(url, options, provider) do
-    case Keyword.get(options, :sign) do
-      nil ->
-        url
-
-      [_ | _] = keys ->
-        sign_options =
-          case Keyword.get(options, :sign_expires_at) do
-            nil -> []
-            value -> [expires_at: value]
-          end
-
+    case signing(options) do
+      {:ok, {keys, sign_options}} ->
         {origin, path} = split_origin(url)
         signer = signer_for(provider)
         origin <> signer.sign(path, keys, sign_options)
+
+      :unsigned ->
+        url
     end
   end
+
+  # `{:ok, {keys, signer_options}}` when `:sign` is a non-empty list
+  # of non-empty binary keys and `:sign_expires_at` is absent, an
+  # integer or a `DateTime`. Anything else is `:unsigned`: the URL
+  # is left unsigned rather than raised on, and a back-end that
+  # requires signatures refuses it (fails closed). An invalid
+  # expiry never yields a signed URL without one.
+  defp signing(options) do
+    with {:ok, keys} <- signing_keys(Keyword.get(options, :sign)),
+         {:ok, sign_options} <- signing_expiry(Keyword.get(options, :sign_expires_at)) do
+      {:ok, {keys, sign_options}}
+    end
+  end
+
+  defp signing_keys([_ | _] = keys) do
+    if Enum.all?(keys, &valid_signing_key?/1) do
+      {:ok, keys}
+    else
+      :unsigned
+    end
+  end
+
+  defp signing_keys(_keys), do: :unsigned
+
+  defp valid_signing_key?(key) do
+    is_binary(key) and byte_size(key) > 0
+  end
+
+  defp signing_expiry(nil), do: {:ok, []}
+  defp signing_expiry(unix) when is_integer(unix), do: {:ok, [expires_at: unix]}
+  defp signing_expiry(%DateTime{} = expires_at), do: {:ok, [expires_at: expires_at]}
+  defp signing_expiry(_expires_at), do: :unsigned
 
   defp signer_for(:cloudflare), do: Image.Components.Signing
   defp signer_for(:cloudinary), do: Image.Components.Signing.Cloudinary

@@ -275,6 +275,44 @@ defmodule Image.ComponentsTest do
     end
   end
 
+  describe "signing" do
+    test "<.image> signs src and every srcset row as image_plug verifies them" do
+      html =
+        image_html(host: "/img", width: 800, widths: [400, 1600], sign: ["secret"])
+
+      urls = emitted_urls(html)
+      assert length(urls) == 3
+
+      for url <- urls do
+        assert Image.Plug.Signing.verify(url, ["secret"], required?: true) == :ok
+      end
+    end
+
+    test "<.image> carries sign_expires_at" do
+      html = image_html(width: 200, sign: ["secret"], sign_expires_at: 1_900_000_000)
+      assert html =~ ~r/src="[^"]*\?exp=1900000000&amp;sig=[0-9a-f]{64}"/
+    end
+
+    test "<.picture> signs every <source> row and the fallback" do
+      html =
+        picture_html(host: "/img", width: 600, widths: [300], formats: [:avif], sign: ["k"])
+
+      urls = emitted_urls(html)
+      assert length(urls) == 3
+
+      for url <- urls do
+        assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+      end
+    end
+
+    test "an invalid sign value renders unsigned URLs rather than raising" do
+      for sign <- [[], [""], [nil], [:k]] do
+        html = image_html(width: 200, widths: [100], sign: sign)
+        refute html =~ "sig="
+      end
+    end
+  end
+
   describe "picture/1 render" do
     test "emits one <source> per format plus a fallback <img>" do
       html =
@@ -316,6 +354,21 @@ defmodule Image.ComponentsTest do
       &Components.picture/1,
       Keyword.merge([src: "/cat.jpg", provider: :cloudflare], attributes)
     )
+  end
+
+  # Every URL in `src` and `srcset` attributes, HTML-unescaped and
+  # stripped of width descriptors.
+  defp emitted_urls(html) do
+    ~r/(?:src|srcset)="([^"]*)"/
+    |> Regex.scan(html, capture: :all_but_first)
+    |> Enum.flat_map(fn [value] -> String.split(value, ", ") end)
+    |> Enum.map(fn entry ->
+      entry
+      |> String.split(" ")
+      |> hd()
+      |> String.replace("&amp;", "&")
+    end)
+    |> Enum.uniq()
   end
 
   defp rendered_to_string(rendered) do

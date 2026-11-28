@@ -10,7 +10,11 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * New `widths` attribute generates a width-descriptor `srcset` on `<.image>` and on every `<.picture>` row, with a default `sizes`; `srcset` and `sizes` are explicit attributes.
 
+* New `sign` and `sign_expires_at` attributes on `<.image>`, `<.picture>` and `<.iiif>` sign every emitted URL; `Image.Components.URL.sign/3` signs a hand-built one.
+
 ### Bug Fixes
+
+* An invalid `:sign` or `:sign_expires_at` leaves the URL unsigned instead of raising.
 
 * `<.picture>` accepts `srcset` and `sizes` for its fallback `<img>`, which `:rest` used to drop; the `<source>` rows keep their own `srcset`.
 

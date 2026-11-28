@@ -81,8 +81,14 @@ defmodule Image.Components.MixProject do
         About: ~r/(README|CHANGELOG|LICENSE)\.md/
       ],
       groups_for_modules: [
-        Components: [Image.Components],
-        "URL builders": [Image.Components.URL]
+        Components: [Image.Components, Image.Components.IIIF],
+        "URL builders": [Image.Components.URL],
+        Signing: [
+          Image.Components.Signing,
+          Image.Components.Signing.Cloudinary,
+          Image.Components.Signing.ImageKit,
+          Image.Components.Signing.Imgix
+        ]
       ]
     ]
   end
