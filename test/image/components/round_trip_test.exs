@@ -24,8 +24,8 @@ defmodule Image.Components.RoundTripTest do
 
   alias Image.Plug.Provider.Cloudflare.Options, as: CloudflareOptions
   alias Image.Plug.Provider.Cloudinary.Options, as: CloudinaryOptions
-  alias Image.Plug.Provider.Imgix.Options, as: ImgixOptions
   alias Image.Plug.Provider.ImageKit.Options, as: ImageKitOptions
+  alias Image.Plug.Provider.Imgix.Options, as: ImgixOptions
 
   @moduletag :round_trip
 

@@ -696,9 +696,10 @@ defmodule Image.Components.URL do
   # Cloudflare expects raw multipliers as compact numeric strings
   # (e.g. `1.4` not `1.4000`). Render integers without a decimal.
   defp format_multiplier(v) when is_number(v) do
-    cond do
-      v == trunc(v) -> Integer.to_string(trunc(v))
-      true -> :erlang.float_to_binary(v * 1.0, [:compact, decimals: 4])
+    if v == trunc(v) do
+      Integer.to_string(trunc(v))
+    else
+      :erlang.float_to_binary(v * 1.0, [:compact, decimals: 4])
     end
   end
 

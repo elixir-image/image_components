@@ -156,6 +156,24 @@ An `image_plug` endpoint that is open to the public should require signed URLs, 
 
 The signature covers everything after the origin, so a path `host` such as `/img` (where `image_plug` is mounted) is included, as the plug expects. For Cloudinary, imgix and ImageKit the same attribute signs in that vendor's scheme. Keep the keys in runtime configuration, not in templates. A `sign` value that is not a non-empty list of non-empty strings leaves the URLs unsigned, which a plug that requires signatures refuses. `Image.Components.URL.sign/3` signs a URL built by hand.
 
+## Placeholders
+
+`placeholder` shows a tiny blurred version of the image behind the `<img>` while it loads. Build it once, when the image is uploaded, and store it with the image's other metadata:
+
+```elixir
+{:ok, placeholder} = Image.Components.Placeholder.from_image("priv/static/uploads/cat.jpg")
+# or, from a stored BlurHash
+{:ok, placeholder} = Image.Components.Placeholder.from_blurhash(blurhash, width: 32, height: 20)
+```
+
+Then pass it, with the page's Content-Security-Policy nonce if it has one:
+
+```heex
+<.image src="/uploads/cat.jpg" provider={:cloudflare} width={600} placeholder={@placeholder} nonce={@csp_nonce} />
+```
+
+With a `nonce`, the component emits a `<style nonce="…">` element that sets the placeholder as the background of a generated class, so a policy that refuses inline `style` attributes still shows it; the policy's `img-src` must allow `data:`. Without a `nonce`, the background goes in the `<img>`'s `style` attribute.
+
 ## URLs without rendering
 
 If you only need URLs, skip the components and call the projector directly:

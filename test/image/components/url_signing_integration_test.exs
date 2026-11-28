@@ -16,6 +16,7 @@ defmodule Image.Components.URLSigningIntegrationTest do
   alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Signing
 
   @pipeline %Pipeline{
     ops: [%Ops.Resize{width: 200, upscale?: false}],
@@ -144,13 +145,13 @@ defmodule Image.Components.URLSigningIntegrationTest do
   describe "sign/3" do
     test "signs a hand-built URL as Image.Plug.Signing verifies it" do
       url = URL.sign("/img/iiif/3/cat.jpg/0,0,512,512/512,512/0/default.jpg", :iiif, sign: ["k"])
-      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+      assert Signing.verify(url, ["k"], required?: true) == :ok
     end
 
     test "signs only the path of an absolute URL" do
       url = URL.sign("https://cdn.example.com/img/cat.jpg", :cloudflare, sign: ["k"])
       "https://cdn.example.com" <> path = url
-      assert Image.Plug.Signing.verify(path, ["k"], required?: true) == :ok
+      assert Signing.verify(path, ["k"], required?: true) == :ok
     end
 
     test "returns the URL unchanged without valid signing options or provider" do

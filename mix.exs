@@ -36,6 +36,7 @@ defmodule Image.Components.MixProject do
       {:image, "~> 0.67"},
       {:ex_doc, "~> 0.34", only: [:dev, :release], runtime: false},
       {:dialyxir, "~> 1.4", only: :dev, runtime: false},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:stream_data, "~> 1.1", only: :test},
       {:req, "~> 0.5", only: :test}
     ] ++ maybe_json_polyfill()
@@ -81,7 +82,7 @@ defmodule Image.Components.MixProject do
         About: ~r/(README|CHANGELOG|LICENSE)\.md/
       ],
       groups_for_modules: [
-        Components: [Image.Components, Image.Components.IIIF],
+        Components: [Image.Components, Image.Components.IIIF, Image.Components.Placeholder],
         "URL builders": [Image.Components.URL],
         Signing: [
           Image.Components.Signing,

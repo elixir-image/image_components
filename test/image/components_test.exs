@@ -5,6 +5,8 @@ defmodule Image.ComponentsTest do
 
   alias Image.Components
   alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Signing
+  alias Phoenix.HTML.Safe
 
   doctest Components
 
@@ -284,7 +286,7 @@ defmodule Image.ComponentsTest do
       assert length(urls) == 3
 
       for url <- urls do
-        assert Image.Plug.Signing.verify(url, ["secret"], required?: true) == :ok
+        assert Signing.verify(url, ["secret"], required?: true) == :ok
       end
     end
 
@@ -301,7 +303,7 @@ defmodule Image.ComponentsTest do
       assert length(urls) == 3
 
       for url <- urls do
-        assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+        assert Signing.verify(url, ["k"], required?: true) == :ok
       end
     end
 
@@ -336,6 +338,72 @@ defmodule Image.ComponentsTest do
       assert html =~ ~s(srcset="/cdn-cgi/image/format=webp/cat.jpg")
       assert html =~ ~s(src="/cdn-cgi/image/format=auto/cat.jpg")
       refute html =~ "uploads"
+    end
+  end
+
+  describe "placeholder" do
+    @placeholder "data:image/webp;base64,UklGRkAAAABXRUJQVlA4IDQAAADQAQCdASoQAAgAAUAmJaQAA3AA/vuUAAA="
+
+    test "with a nonce, a <style nonce> element sets it on a class of the <img>" do
+      html = image_html(width: 400, placeholder: @placeholder, nonce: "abc123", class: "rounded")
+
+      assert [_, class] =
+               Regex.run(~r/<img[^>]* class="(image-placeholder-[0-9a-f]{16}) rounded"/, html)
+
+      assert html =~ ~s|<style nonce="abc123">.#{class}{background-image:url(#{@placeholder});|
+      refute html =~ ~r/<img[^>]* style=/
+    end
+
+    test "without a nonce, it goes in the <img>'s style attribute, before the caller's" do
+      html = image_html(width: 400, placeholder: @placeholder, style: "border:0")
+
+      refute html =~ "<style"
+      assert html =~ ~s|style="background-image:url(#{@placeholder});background-size:cover;|
+      assert html =~ ~r/<img[^>]* style="[^"]*;border:0"/
+    end
+
+    test "an empty nonce is treated as no nonce" do
+      html = image_html(placeholder: @placeholder, nonce: "")
+
+      refute html =~ "<style"
+      assert html =~ ~s|style="background-image:url(|
+    end
+
+    test "invalid placeholders are ignored" do
+      oversized = "data:image/webp;base64," <> String.duplicate("A", 16_384)
+
+      for placeholder <- [
+            nil,
+            "",
+            :"",
+            42,
+            "/placeholder.webp",
+            "https://example.com/p.webp",
+            "data:text/html;base64,PHNjcmlwdD4=",
+            "data:image/webp;base64,AA);}</style><script>alert(1)</script>",
+            "data:image/svg+xml;utf8,<svg/>",
+            oversized
+          ] do
+        html = image_html(width: 400, placeholder: placeholder, nonce: "n", class: "c")
+
+        refute html =~ "<style"
+        refute html =~ "background"
+        assert html =~ ~s(class="c")
+      end
+    end
+
+    test "class and style pass through unchanged without a placeholder" do
+      html = image_html(class: "c", style: "border:0")
+
+      assert html =~ ~s(class="c")
+      assert html =~ ~s(style="border:0")
+    end
+
+    test "<.picture> puts the <style> before <picture> and the class on the fallback <img>" do
+      html = picture_html(placeholder: @placeholder, nonce: "n", formats: [:webp])
+
+      assert html =~ ~r/<style nonce="n">[^<]*<\/style>\s*<picture>/
+      assert html =~ ~r/<img[^>]* class="image-placeholder-[0-9a-f]{16}"/
     end
   end
 
@@ -399,7 +467,7 @@ defmodule Image.ComponentsTest do
 
   defp rendered_to_string(rendered) do
     rendered
-    |> Phoenix.HTML.Safe.to_iodata()
+    |> Safe.to_iodata()
     |> IO.iodata_to_binary()
   end
 end

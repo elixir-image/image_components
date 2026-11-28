@@ -4,6 +4,7 @@ defmodule Image.Components.URLTest do
   alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Signing
 
   doctest URL
 
@@ -287,7 +288,7 @@ defmodule Image.Components.URLTest do
         )
 
       assert String.starts_with?(url, "/img/cdn-cgi/image/width=200/site-1/media/cat.jpg?sig=")
-      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+      assert Signing.verify(url, ["k"], required?: true) == :ok
     end
   end
 end

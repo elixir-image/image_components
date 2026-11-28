@@ -40,11 +40,17 @@ defmodule Image.Components do
 
   use Phoenix.Component
 
+  alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
-  alias Image.Components.URL
 
   @providers ~w(cloudflare cloudinary imgix imagekit iiif)a
+
+  # A placeholder is interpolated into CSS, so only a base64 image
+  # data URI (no quotes, spaces or parentheses) is accepted, and it
+  # is capped so that a full-size image is not inlined by mistake.
+  @placeholder_pattern ~r/\Adata:image\/(?:webp|png|jpeg|gif|avif);base64,[A-Za-z0-9+\/]+={0,2}\z/
+  @max_placeholder_bytes 16_384
 
   @doc """
   Renders an `<img>` whose `src` is built by projecting the
@@ -93,6 +99,19 @@ defmodule Image.Components do
 
   * `srcset` — an explicit `srcset`, emitted as given in place of
     the generated one. Optional.
+
+  * `placeholder` — a low-quality placeholder shown as the `<img>`'s
+    background while the image loads: a base64 `data:image/…` URI
+    of at most 16 KiB, as `Image.Components.Placeholder` builds.
+    Anything else is ignored. The background stays behind
+    transparent areas of the loaded image. Optional.
+
+  * `nonce` — the page's Content-Security-Policy nonce. With a
+    `placeholder`, the component emits a `<style nonce="…">`
+    element that sets the background through a generated class, so
+    a policy that refuses inline `style` attributes
+    (`style-src-attr 'none'`) still shows it. Without a `nonce` the
+    background goes in the `<img>`'s `style` attribute. Optional.
 
   * `sign` — a non-empty list of secret keys. Every URL emitted
     (`src` and each generated `srcset` row) is signed with the
@@ -198,6 +217,8 @@ defmodule Image.Components do
   # requires an explicit format in the URL.
   attr(:iiif_format, :atom, default: :jpeg)
   attr(:source_prefix, :string, default: nil)
+  attr(:placeholder, :string, default: nil)
+  attr(:nonce, :string, default: nil)
   attr(:sign, :list, default: nil)
   attr(:sign_expires_at, :any, default: nil)
   attr(:aspect_ratio, :any, default: nil)
@@ -213,22 +234,25 @@ defmodule Image.Components do
     {srcset, sizes} = srcset_and_sizes(assigns, url_options, width)
 
     assigns =
-      assign(assigns,
+      assigns
+      |> assign(
         __src: url,
         __width: width,
         __height: height,
         __srcset: srcset,
         __sizes: sizes
       )
+      |> assign(placeholder_assigns(assigns))
 
     ~H"""
+    <style :if={@__placeholder_css} nonce={@__nonce}><%= @__placeholder_css %></style>
     <img
       src={@__src}
       width={@__width}
       height={@__height}
       srcset={@__srcset}
       sizes={@__sizes}
-      {@rest}
+      {@__rest}
     />
     """
   end
@@ -252,6 +276,9 @@ defmodule Image.Components do
   their own format, and all of them carry `sizes`. An explicit
   `srcset` replaces the fallback `<img>`'s only; the `<source>`
   rows keep theirs.
+
+  `placeholder` and `nonce` apply to the fallback `<img>`; the
+  `<style>` element, when there is one, comes before `<picture>`.
 
   ### Returns
 
@@ -292,6 +319,8 @@ defmodule Image.Components do
   attr(:iiif_prefix, :string, default: "/iiif/3")
   attr(:iiif_format, :atom, default: :jpeg)
   attr(:source_prefix, :string, default: nil)
+  attr(:placeholder, :string, default: nil)
+  attr(:nonce, :string, default: nil)
   attr(:sign, :list, default: nil)
   attr(:sign_expires_at, :any, default: nil)
   attr(:aspect_ratio, :any, default: nil)
@@ -316,7 +345,8 @@ defmodule Image.Components do
     fallback_url = build_url(assigns.provider, build_pipeline(base), url_options)
 
     assigns =
-      assign(assigns,
+      assigns
+      |> assign(
         sources: sources,
         fallback_url: fallback_url,
         __width: width,
@@ -325,8 +355,10 @@ defmodule Image.Components do
         __sizes: sizes,
         __source_sizes: source_sizes
       )
+      |> assign(placeholder_assigns(assigns))
 
     ~H"""
+    <style :if={@__placeholder_css} nonce={@__nonce}><%= @__placeholder_css %></style>
     <picture>
       <source :for={s <- @sources} type={s.mime} srcset={s.srcset} sizes={@__source_sizes} />
       <img
@@ -335,7 +367,7 @@ defmodule Image.Components do
         height={@__height}
         srcset={@__srcset}
         sizes={@__sizes}
-        {@rest}
+        {@__rest}
       />
     </picture>
     """
@@ -354,6 +386,89 @@ defmodule Image.Components do
       [_ | _] -> default_sizes(width)
     end
   end
+
+  # The `<img>`'s `:rest` attributes, `class` and `style` included, and
+  # the placeholder `<style>` element. With a valid placeholder and a
+  # nonce, a `<style nonce>` element sets the placeholder as the
+  # background of a class derived from it, so a Content-Security-
+  # Policy that refuses inline `style` attributes still shows it.
+  # Without a nonce the background goes in the `style` attribute.
+  # The caller's own `class` and `style` are kept.
+  defp placeholder_assigns(assigns) do
+    rest = assigns.rest
+    placeholder = valid_placeholder(assigns[:placeholder])
+    nonce = valid_nonce(assigns[:nonce])
+
+    base = %{class: rest[:class], style: rest[:style], css: nil}
+    applied = apply_placeholder(base, placeholder, nonce)
+
+    attributes =
+      rest
+      |> Map.drop([:class, :style])
+      |> put_present(:class, applied.class)
+      |> put_present(:style, applied.style)
+
+    %{__placeholder_css: applied.css, __nonce: nonce, __rest: attributes}
+  end
+
+  # LiveView renders `style={nil}` as `style=""`, which a strict
+  # Content-Security-Policy still reports, so absent values are
+  # left out of the attribute map rather than set to `nil`.
+  defp put_present(attributes, _key, nil), do: attributes
+  defp put_present(attributes, key, value), do: Map.put(attributes, key, value)
+
+  defp apply_placeholder(base, nil, _nonce) do
+    base
+  end
+
+  defp apply_placeholder(base, placeholder, nil) do
+    %{base | style: join_styles(placeholder_rules(placeholder), base.style)}
+  end
+
+  defp apply_placeholder(base, placeholder, _nonce) do
+    class = placeholder_class(placeholder)
+
+    %{
+      base
+      | css: ".#{class}{#{placeholder_rules(placeholder)}}",
+        class: [class | List.wrap(base.class)]
+    }
+  end
+
+  defp valid_placeholder(placeholder)
+       when is_binary(placeholder) and byte_size(placeholder) <= @max_placeholder_bytes do
+    if Regex.match?(@placeholder_pattern, placeholder) do
+      placeholder
+    else
+      nil
+    end
+  end
+
+  defp valid_placeholder(_placeholder), do: nil
+
+  defp valid_nonce(nonce) when is_binary(nonce) and byte_size(nonce) > 0, do: nonce
+  defp valid_nonce(_nonce), do: nil
+
+  defp placeholder_rules(placeholder) do
+    "background-image:url(#{placeholder});background-size:cover;" <>
+      "background-position:center;background-repeat:no-repeat"
+  end
+
+  defp placeholder_class(placeholder) do
+    digest =
+      :sha256
+      |> :crypto.hash(placeholder)
+      |> Base.encode16(case: :lower)
+      |> binary_part(0, 16)
+
+    "image-placeholder-" <> digest
+  end
+
+  defp join_styles(rules, style) when is_binary(style) and style != "" do
+    rules <> ";" <> style
+  end
+
+  defp join_styles(rules, _style), do: rules
 
   # A `<source>`'s `srcset`: width-descriptor rows when `:widths`
   # is given, otherwise the single URL.

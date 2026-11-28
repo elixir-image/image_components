@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * New `source_prefix` attribute and `:source_prefix` builder option remove a leading path such as `/uploads` from `src`, so an `image_plug` file resolver can be rooted at the uploads directory.
 
+* New `placeholder` and `nonce` attributes show a blurred placeholder behind the `<img>`, through a `<style nonce>` element when a nonce is given; `Image.Components.Placeholder` builds one from an image or a BlurHash.
+
 ### Bug Fixes
 
 * An invalid `:sign` or `:sign_expires_at` leaves the URL unsigned instead of raising.

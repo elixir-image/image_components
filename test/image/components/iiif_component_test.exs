@@ -7,6 +7,7 @@ defmodule Image.Components.IIIFComponentTest do
   use ExUnit.Case, async: true
   import Phoenix.LiveViewTest
   alias Image.Components.IIIF
+  alias Image.Plug.Signing
 
   describe ":static mode (default)" do
     test "renders an <img> with the projected URL" do
@@ -250,7 +251,7 @@ defmodule Image.Components.IIIFComponentTest do
     test ":static signs the <img> URL" do
       html = render_component(&IIIF.iiif/1, src: "/cat.jpg", width: 400, sign: ["k"])
       [url] = Regex.run(~r{src="([^"]*)"}, html, capture: :all_but_first)
-      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+      assert Signing.verify(url, ["k"], required?: true) == :ok
     end
 
     test ":tiles signs every tile URL" do
@@ -268,7 +269,7 @@ defmodule Image.Components.IIIFComponentTest do
       assert length(urls) == 4
 
       for [url] <- urls do
-        assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+        assert Signing.verify(url, ["k"], required?: true) == :ok
       end
     end
 
@@ -276,7 +277,7 @@ defmodule Image.Components.IIIFComponentTest do
       html = render_component(&IIIF.iiif/1, src: "/cat.jpg", mode: :viewer, sign: ["k"])
       [url] = Regex.run(~r{<img[^>]* src="([^"]*)"}, html, capture: :all_but_first)
 
-      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
+      assert Signing.verify(url, ["k"], required?: true) == :ok
       assert html =~ ~s(data-iiif-info-url="/iiif/3/cat.jpg/info.json")
     end
   end
