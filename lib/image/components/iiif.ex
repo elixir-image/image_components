@@ -70,11 +70,14 @@ defmodule Image.Components.IIIF do
 
   use Phoenix.Component
 
+  alias Image.Components.Style
   alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
 
   @default_tile_size 512
+  @default_viewer_width 800
+  @default_viewer_height 600
 
   # A tile grid larger than this renders as `:static` instead, so a
   # huge source size or a tiny tile cannot build an unbounded page.
@@ -100,6 +103,13 @@ defmodule Image.Components.IIIF do
   * `source_prefix` — a leading path removed from `src` before it
     becomes the IIIF identifier, in every mode; see
     `Image.Components.image/1`. Optional.
+
+  * `nonce` — the page's Content-Security-Policy nonce. `:tiles`
+    and `:viewer` size their elements with CSS; with a `nonce` the
+    rules go in a `<style nonce="…">` element under a generated
+    class, so a policy that refuses inline `style` attributes
+    (`style-src-attr 'none'`) still applies them. Without one they
+    go in `style` attributes. Optional.
 
   * `sign` — a non-empty list of secret keys. The static `<img>`,
     every tile URL and the viewer's fallback `<img>` are signed
@@ -147,7 +157,8 @@ defmodule Image.Components.IIIF do
   Viewer mode (`mode={:viewer}`):
 
   * `width`, `height` — pixel size of the viewer container. CSS
-    pixels. Defaults to `800` × `600`.
+    pixels. Defaults to `800` × `600`, which also replace a value
+    that is not a positive integer.
 
   * `viewer` — informational atom passed through as
     `data-iiif-viewer="…"` so a JS hook can dispatch on viewer
@@ -156,7 +167,8 @@ defmodule Image.Components.IIIF do
 
   * `fallback_size` — width passed to the static fallback `<img>`
     inside the viewer div. Shown before JS mounts. Defaults to
-    `800`.
+    `800`; a value that is not a positive integer is replaced by
+    the viewer `width`.
 
   * Any `phx-hook=…`, `id=…`, `class=…`, or other HTML attributes
     pass through to the outer `<div>` via `:rest`.
@@ -191,6 +203,7 @@ defmodule Image.Components.IIIF do
   attr(:scale_factor, :integer, default: 1)
 
   attr(:source_prefix, :string, default: nil)
+  attr(:nonce, :string, default: nil)
   attr(:sign, :list, default: nil)
   attr(:sign_expires_at, :any, default: nil)
 
@@ -375,22 +388,25 @@ defmodule Image.Components.IIIF do
     rendered_w = ceil_div(layout.source_width, layout.scale)
     rendered_h = ceil_div(layout.source_height, layout.scale)
 
-    cols = length(Enum.uniq_by(tiles, & &1.x))
-    grid_template_columns = String.duplicate("auto ", cols) |> String.trim()
+    columns = length(Enum.uniq_by(tiles, & &1.x))
+
+    grid_template_columns =
+      "auto "
+      |> String.duplicate(columns)
+      |> String.trim()
+
+    rules =
+      "display:grid;grid-template-columns:#{grid_template_columns};" <>
+        "width:#{rendered_w}px;height:#{rendered_h}px;line-height:0"
+
+    style = Style.attributes(assigns.rest, rules, assigns.nonce, "iiif-tiles-")
 
     assigns =
-      assign(assigns,
-        tiles: tiles,
-        grid_template_columns: grid_template_columns,
-        rendered_width: rendered_w,
-        rendered_height: rendered_h
-      )
+      assign(assigns, tiles: tiles, __css: style.css, __nonce: style.nonce, __rest: style.rest)
 
     ~H"""
-    <div
-      style={"display:grid;grid-template-columns:#{@grid_template_columns};width:#{@rendered_width}px;height:#{@rendered_height}px;line-height:0;"}
-      {@rest}
-    >
+    <style :if={@__css} nonce={@__nonce}><%= @__css %></style>
+    <div {@__rest}>
       <img :for={tile <- @tiles} src={tile.url} width={tile.rendered_w} height={tile.rendered_h} />
     </div>
     """
@@ -493,9 +509,9 @@ defmodule Image.Components.IIIF do
         iiif_prefix: assigns.iiif_prefix
       )
 
-    width = assigns.width || 800
-    height = assigns.height || 600
-    fallback_size = assigns.fallback_size || width
+    width = positive_integer_or(assigns.width, @default_viewer_width)
+    height = positive_integer_or(assigns.height, @default_viewer_height)
+    fallback_size = positive_integer_or(assigns.fallback_size, width)
 
     fallback_pipeline = %Pipeline{
       ops: [%Ops.Resize{width: fallback_size, upscale?: false}],
@@ -514,25 +530,37 @@ defmodule Image.Components.IIIF do
         ] ++ signing_options(assigns)
       )
 
+    style =
+      Style.attributes(
+        assigns.rest,
+        "width:#{width}px;height:#{height}px",
+        assigns.nonce,
+        "iiif-viewer-",
+        "width:100%;height:100%;object-fit:contain"
+      )
+
     assigns =
       assign(assigns,
         __info_url: info_url,
         __fallback_url: fallback_url,
-        __viewer_width: width,
-        __viewer_height: height
+        __css: style.css,
+        __nonce: style.nonce,
+        __rest: style.rest,
+        __fallback_attributes: fallback_attributes(style.child_style)
       )
 
     ~H"""
-    <div
-      data-iiif-info-url={@__info_url}
-      data-iiif-viewer={viewer_name(@viewer)}
-      style={"width:#{@__viewer_width}px;height:#{@__viewer_height}px;"}
-      {@rest}
-    >
-      <img src={@__fallback_url} style="width:100%;height:100%;object-fit:contain;" />
+    <style :if={@__css} nonce={@__nonce}><%= @__css %></style>
+    <div data-iiif-info-url={@__info_url} data-iiif-viewer={viewer_name(@viewer)} {@__rest}>
+      <img src={@__fallback_url} {@__fallback_attributes} />
     </div>
     """
   end
+
+  # LiveView renders `style={nil}` as `style=""`, so the fallback
+  # `<img>` gets a `style` only when its rule is inline.
+  defp fallback_attributes(nil), do: %{}
+  defp fallback_attributes(style), do: %{style: style}
 
   defp viewer_name(viewer) when is_atom(viewer) and not is_nil(viewer), do: Atom.to_string(viewer)
   defp viewer_name(viewer) when is_binary(viewer) and viewer != "", do: viewer

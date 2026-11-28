@@ -390,4 +390,84 @@ defmodule Image.Components.IIIFComponentTest do
       assert html =~ ~s(data-iiif-viewer="mirador")
     end
   end
+
+  describe "Content-Security-Policy" do
+    @tiles [
+      src: "/atlas.jpg",
+      mode: :tiles,
+      source_width: 1024,
+      source_height: 512,
+      tile_width: 512
+    ]
+
+    test ":tiles with a nonce puts the grid rules in a <style nonce> and no inline style" do
+      html = render_component(&IIIF.iiif/1, @tiles ++ [nonce: "n0", class: "atlas"])
+
+      assert [_, class] = Regex.run(~r/<div class="(iiif-tiles-[0-9a-f]{16}) atlas"/, html)
+
+      assert html =~
+               ~s(<style nonce="n0">.#{class}{display:grid;grid-template-columns:auto auto;width:1024px;height:512px;line-height:0}</style>)
+
+      refute html =~ "style=\""
+    end
+
+    test ":tiles without a nonce keeps the inline style, before the caller's" do
+      html = render_component(&IIIF.iiif/1, @tiles ++ [style: "margin:0"])
+
+      refute html =~ "<style"
+
+      assert html =~
+               ~s(style="display:grid;grid-template-columns:auto auto;width:1024px;height:512px;line-height:0;margin:0")
+    end
+
+    test ":viewer with a nonce styles the container and its fallback <img> by class" do
+      html =
+        render_component(&IIIF.iiif/1,
+          src: "/cat.jpg",
+          mode: :viewer,
+          width: 640,
+          height: 480,
+          nonce: "n1"
+        )
+
+      assert [_, class] = Regex.run(~r/<div[^>]* class="(iiif-viewer-[0-9a-f]{16})"/, html)
+
+      assert html =~
+               ~s(<style nonce="n1">.#{class}{width:640px;height:480px}.#{class} img{width:100%;height:100%;object-fit:contain}</style>)
+
+      refute html =~ "style=\""
+    end
+
+    test ":viewer without a nonce keeps both inline styles" do
+      html = render_component(&IIIF.iiif/1, src: "/cat.jpg", mode: :viewer)
+
+      refute html =~ "<style"
+      assert html =~ ~s(style="width:800px;height:600px")
+      assert html =~ ~s(style="width:100%;height:100%;object-fit:contain")
+    end
+
+    test "an empty nonce is treated as no nonce" do
+      html = render_component(&IIIF.iiif/1, src: "/cat.jpg", mode: :viewer, nonce: "")
+
+      refute html =~ "<style"
+      assert html =~ ~s(style="width:800px;height:600px")
+    end
+
+    test "invalid viewer sizes fall back to the defaults" do
+      for size <- [nil, 0, -1, "640", "1px;background:red", 1.5, :""] do
+        html =
+          render_component(&IIIF.iiif/1,
+            src: "/cat.jpg",
+            mode: :viewer,
+            width: size,
+            height: size,
+            fallback_size: size
+          )
+
+        assert html =~ ~s(style="width:800px;height:600px")
+        assert html =~ "/full/800,/0/default.jpg"
+        refute html =~ "background"
+      end
+    end
+  end
 end

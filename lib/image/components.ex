@@ -40,6 +40,7 @@ defmodule Image.Components do
 
   use Phoenix.Component
 
+  alias Image.Components.Style
   alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
@@ -395,44 +396,13 @@ defmodule Image.Components do
   # Without a nonce the background goes in the `style` attribute.
   # The caller's own `class` and `style` are kept.
   defp placeholder_assigns(assigns) do
-    rest = assigns.rest
-    placeholder = valid_placeholder(assigns[:placeholder])
-    nonce = valid_nonce(assigns[:nonce])
+    rules =
+      assigns[:placeholder]
+      |> valid_placeholder()
+      |> placeholder_rules()
 
-    base = %{class: rest[:class], style: rest[:style], css: nil}
-    applied = apply_placeholder(base, placeholder, nonce)
-
-    attributes =
-      rest
-      |> Map.drop([:class, :style])
-      |> put_present(:class, applied.class)
-      |> put_present(:style, applied.style)
-
-    %{__placeholder_css: applied.css, __nonce: nonce, __rest: attributes}
-  end
-
-  # LiveView renders `style={nil}` as `style=""`, which a strict
-  # Content-Security-Policy still reports, so absent values are
-  # left out of the attribute map rather than set to `nil`.
-  defp put_present(attributes, _key, nil), do: attributes
-  defp put_present(attributes, key, value), do: Map.put(attributes, key, value)
-
-  defp apply_placeholder(base, nil, _nonce) do
-    base
-  end
-
-  defp apply_placeholder(base, placeholder, nil) do
-    %{base | style: join_styles(placeholder_rules(placeholder), base.style)}
-  end
-
-  defp apply_placeholder(base, placeholder, _nonce) do
-    class = placeholder_class(placeholder)
-
-    %{
-      base
-      | css: ".#{class}{#{placeholder_rules(placeholder)}}",
-        class: [class | List.wrap(base.class)]
-    }
+    style = Style.attributes(assigns.rest, rules, assigns[:nonce], "image-placeholder-")
+    %{__placeholder_css: style.css, __nonce: style.nonce, __rest: style.rest}
   end
 
   defp valid_placeholder(placeholder)
@@ -446,29 +416,12 @@ defmodule Image.Components do
 
   defp valid_placeholder(_placeholder), do: nil
 
-  defp valid_nonce(nonce) when is_binary(nonce) and byte_size(nonce) > 0, do: nonce
-  defp valid_nonce(_nonce), do: nil
+  defp placeholder_rules(nil), do: nil
 
   defp placeholder_rules(placeholder) do
     "background-image:url(#{placeholder});background-size:cover;" <>
       "background-position:center;background-repeat:no-repeat"
   end
-
-  defp placeholder_class(placeholder) do
-    digest =
-      :sha256
-      |> :crypto.hash(placeholder)
-      |> Base.encode16(case: :lower)
-      |> binary_part(0, 16)
-
-    "image-placeholder-" <> digest
-  end
-
-  defp join_styles(rules, style) when is_binary(style) and style != "" do
-    rules <> ";" <> style
-  end
-
-  defp join_styles(rules, _style), do: rules
 
   # A `<source>`'s `srcset`: width-descriptor rows when `:widths`
   # is given, otherwise the single URL.

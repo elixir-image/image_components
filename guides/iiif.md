@@ -224,14 +224,16 @@ Renders:
 <div
   data-iiif-info-url="https://iiif.example.org/iiif/3/portrait.jpg/info.json"
   data-iiif-viewer="openseadragon"
-  style="width:1200px;height:900px;"
+  style="width:1200px;height:900px"
   id="viewer-portrait"
   phx-hook="OpenSeadragon"
 >
   <img src="https://iiif.example.org/iiif/3/portrait.jpg/full/800,/0/default.jpg"
-       style="width:100%;height:100%;object-fit:contain;" />
+       style="width:100%;height:100%;object-fit:contain" />
 </div>
 ```
+
+Under a Content-Security-Policy that refuses inline `style` attributes (`style-src-attr 'none'`), pass the page's nonce as `nonce={@csp_nonce}`. The sizes then go in a `<style nonce="…">` element under a generated class instead, for both `:viewer` and `:tiles`.
 
 The fallback `<img>` is what the user sees while the JS loads (or permanently if JS is off / fails). The JS hook reads `data-iiif-info-url`, fetches `info.json`, and replaces the `<img>` with a tile-rendering canvas.
 

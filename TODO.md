@@ -4,8 +4,6 @@ Work for `image_components`. Items 9–14 come from running the library against 
 
 ## Open
 
-* [ ] **Inline `style` in `<.iiif>`** — `:tiles` and `:viewer` set an inline `style` attribute, which a strict Content-Security-Policy (`style-src-attr` closed) refuses.
-
 * [ ] **Non-positive dimensions reach the URL** — `build_pipeline/1` passes a `width` or `height` of `0` or less into the transform (`width=0,height=-5`).
 
 ## Blocked
@@ -13,6 +11,8 @@ Work for `image_components`. Items 9–14 come from running the library against 
 * [ ] **Tighten the truncated-BlurHash test** — `Image.Blurhash.decode/3` returns a bare `{:error, :unexpected_end}` for `""` or `"L"`, against its `@spec`, so `Placeholder.from_blurhash/2` passes it through and its spec allows an atom. Blocked on the fix in `image`'s `Image.Blurhash.Base83`.
 
 ## Done
+
+* [x] **Inline `style` in `<.iiif>`** — `nonce` on `<.iiif>` puts the `:tiles` and `:viewer` CSS in a `<style nonce>` element; viewer sizes are validated. 2026-11-28.
 
 * [x] **`<.iiif>` raises on its render path** — `:tiles` falls back to `:static`, an unknown `mode` renders as `:static`, and a non-atom `viewer` is left out. 2026-11-28.
 

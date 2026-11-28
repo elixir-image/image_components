@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * New `placeholder` and `nonce` attributes show a blurred placeholder behind the `<img>`, through a `<style nonce>` element when a nonce is given; `Image.Components.Placeholder` builds one from an image or a BlurHash.
 
+* New `nonce` attribute on `<.iiif>` moves the `:tiles` and `:viewer` sizing CSS into a `<style nonce>` element, for policies that refuse inline `style` attributes.
+
 ### Bug Fixes
 
 * `<.iiif>` no longer raises while rendering: `:tiles` without a valid source size, or past 1024 tiles, renders as `:static`; a zero tile size or scale falls back to its default.
