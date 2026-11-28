@@ -74,6 +74,12 @@ defmodule Image.Components.IIIF do
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
 
+  @default_tile_size 512
+
+  # A tile grid larger than this renders as `:static` instead, so a
+  # huge source size or a tiny tile cannot build an unbounded page.
+  @max_tiles 1_024
+
   @doc """
   Renders an IIIF image. See the moduledoc for mode descriptions.
 
@@ -116,6 +122,9 @@ defmodule Image.Components.IIIF do
   * `source_width`, `source_height` — the source image's pixel
     dimensions, *required*. (Discover them from `info.json` if you
     don't have them — the discovery step is out of scope here.)
+    When either is missing or not a positive integer, or the grid
+    would have more than #{@max_tiles} tiles, the component renders
+    as `:static` instead.
 
   * `tile_width` — pixel width of each rendered tile. Defaults to
     `512` (the IIIF Image API 3.0 default tile size). Pass the
@@ -128,6 +137,9 @@ defmodule Image.Components.IIIF do
     scale_factor` source pixels each, rendered at `tile_width`.
     `1` is full resolution. Higher = more pixels per tile, fewer
     tiles total. Defaults to `1`.
+
+  An invalid `tile_width`, `tile_height` or `scale_factor` (not a
+  positive integer) falls back to its default.
 
   * `format`, `iiif_quality` — applied to every tile URL. Default
     `:jpeg` and `:default`.
@@ -190,9 +202,18 @@ defmodule Image.Components.IIIF do
     include: ~w(alt class id loading decoding fetchpriority phx-hook phx-update style)
   )
 
-  def iiif(%{mode: :static} = assigns), do: render_static(assigns)
-  def iiif(%{mode: :tiles} = assigns), do: render_tiles(assigns)
-  def iiif(%{mode: :viewer} = assigns), do: render_viewer(assigns)
+  def iiif(%{mode: :tiles} = assigns) do
+    render_tiles(assigns)
+  end
+
+  def iiif(%{mode: :viewer} = assigns) do
+    render_viewer(assigns)
+  end
+
+  # `:static`, and any `mode` other than `:tiles` or `:viewer`.
+  def iiif(assigns) do
+    render_static(assigns)
+  end
 
   # ── :static ─────────────────────────────────────────────────────
 
@@ -293,30 +314,66 @@ defmodule Image.Components.IIIF do
   # aspect.
 
   defp render_tiles(assigns) do
-    if is_nil(assigns.source_width) or is_nil(assigns.source_height) do
-      raise ArgumentError, """
-      `<.iiif mode={:tiles}>` requires `source_width` and `source_height`
-      attributes (the source image's pixel dimensions). Discover them
-      from the IIIF info.json document. Got src=#{inspect(assigns.src)}.
-      """
+    case tile_layout(assigns) do
+      {:ok, layout} -> render_tile_grid(assigns, layout)
+      :error -> render_static(assigns)
     end
+  end
 
-    tile_height = assigns.tile_height || assigns.tile_width
+  # The grid's dimensions, or `:error` when the source size is not
+  # two positive integers or the grid would exceed `@max_tiles`. An
+  # invalid tile size or scale factor falls back to its default.
+  defp tile_layout(assigns) do
+    with {:ok, source_width} <- positive_integer(assigns.source_width),
+         {:ok, source_height} <- positive_integer(assigns.source_height) do
+      tile_width = positive_integer_or(assigns.tile_width, @default_tile_size)
+      tile_height = positive_integer_or(assigns.tile_height, tile_width)
+      scale = positive_integer_or(assigns.scale_factor, 1)
 
+      layout = %{
+        source_width: source_width,
+        source_height: source_height,
+        tile_width: tile_width,
+        tile_height: tile_height,
+        scale: scale
+      }
+
+      check_tile_count(layout)
+    end
+  end
+
+  defp check_tile_count(layout) do
+    columns = ceil_div(layout.source_width, layout.tile_width * layout.scale)
+    rows = ceil_div(layout.source_height, layout.tile_height * layout.scale)
+
+    if columns * rows <= @max_tiles do
+      {:ok, layout}
+    else
+      :error
+    end
+  end
+
+  defp positive_integer(value) when is_integer(value) and value > 0, do: {:ok, value}
+  defp positive_integer(_value), do: :error
+
+  defp positive_integer_or(value, _default) when is_integer(value) and value > 0, do: value
+  defp positive_integer_or(_value, default), do: default
+
+  defp render_tile_grid(assigns, layout) do
     tiles =
-      build_tile_grid(
-        assigns.source_width,
-        assigns.source_height,
-        assigns.tile_width,
-        tile_height,
-        assigns.scale_factor
+      layout.source_width
+      |> build_tile_grid(
+        layout.source_height,
+        layout.tile_width,
+        layout.tile_height,
+        layout.scale
       )
       |> Enum.map(fn tile ->
         Map.put(tile, :url, build_tile_url(tile, assigns))
       end)
 
-    rendered_w = ceil_div(assigns.source_width, assigns.scale_factor)
-    rendered_h = ceil_div(assigns.source_height, assigns.scale_factor)
+    rendered_w = ceil_div(layout.source_width, layout.scale)
+    rendered_h = ceil_div(layout.source_height, layout.scale)
 
     cols = length(Enum.uniq_by(tiles, & &1.x))
     grid_template_columns = String.duplicate("auto ", cols) |> String.trim()
@@ -468,7 +525,7 @@ defmodule Image.Components.IIIF do
     ~H"""
     <div
       data-iiif-info-url={@__info_url}
-      data-iiif-viewer={Atom.to_string(@viewer)}
+      data-iiif-viewer={viewer_name(@viewer)}
       style={"width:#{@__viewer_width}px;height:#{@__viewer_height}px;"}
       {@rest}
     >
@@ -476,4 +533,8 @@ defmodule Image.Components.IIIF do
     </div>
     """
   end
+
+  defp viewer_name(viewer) when is_atom(viewer) and not is_nil(viewer), do: Atom.to_string(viewer)
+  defp viewer_name(viewer) when is_binary(viewer) and viewer != "", do: viewer
+  defp viewer_name(_viewer), do: nil
 end

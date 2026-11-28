@@ -65,13 +65,79 @@ defmodule Image.Components.IIIFComponentTest do
   end
 
   describe ":tiles mode" do
-    test "raises when source dimensions are missing" do
-      assert_raise ArgumentError, ~r/requires `source_width` and `source_height`/, fn ->
+    test "renders as :static when the source size is missing or invalid" do
+      static = render_component(&IIIF.iiif/1, src: "/atlas.jpg", width: 400)
+
+      for {source_width, source_height} <- [
+            {nil, nil},
+            {1024, nil},
+            {nil, 1024},
+            {0, 1024},
+            {1024, -1},
+            {"1024", 1024},
+            {1024.0, 1024},
+            {:"", 1024}
+          ] do
+        html =
+          render_component(&IIIF.iiif/1,
+            src: "/atlas.jpg",
+            mode: :tiles,
+            width: 400,
+            source_width: source_width,
+            source_height: source_height,
+            tile_width: 256
+          )
+
+        assert html == static
+      end
+    end
+
+    test "renders as :static when the grid would exceed 1024 tiles" do
+      html =
         render_component(&IIIF.iiif/1,
           src: "/atlas.jpg",
           mode: :tiles,
-          tile_width: 256
+          source_width: 1_000_000,
+          source_height: 1_000_000,
+          tile_width: 1
         )
+
+      assert [_one] = Regex.scan(~r/<img /, html)
+      refute html =~ "display:grid"
+    end
+
+    test "an invalid tile size or scale factor falls back to its default" do
+      expected =
+        render_component(&IIIF.iiif/1,
+          src: "/atlas.jpg",
+          mode: :tiles,
+          source_width: 1024,
+          source_height: 1024
+        )
+
+      for {tile_width, tile_height, scale_factor} <- [
+            {0, nil, 1},
+            {-512, nil, 1},
+            {"512", nil, 1},
+            {nil, nil, 1},
+            {512, 0, 1},
+            {512, "x", 1},
+            {512, nil, 0},
+            {512, nil, -2},
+            {512, nil, 1.5}
+          ] do
+        html =
+          render_component(&IIIF.iiif/1,
+            src: "/atlas.jpg",
+            mode: :tiles,
+            source_width: 1024,
+            source_height: 1024,
+            tile_width: tile_width,
+            tile_height: tile_height,
+            scale_factor: scale_factor
+          )
+
+        assert html == expected
       end
     end
 
@@ -300,6 +366,28 @@ defmodule Image.Components.IIIFComponentTest do
       viewer = render_component(&IIIF.iiif/1, common ++ [mode: :viewer])
       assert viewer =~ ~s(data-iiif-info-url="/iiif/3/site-1%2Fcat.jpg/info.json")
       refute static <> tiles <> viewer =~ "uploads"
+    end
+  end
+
+  describe "invalid mode and viewer" do
+    test "an unknown mode renders as :static" do
+      static = render_component(&IIIF.iiif/1, src: "/cat.jpg", width: 400)
+
+      for mode <- [:other, "tiles", nil, :""] do
+        assert render_component(&IIIF.iiif/1, src: "/cat.jpg", width: 400, mode: mode) == static
+      end
+    end
+
+    test "a viewer name that is not an atom or string is left out" do
+      for viewer <- [nil, "", 42, %{}] do
+        html = render_component(&IIIF.iiif/1, src: "/cat.jpg", mode: :viewer, viewer: viewer)
+
+        assert html =~ "data-iiif-info-url"
+        refute html =~ "data-iiif-viewer"
+      end
+
+      html = render_component(&IIIF.iiif/1, src: "/cat.jpg", mode: :viewer, viewer: "mirador")
+      assert html =~ ~s(data-iiif-viewer="mirador")
     end
   end
 end

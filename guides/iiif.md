@@ -197,7 +197,7 @@ Computes the IIIF tile URLs that cover the source image at a chosen scale factor
 
 Renders a 4×4 grid (16 tiles) where each tile covers `512 * 2 = 1024` source pixels rendered at 512 — i.e. a 2048×2048 zoomed-out view of the 4096×4096 original. Each `<img>` is a separate HTTP request to a URL like `…/0,0,1024,1024/512,512/0/default.jpg`, so the browser can parallelise the fetches and the CDN can cache each tile independently.
 
-The component does not auto-discover the source dimensions — you supply them as `source_width=` and `source_height=`. Use `Image.Components.URL.iiif_info_url/1` to build the `info.json` URL, fetch it (e.g. in `mount/3`), and pass the resulting `width` / `height` values down. The discovery step is deliberately out of scope for the component to keep it pure render-time logic.
+The component does not auto-discover the source dimensions — you supply them as `source_width=` and `source_height=`. Use `Image.Components.URL.iiif_info_url/1` to build the `info.json` URL, fetch it (e.g. in `mount/3`), and pass the resulting `width` / `height` values down. The discovery step is deliberately out of scope for the component to keep it pure render-time logic. Until the dimensions are known (or if they are not positive integers, or the grid would exceed 1024 tiles), the component renders a single static `<img>` instead of the grid.
 
 The bottom and right edges of the grid clip to the remaining source pixels — a 1500×1024 source with `tile_width={512}` produces a 3×2 grid where the rightmost column's `<img>` tiles are 476px wide instead of 512.
 

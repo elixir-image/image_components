@@ -18,6 +18,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Bug Fixes
 
+* `<.iiif>` no longer raises while rendering: `:tiles` without a valid source size, or past 1024 tiles, renders as `:static`; a zero tile size or scale falls back to its default.
+
 * An invalid `:sign` or `:sign_expires_at` leaves the URL unsigned instead of raising.
 
 * `<.picture>` accepts `srcset` and `sizes` for its fallback `<img>`, which `:rest` used to drop; the `<source>` rows keep their own `srcset`.
