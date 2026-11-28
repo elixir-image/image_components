@@ -108,10 +108,8 @@ defmodule Image.Components.Placeholder do
   * `{:ok, data_uri}` where `data_uri` is a
     `data:image/webp;base64,…` string, or
 
-  * `{:error, reason}` when `blurhash` is not a valid BlurHash or an
-    option is not one described above. `reason` is an
-    `%Image.Error{}`, except that `Image.Blurhash.decode/3` currently
-    returns the bare atom `:unexpected_end` for a truncated hash.
+  * `{:error, %Image.Error{}}` when `blurhash` is not a valid
+    BlurHash or an option is not one described above.
 
   ### Examples
 
@@ -123,8 +121,7 @@ defmodule Image.Components.Placeholder do
       iex> {:error, %Image.Error{}} = Image.Components.Placeholder.from_blurhash("nonsense")
 
   """
-  @spec from_blurhash(String.t(), keyword()) ::
-          {:ok, String.t()} | {:error, Image.Error.t() | atom()}
+  @spec from_blurhash(String.t(), keyword()) :: {:ok, String.t()} | {:error, Image.Error.t()}
   def from_blurhash(blurhash, options \\ [])
 
   def from_blurhash(blurhash, options) when is_binary(blurhash) and is_list(options) do

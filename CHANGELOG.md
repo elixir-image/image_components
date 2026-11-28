@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * New `placeholder` and `nonce` attributes show a blurred placeholder behind the `<img>`, through a `<style nonce>` element when a nonce is given; `Image.Components.Placeholder` builds one from an image or a BlurHash.
 
+* Requires `image ~> 0.74`, whose `Image.Blurhash.decode/3` returns an `%Image.Error{}` for every invalid hash.
+
 * New `nonce` attribute on `<.iiif>` moves the `:tiles` and `:viewer` sizing CSS into a `<style nonce>` element, for policies that refuse inline `style` attributes.
 
 ### Bug Fixes

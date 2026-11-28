@@ -33,7 +33,7 @@ defmodule Image.Components.MixProject do
     [
       {:phoenix_live_view, "~> 1.1"},
       {:image_plug, "~> 0.1"},
-      {:image, "~> 0.67"},
+      {:image, "~> 0.74"},
       {:ex_doc, "~> 0.34", only: [:dev, :release], runtime: false},
       {:dialyxir, "~> 1.4", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},

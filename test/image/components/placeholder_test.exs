@@ -47,13 +47,9 @@ defmodule Image.Components.PlaceholderTest do
       assert {Image.width(decoded), Image.height(decoded)} == {24, 16}
     end
 
-    # `Image.Blurhash.decode/3` (image 0.67.0, and image main at
-    # 7a8f6e7) returns a bare `{:error, :unexpected_end}` for an empty
-    # or one-character hash, against its `@spec`. Tighten this to
-    # `%Image.Error{}` once image fixes it.
-    test "returns an error rather than raising on a truncated hash" do
-      for blurhash <- ["", "L"] do
-        assert {:error, _reason} = Placeholder.from_blurhash(blurhash)
+    test "returns an %Image.Error{} for a truncated hash" do
+      for blurhash <- ["", "L", "LE", "LEHV", "LEHV6nWB2yk8"] do
+        assert {:error, %Image.Error{}} = Placeholder.from_blurhash(blurhash)
       end
     end
 
