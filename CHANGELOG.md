@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Bug Fixes
 
+* `<.picture>` accepts `srcset` and `sizes` for its fallback `<img>`, which `:rest` used to drop; the `<source>` rows keep their own `srcset`.
+
 * The README no longer credits a `:fixed | :constrained | :full_width` layout vocabulary, which the components do not have.
 
 ## [v0.1.1] — 2026-06-23

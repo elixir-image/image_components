@@ -245,6 +245,28 @@ defmodule Image.ComponentsTest do
       assert html =~ ~r{<img[^>]* sizes="\(min-width: 600px\) 600px, 100vw"}
     end
 
+    test "an explicit srcset and sizes reach the fallback <img>" do
+      html =
+        picture_html(width: 600, formats: [:avif], srcset: "/a.jpg 1x, /b.jpg 2x", sizes: "50vw")
+
+      assert html =~ ~r{<img[^>]* srcset="/a.jpg 1x, /b.jpg 2x"}
+      assert html =~ ~r{<img[^>]* sizes="50vw"}
+
+      assert html =~
+               ~s(<source type="image/avif" srcset="/cdn-cgi/image/width=600,format=avif/cat.jpg")
+    end
+
+    test "an explicit srcset replaces only the fallback's; <source> rows keep theirs" do
+      html =
+        picture_html(width: 600, widths: [300], formats: [:webp], srcset: "/a.jpg 1x")
+
+      assert html =~ ~r{<img[^>]* srcset="/a.jpg 1x"}
+      refute html =~ ~r{<img[^>]* sizes=}
+
+      assert html =~
+               ~r{<source type="image/webp" srcset="/cdn-cgi/image/width=300,format=webp/cat.jpg 300w" sizes="\(min-width: 600px\) 600px, 100vw"}
+    end
+
     test "without widths, a <source> carries the single URL and no sizes" do
       html = picture_html(width: 600, formats: [:webp])
 

@@ -227,7 +227,9 @@ defmodule Image.Components do
   `width`, `height` and `aspect_ratio` set the fallback `<img>`'s
   `width` and `height` attributes. With `widths`, each `<source>`
   and the fallback `<img>` carry a width-descriptor `srcset` in
-  their own format, and all of them carry `sizes`.
+  their own format, and all of them carry `sizes`. An explicit
+  `srcset` replaces the fallback `<img>`'s only; the `<source>`
+  rows keep theirs.
 
   ### Returns
 
@@ -270,6 +272,7 @@ defmodule Image.Components do
   attr(:aspect_ratio, :any, default: nil)
   attr(:widths, :list, default: [])
   attr(:sizes, :string, default: nil)
+  attr(:srcset, :string, default: nil)
   attr(:rest, :global, include: ~w(alt class loading decoding fetchpriority))
 
   def picture(assigns) do
@@ -277,6 +280,7 @@ defmodule Image.Components do
     url_options = url_options(assigns)
     {width, height} = intrinsic_size(assigns)
     {srcset, sizes} = srcset_and_sizes(base, url_options, width)
+    source_sizes = source_sizes(base, width)
 
     sources =
       Enum.map(assigns.formats, fn format ->
@@ -293,12 +297,13 @@ defmodule Image.Components do
         __width: width,
         __height: height,
         __srcset: srcset,
-        __sizes: sizes
+        __sizes: sizes,
+        __source_sizes: source_sizes
       )
 
     ~H"""
     <picture>
-      <source :for={s <- @sources} type={s.mime} srcset={s.srcset} sizes={@__sizes} />
+      <source :for={s <- @sources} type={s.mime} srcset={s.srcset} sizes={@__source_sizes} />
       <img
         src={@fallback_url}
         width={@__width}
@@ -309,6 +314,20 @@ defmodule Image.Components do
       />
     </picture>
     """
+  end
+
+  # The `<source>` rows' `sizes`: the caller's, or the default
+  # when `:widths` generates their rows. Independent of an
+  # explicit `srcset`, which only replaces the fallback `<img>`'s.
+  defp source_sizes(%{sizes: sizes}, _width) when is_binary(sizes) do
+    sizes
+  end
+
+  defp source_sizes(assigns, width) do
+    case valid_widths(assigns[:widths]) do
+      [] -> nil
+      [_ | _] -> default_sizes(width)
+    end
   end
 
   # A `<source>`'s `srcset`: width-descriptor rows when `:widths`
