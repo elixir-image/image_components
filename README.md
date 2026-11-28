@@ -332,6 +332,10 @@ mix test --include cross_sdk --include live_cdn
 
 [`image_playground`](https://github.com/elixir-image/image_playground) is a Phoenix LiveView app that drives this library and the four provider mounts in `image_plug`. Drop an image, tweak transforms with sliders, and watch the four CDN URLs and the equivalent HEEx call update live next to a rendered preview.
 
+## Acknowledgements
+
+The shape of this library — the multi-CDN URL projector + `<.image>` / `<.picture>` markup pair, the `:fixed | :constrained | :full_width` layout vocabulary, the format-fallback + art-direction patterns, and the cross-host `:host` option — is modelled on [**unpic**](https://unpic.pics) by [Matt Kane](https://github.com/ascorbic), a framework-agnostic responsive-image JavaScript library that pioneered most of these ideas in the JS ecosystem. If you're working on the JS side, look there first.
+
 ## License
 
 Apache-2.0.

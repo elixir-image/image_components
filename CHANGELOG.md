@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Bug Fixes
 
-* Don't emit `g_face` parameter when focus is not `face`.
+* The Cloudinary URL builder emits the `z_<n>` face-zoom token only when the gravity is `:face`; elsewhere Cloudinary read the rest of the path as the source and answered `source_not_found`.
 
 ## [v0.1.0] — 2026-06-23
 
