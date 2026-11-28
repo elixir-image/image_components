@@ -334,7 +334,7 @@ mix test --include cross_sdk --include live_cdn
 
 ## Acknowledgements
 
-The shape of this library — the multi-CDN URL projector + `<.image>` / `<.picture>` markup pair, the `:fixed | :constrained | :full_width` layout vocabulary, the format-fallback + art-direction patterns, and the cross-host `:host` option — is modelled on [**unpic**](https://unpic.pics) by [Matt Kane](https://github.com/ascorbic), a framework-agnostic responsive-image JavaScript library that pioneered most of these ideas in the JS ecosystem. If you're working on the JS side, look there first.
+The shape of this library — the multi-CDN URL projector, the `<.image>` / `<.picture>` markup pair, `<.picture>`'s per-format `<source>` fallback, the cross-host `:host` option, and the art-direction recipes in the [responsive guide](https://hexdocs.pm/image_components/responsive.html) — is modelled on [**unpic**](https://unpic.pics) by [Matt Kane](https://github.com/ascorbic), a framework-agnostic responsive-image JavaScript library that pioneered most of these ideas in the JS ecosystem. If you're working on the JS side, look there first.
 
 ## License
 

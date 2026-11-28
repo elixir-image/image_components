@@ -34,7 +34,7 @@ defmodule Image.Components.MixProject do
       {:phoenix_live_view, "~> 1.1"},
       {:image_plug, "~> 0.1"},
       {:image, "~> 0.67"},
-      {:ex_doc, "~> 0.34", only: :dev, runtime: false},
+      {:ex_doc, "~> 0.34", only: [:dev, :release], runtime: false},
       {:dialyxir, "~> 1.4", only: :dev, runtime: false},
       {:stream_data, "~> 1.1", only: :test},
       {:req, "~> 0.5", only: :test}

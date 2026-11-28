@@ -26,3 +26,6 @@ image_components-*.tar
 # Node modules used by the cross-SDK validation suite
 test/support/cross_sdk/node_modules/
 
+
+# Session context for Claude Code
+CLAUDE.local.md

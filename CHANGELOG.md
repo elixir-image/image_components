@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.2.0] — Unreleased
+
+### Bug Fixes
+
+* The README no longer credits a `:fixed | :constrained | :full_width` layout vocabulary, which the components do not have.
+
 ## [v0.1.1] — 2026-06-23
 
 ### Bug Fixes
