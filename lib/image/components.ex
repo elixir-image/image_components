@@ -53,6 +53,26 @@ defmodule Image.Components do
   @placeholder_pattern ~r/\Adata:image\/(?:webp|png|jpeg|gif|avif);base64,[A-Za-z0-9+\/]+={0,2}\z/
   @max_placeholder_bytes 16_384
 
+  # The values the `Image.Plug.Pipeline` IR accepts. An attribute
+  # outside its domain is dropped from the pipeline rather than
+  # carried into a URL or raised on.
+  @fits [:contain, :cover, :crop, :pad, :scale_down, :squeeze]
+  @gravities [
+    :auto,
+    :face,
+    :center,
+    :north,
+    :south,
+    :east,
+    :west,
+    :north_east,
+    :north_west,
+    :south_east,
+    :south_west
+  ]
+  @formats [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2, :pdf, :json]
+  @iiif_qualities [:default, :color, :gray, :bitonal]
+
   @doc """
   Renders an `<img>` whose `src` is built by projecting the
   attribute set onto the configured CDN provider's URL grammar.
@@ -132,7 +152,7 @@ defmodule Image.Components do
     `:east`, `:west`, `:north_east`, `:north_west`,
     `:south_east`, `:south_west`, or `{:xy, x, y}`. Optional.
 
-  * `dpr` — device-pixel-ratio multiplier. Optional.
+  * `dpr` — device-pixel-ratio multiplier, a positive integer. Optional.
 
   * `face_zoom` — float in `[0.0, 1.0]` controlling how tightly a face-aware crop hugs the detected face. `0.0` is a loose crop with lots of context, `1.0` hugs the bounding box. Only meaningful with `gravity={:face}`. Optional.
 
@@ -153,6 +173,11 @@ defmodule Image.Components do
   * `imagekit_endpoint` — the ImageKit per-account endpoint segment. Defaults to `"demo"`.
 
   * `class`, `alt`, plus any other arbitrary HTML attributes — passed through to the rendered `<img>` via `:rest`.
+
+  A transform attribute whose value is outside the domain described
+  above (a `width` of `0`, a `quality` of `101`, a `fit` that is not
+  one of the listed atoms, a string where a number is expected) is
+  left out of the URL. The component never raises on one.
 
   ### Returns
 
@@ -437,39 +462,24 @@ defmodule Image.Components do
   # the stable API.
   def build_pipeline(assigns) do
     resize_fields =
-      [
-        width: assigns[:width],
-        height: assigns[:height],
-        fit: assigns[:fit],
-        gravity: assigns[:gravity],
-        dpr: assigns[:dpr],
-        face_zoom: assigns[:face_zoom]
-      ]
-      |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+      valid_fields(assigns, [:width, :height, :fit, :gravity, :dpr, :face_zoom])
 
-    adjust_fields =
-      [
-        brightness: assigns[:brightness],
-        contrast: assigns[:contrast],
-        saturation: assigns[:saturation],
-        gamma: assigns[:gamma]
-      ]
-      |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+    adjust_fields = valid_fields(assigns, [:brightness, :contrast, :saturation, :gamma])
 
     format_fields =
-      [type: assigns[:format], quality: assigns[:quality]]
+      [type: valid(:format, assigns[:format]), quality: valid(:quality, assigns[:quality])]
       |> Enum.reject(fn {_k, v} -> is_nil(v) end)
 
     ops =
       []
       |> maybe_prepend(resize_fields, fn fs -> struct(Ops.Resize, fs) end)
       |> maybe_prepend(adjust_fields, fn fs -> struct(Ops.Adjust, fs) end)
-      |> maybe_prepend_blur(assigns[:blur])
-      |> maybe_prepend_sharpen(assigns[:sharpen])
-      |> maybe_prepend_vignette(assigns[:vignette])
+      |> maybe_prepend_blur(valid(:blur, assigns[:blur]))
+      |> maybe_prepend_sharpen(valid(:sharpen, assigns[:sharpen]))
+      |> maybe_prepend_vignette(valid(:vignette, assigns[:vignette]))
       |> maybe_prepend_tint(assigns[:tint])
-      |> maybe_apply_iiif_quality(assigns[:iiif_quality])
-      |> maybe_prepend_region(assigns[:region])
+      |> maybe_apply_iiif_quality(valid(:iiif_quality, assigns[:iiif_quality]))
+      |> maybe_prepend_region(valid_region(assigns[:region]))
 
     output =
       case format_fields do
@@ -480,26 +490,75 @@ defmodule Image.Components do
     %Pipeline{ops: ops, output: output}
   end
 
+  defp valid_fields(assigns, keys) do
+    keys
+    |> Enum.map(fn key -> {key, valid(key, assigns[key])} end)
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+  end
+
+  # `value` when it is in the IR's domain for `key`, otherwise `nil`.
+  # Valid values pass through unchanged.
+  defp valid(key, value) when key in [:width, :height, :dpr] and is_integer(value) and value > 0,
+    do: value
+
+  defp valid(:quality, value) when is_integer(value) and value in 1..100, do: value
+  defp valid(:face_zoom, value) when is_number(value) and value >= 0 and value <= 1, do: value
+  defp valid(:fit, value) when value in @fits, do: value
+  defp valid(:gravity, value) when value in @gravities, do: value
+
+  defp valid(:gravity, {:xy, x, y} = value)
+       when is_number(x) and is_number(y) and x >= 0 and x <= 1 and y >= 0 and y <= 1,
+       do: value
+
+  defp valid(:format, value) when value in @formats, do: value
+
+  defp valid(key, value) when key in [:blur, :sharpen] and is_number(value) and value > 0,
+    do: value
+
+  defp valid(:vignette, value) when is_number(value) and value > 0 and value <= 1, do: value
+
+  defp valid(key, value)
+       when key in [:brightness, :contrast, :saturation] and is_number(value) and value >= 0,
+       do: value
+
+  defp valid(:gamma, value) when is_number(value) and value > 0, do: value
+  defp valid(:iiif_quality, value) when value in @iiif_qualities, do: value
+  defp valid(_key, _value), do: nil
+
+  # A region whose origin is non-negative and whose size is positive;
+  # percentages stay within `0..100`. Anything else is `nil`.
+  defp valid_region({:pixels, x, y, w, h} = region)
+       when is_integer(x) and is_integer(y) and is_integer(w) and is_integer(h) and x >= 0 and
+              y >= 0 and w > 0 and h > 0,
+       do: region
+
+  defp valid_region({:percent, x, y, w, h} = region)
+       when is_number(x) and is_number(y) and is_number(w) and is_number(h) do
+    if percent_span?(x, w) and percent_span?(y, h) do
+      region
+    else
+      nil
+    end
+  end
+
+  defp valid_region(:full), do: :full
+  defp valid_region(_region), do: nil
+
+  defp percent_span?(origin, size) do
+    origin >= 0 and size > 0 and origin + size <= 100
+  end
+
   defp maybe_prepend(ops, [], _builder), do: ops
   defp maybe_prepend(ops, fields, builder), do: [builder.(fields) | ops]
 
   defp maybe_prepend_blur(ops, nil), do: ops
-  defp maybe_prepend_blur(ops, sigma) when sigma > 0, do: [%Ops.Blur{sigma: sigma * 1.0} | ops]
-  defp maybe_prepend_blur(ops, _), do: ops
+  defp maybe_prepend_blur(ops, sigma), do: [%Ops.Blur{sigma: sigma * 1.0} | ops]
 
   defp maybe_prepend_sharpen(ops, nil), do: ops
-
-  defp maybe_prepend_sharpen(ops, sigma) when sigma > 0,
-    do: [%Ops.Sharpen{sigma: sigma * 1.0} | ops]
-
-  defp maybe_prepend_sharpen(ops, _), do: ops
+  defp maybe_prepend_sharpen(ops, sigma), do: [%Ops.Sharpen{sigma: sigma * 1.0} | ops]
 
   defp maybe_prepend_vignette(ops, nil), do: ops
-
-  defp maybe_prepend_vignette(ops, strength) when strength > 0,
-    do: [%Ops.Vignette{strength: strength * 1.0} | ops]
-
-  defp maybe_prepend_vignette(ops, _), do: ops
+  defp maybe_prepend_vignette(ops, strength), do: [%Ops.Vignette{strength: strength * 1.0} | ops]
 
   defp maybe_prepend_tint(ops, nil), do: ops
 
@@ -514,7 +573,7 @@ defmodule Image.Components do
   # convenience forms — hex string ("#aabbcc" or "aabbcc"),
   # already-an-RGB-list — and normalise to a 3-element int
   # list. Anything else is silently dropped.
-  defp normalise_color([r, g, b]) when is_integer(r) and is_integer(g) and is_integer(b),
+  defp normalise_color([r, g, b]) when r in 0..255 and g in 0..255 and b in 0..255,
     do: [r, g, b]
 
   defp normalise_color("#" <> rest), do: normalise_color(rest)
@@ -573,15 +632,13 @@ defmodule Image.Components do
   defp maybe_prepend_region(ops, nil), do: ops
   defp maybe_prepend_region(ops, :full), do: ops
 
-  defp maybe_prepend_region(ops, {units, x, y, w, h}) when units in [:pixels, :percent] do
+  defp maybe_prepend_region(ops, {units, x, y, w, h}) do
     if Code.ensure_loaded?(Ops.Crop) do
       [struct(Ops.Crop, x: x, y: y, width: w, height: h, units: units) | ops]
     else
       ops
     end
   end
-
-  defp maybe_prepend_region(ops, _), do: ops
 
   defp url_options(assigns) do
     [

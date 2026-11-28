@@ -20,6 +20,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Bug Fixes
 
+* A transform attribute outside its domain (`width={0}`, `quality={101}`, `blur="5"`, an unknown `fit` or `iiif_quality`) is left out of the URL instead of being emitted or raising.
+
 * `<.iiif>` no longer raises while rendering: `:tiles` without a valid source size, or past 1024 tiles, renders as `:static`; a zero tile size or scale falls back to its default.
 
 * An invalid `:sign` or `:sign_expires_at` leaves the URL unsigned instead of raising.

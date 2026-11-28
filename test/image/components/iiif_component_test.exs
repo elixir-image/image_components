@@ -470,4 +470,23 @@ defmodule Image.Components.IIIFComponentTest do
       end
     end
   end
+
+  describe ":static with invalid attributes" do
+    test "renders the URL built without them rather than raising" do
+      expected = render_component(&IIIF.iiif/1, src: "/cat.jpg", width: 400)
+
+      for {key, value} <- [
+            iiif_quality: :bogus,
+            iiif_quality: "gray",
+            height: -5,
+            height: "300",
+            fit: :bogus,
+            region: {:pixels, -1, 0, 10, 10},
+            format: "webp"
+          ] do
+        html = render_component(&IIIF.iiif/1, [{key, value}, src: "/cat.jpg", width: 400])
+        assert html == expected, "#{key}=#{inspect(value)}"
+      end
+    end
+  end
 end

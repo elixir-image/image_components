@@ -83,6 +83,79 @@ defmodule Image.ComponentsTest do
     end
   end
 
+  describe "build_pipeline/1 drops values outside the IR's domain" do
+    @providers [:cloudflare, :cloudinary, :imgix, :imagekit, :iiif]
+    @junk [nil, "", :"", "600", %{}, [1], {:other}]
+
+    @invalid %{
+      width: [0, -5, 1.5] ++ @junk,
+      height: [0, -5, 1.5] ++ @junk,
+      dpr: [0, -1, 1.5] ++ @junk,
+      quality: [0, 101, -1, 50.0] ++ @junk,
+      face_zoom: [-0.1, 1.1, 5] ++ @junk,
+      fit: [:bogus, "cover", 1] ++ @junk,
+      gravity: [:bogus, "face", {:xy, "a", 0.5}, {:xy, -0.1, 0.5}, {:xy, 0.5, 1.5}] ++ @junk,
+      format: [:bogus, "webp", 1] ++ @junk,
+      blur: [0, -1] ++ @junk,
+      sharpen: [0, -1] ++ @junk,
+      vignette: [0, -0.5, 1.5] ++ @junk,
+      brightness: [-0.1] ++ @junk,
+      contrast: [-1] ++ @junk,
+      saturation: [-2] ++ @junk,
+      gamma: [0, -1] ++ @junk,
+      iiif_quality: [:bogus, "gray"] ++ @junk,
+      tint: [[256, 0, 0], [-1, 0, 0], [1.0, 0, 0], "#zzzzzz"] ++ @junk,
+      region:
+        [
+          {:pixels, -1, 0, 10, 10},
+          {:pixels, 0, 0, 0, 10},
+          {:pixels, "a", 0, 10, 10},
+          {:percent, 50, 0, 60, 10},
+          {:percent, 0, 0, 0, 10},
+          {:other, 0, 0, 1, 1}
+        ] ++ @junk
+    }
+
+    test "every invalid value yields the URL built without it, for every provider" do
+      base = %{width: 300, gravity: :face}
+
+      for {key, values} <- @invalid, value <- values, provider <- @providers do
+        expected = provider_url(provider, Map.delete(base, key))
+        actual = provider_url(provider, Map.put(base, key, value))
+
+        assert actual == expected,
+               "#{key}=#{inspect(value)} on #{provider}: #{actual} != #{expected}"
+      end
+    end
+
+    test "boundary values inside the domain pass through" do
+      pipeline =
+        Components.build_pipeline(%{
+          width: 1,
+          quality: 100,
+          face_zoom: 1,
+          gravity: {:xy, 0, 1},
+          vignette: 1,
+          brightness: 0,
+          tint: [255, 0, 0],
+          region: {:percent, 0, 0, 100, 100}
+        })
+
+      assert %Ops.Resize{width: 1, face_zoom: 1, gravity: {:xy, 0, 1}} =
+               Enum.find(pipeline.ops, &match?(%Ops.Resize{}, &1))
+
+      assert %Ops.Format{quality: 100} = pipeline.output
+      assert Enum.any?(pipeline.ops, &match?(%Ops.Vignette{strength: 1.0}, &1))
+      assert Enum.any?(pipeline.ops, &match?(%Ops.Adjust{brightness: 0}, &1))
+      assert Enum.any?(pipeline.ops, &match?(%Ops.Tint{color: [255, 0, 0]}, &1))
+    end
+
+    test "<.image> renders rather than raising on invalid attributes" do
+      html = image_html(width: "600", blur: "5", gravity: {:xy, "a", 2}, iiif_quality: "gray")
+      assert html =~ ~s(src="/cdn-cgi/image/format=auto/cat.jpg")
+    end
+  end
+
   describe "image/1 render" do
     test "renders an <img> with the projected URL" do
       assigns = %{}
@@ -434,6 +507,11 @@ defmodule Image.ComponentsTest do
 
       assert html =~ ~r{srcset="[^"]*format=avif[^"]*"}
     end
+  end
+
+  defp provider_url(provider, assigns) do
+    pipeline = Components.build_pipeline(assigns)
+    apply(Image.Components.URL, provider, [pipeline, [source_path: "/cat.jpg"]])
   end
 
   defp image_html(attributes) do

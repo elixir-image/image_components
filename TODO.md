@@ -2,15 +2,13 @@
 
 Work for `image_components`. Items 9–14 come from running the library against Mishka CMS at commit `39e115f`; the full list is in `~/Development/localize/mishka-gaps.md`.
 
-## Open
-
-* [ ] **Non-positive dimensions reach the URL** — `build_pipeline/1` passes a `width` or `height` of `0` or less into the transform (`width=0,height=-5`).
-
 ## Blocked
 
 * [ ] **Tighten the truncated-BlurHash test** — `Image.Blurhash.decode/3` returns a bare `{:error, :unexpected_end}` for `""` or `"L"`, against its `@spec`, so `Placeholder.from_blurhash/2` passes it through and its spec allows an atom. Blocked on the fix in `image`'s `Image.Blurhash.Base83`.
 
 ## Done
+
+* [x] **Invalid transform values reach the URL** — `build_pipeline/1` validates every attribute against the IR, and `<.iiif>` static mode uses it. 2026-11-28.
 
 * [x] **Inline `style` in `<.iiif>`** — `nonce` on `<.iiif>` puts the `:tiles` and `:viewer` CSS in a `<style nonce>` element; viewer sizes are validated. 2026-11-28.
 

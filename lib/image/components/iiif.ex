@@ -231,7 +231,9 @@ defmodule Image.Components.IIIF do
   # ── :static ─────────────────────────────────────────────────────
 
   defp render_static(assigns) do
-    pipeline = build_static_pipeline(assigns)
+    # The same validated pipeline `<.image>` builds, so an attribute
+    # outside its domain is dropped rather than carried into the URL.
+    pipeline = Image.Components.build_pipeline(assigns)
 
     assigns =
       assign(
@@ -253,62 +255,6 @@ defmodule Image.Components.IIIF do
     <img src={@__src} {@rest} />
     """
   end
-
-  defp build_static_pipeline(assigns) do
-    resize_fields =
-      [
-        width: assigns[:width],
-        height: assigns[:height],
-        fit: assigns[:fit]
-      ]
-      |> Enum.reject(fn {_k, v} -> is_nil(v) end)
-
-    format_fields =
-      [type: assigns[:format]]
-      |> Enum.reject(fn {_k, v} -> is_nil(v) end)
-
-    ops =
-      []
-      |> maybe_prepend_resize(resize_fields)
-      |> maybe_prepend_quality(assigns[:iiif_quality])
-      |> maybe_prepend_region(assigns[:region])
-
-    output =
-      case format_fields do
-        [] -> nil
-        fs -> struct(Ops.Format, fs)
-      end
-
-    %Pipeline{ops: ops, output: output}
-  end
-
-  defp maybe_prepend_resize(ops, []), do: ops
-  defp maybe_prepend_resize(ops, fs), do: [struct(Ops.Resize, fs) | ops]
-
-  defp maybe_prepend_quality(ops, nil), do: ops
-  defp maybe_prepend_quality(ops, :default), do: ops
-  defp maybe_prepend_quality(ops, :color), do: ops
-
-  defp maybe_prepend_quality(ops, :gray) do
-    [%Ops.Adjust{saturation: 0.0} | ops]
-  end
-
-  defp maybe_prepend_quality(ops, :bitonal) do
-    [%Ops.Posterize{levels: 2} | ops]
-  end
-
-  defp maybe_prepend_region(ops, nil), do: ops
-  defp maybe_prepend_region(ops, :full), do: ops
-
-  defp maybe_prepend_region(ops, {units, x, y, w, h}) when units in [:pixels, :percent] do
-    if Code.ensure_loaded?(Ops.Crop) do
-      [struct(Ops.Crop, x: x, y: y, width: w, height: h, units: units) | ops]
-    else
-      ops
-    end
-  end
-
-  defp maybe_prepend_region(ops, _), do: ops
 
   # ── :tiles ──────────────────────────────────────────────────────
   #
