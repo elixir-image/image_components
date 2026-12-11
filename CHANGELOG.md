@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ## [v0.5.0] — 2026-12-11
 
+### Breaking changes
+
+* Requires Image 1.1 and image_plug 0.5 (`{:image, "~> 1.1"}`, `{:image_plug, "~> 0.5"}`).
+
 ### Added
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`), background (`b_rgb:`) and trim (`e_trim`), and `URL.imagekit/2` trim (`t-`).
@@ -24,7 +28,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * A `{:focal, x, y}` gravity, image_plug's relative focal point that the crop centres on, written by `URL.imgix/2` as `crop=focalpoint&fp-x=&fp-y=`; the other providers drop it.
 
-* A `{:pixel, x, y}` gravity, image_plug 0.4.1's focal point in source pixels, is accepted by the components and written by `URL.cloudinary/2` as `g_xy_center,x_,y_`; the other providers drop it.
+* A `{:pixel, x, y}` gravity, image_plug's focal point in source pixels, is accepted by the components and written by `URL.cloudinary/2` as `g_xy_center,x_,y_`; the other providers drop it.
 
 ### Fixed
 
