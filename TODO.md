@@ -2,6 +2,10 @@
 
 Work for `image_components`. Items 9–14 come from running the library against Mishka CMS at commit `39e115f`; the full list is in `~/Development/localize/mishka-gaps.md`.
 
+## Open
+
+* [ ] **Rotate after resize in the URL builders** — the builders write a rotation in the resize's stage, which Cloudflare, Cloudinary and ImageKit apply before resizing. A pipeline whose `Ops.Rotate` has `before_resize: false` (image_plug's parse of `w_300/a_45` or `w-300:rt-45`) should put it in a later stage (`/a_45`, `:rt-45`); Cloudflare has no later stage. The components always rotate first, so they are unaffected.
+
 ## Done
 
 * [x] **Cloudinary and imgix `:crop` and `:extract`** — Cloudinary `:crop` is `c_lfill` and `:extract` is `c_crop` (with `{:crop_offset}`), imgix `:crop` and the new `:aspect_crop` are `fit=min`, Cloudflare `:aspect_crop` is `fit=aspect-crop`. 2026-12-11.

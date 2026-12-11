@@ -39,6 +39,7 @@ defmodule Image.Components.LiveCdnTest do
   alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
+  alias Vix.Vips.Operation
 
   @moduletag :live_cdn
   @moduletag timeout: 30_000
@@ -312,6 +313,20 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  # imgix turns counter-clockwise and zooms to fill the frame, so the
+  # clockwise quarter turn it is given is compared with the unrotated
+  # image turned each way, zoomed and cropped the same way.
+  test "imgix turns a rotation clockwise" do
+    plain = Image.Components.build_pipeline(%{width: 400, format: :png})
+    rotated = Image.Components.build_pipeline(%{width: 400, rotate: 90, format: :png})
+
+    {:ok, plain_image, _} = fetch_image(demo_url(:imgix, plain))
+    {:ok, rotated_image, _} = fetch_image(demo_url(:imgix, rotated))
+
+    assert difference(rotated_image, turned(plain_image, 90)) <
+             difference(rotated_image, turned(plain_image, -90))
+  end
+
   # The Cloudinary demo source is 864x576 and the imgix one 2560x1920.
   describe "fits that never enlarge" do
     test "Cloudinary :crop returns a source smaller than the box at its own size" do
@@ -347,6 +362,22 @@ defmodule Image.Components.LiveCdnTest do
 
       assert_dimensions(image, expected_width: 2560, expected_height: 512)
     end
+  end
+
+  defp turned(image, angle) do
+    {:ok, rotated} = Image.rotate(Image.flatten!(image), angle)
+
+    {:ok, zoomed} =
+      Image.thumbnail(rotated, "#{Image.width(image)}x#{Image.height(image)}", crop: :center)
+
+    zoomed
+  end
+
+  defp difference(image, other) do
+    {:ok, diff} = Operation.subtract(Image.flatten!(image), other)
+    {:ok, absolute} = Operation.abs(diff)
+    {:ok, mean} = Operation.avg(absolute)
+    mean
   end
 
   defp demo_url(:cloudinary, pipeline) do

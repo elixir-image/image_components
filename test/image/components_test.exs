@@ -174,8 +174,19 @@ defmodule Image.ComponentsTest do
       assert URL.cloudflare(pipeline, source_path: "/x.jpg") ==
                "/cdn-cgi/image/rotate=90,trim=border,background=%23ff0000/x.jpg"
 
+      # imgix turns counter-clockwise, so a clockwise quarter turn is 270.
       assert URL.imgix(pipeline, source_path: "/x.jpg") ==
-               "/x.jpg?rot=90&trim=auto&bg=ff0000"
+               "/x.jpg?rot=270&trim=auto&bg=ff0000"
+    end
+
+    test "width and height are those of the rotated image" do
+      pipeline = Components.build_pipeline(%{rotate: 90, width: 400, height: 300})
+
+      assert URL.cloudflare(pipeline, source_path: "/x.jpg") =~ "width=400,height=300"
+      assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "w_400,h_300"
+
+      # IIIF sizes before it rotates, so a quarter turn swaps them.
+      assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/^!300,400/90/"
     end
 
     test "a relative focal point reaches the imgix URL" do

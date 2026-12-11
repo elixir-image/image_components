@@ -408,7 +408,7 @@ defmodule Image.Components.URL do
     fmt_default = Keyword.get(options, :iiif_format, :jpeg)
 
     region = iiif_region(find_op(pipeline, Ops.Crop))
-    size = iiif_size(find_op(pipeline, Ops.Resize))
+    size = iiif_size(iiif_rotated_resize(pipeline))
     rotation = iiif_rotation(find_op(pipeline, Ops.Rotate))
     quality = iiif_quality(pipeline)
     format = iiif_format_extension(pipeline.output, fmt_default)
@@ -1158,8 +1158,11 @@ defmodule Image.Components.URL do
     blur ++ sharpen
   end
 
-  defp imgix_rotate(%Ops.Rotate{angle: angle}) do
-    qs([], "rot", rotation(angle))
+  # imgix's `rot` turns counter-clockwise, and zooms so the rotated
+  # image fills the frame, so a clockwise angle is written as its
+  # complement.
+  defp imgix_rotate(%Ops.Rotate{angle: angle}) when is_number(angle) do
+    qs([], "rot", rotation(-angle))
   end
 
   defp imgix_rotate(_rotate) do
@@ -1379,6 +1382,29 @@ defmodule Image.Components.URL do
   # Size — Resize maps onto the size segment with the spec's
   # comma syntax. Upscale prefix `^` (3.0 only) is emitted when
   # `Resize.upscale?` is true.
+  # IIIF sizes before it rotates. A quarter turn that comes before the
+  # resize, as the components' does, makes the width and height those
+  # of the rotated image, so they are swapped in the size segment.
+  defp iiif_rotated_resize(pipeline) do
+    resize = find_op(pipeline, Ops.Resize)
+    rotate = find_op(pipeline, Ops.Rotate)
+
+    if quarter_turn_before_resize?(resize, rotate) do
+      %{resize | width: resize.height, height: resize.width}
+    else
+      resize
+    end
+  end
+
+  defp quarter_turn_before_resize?(%Ops.Resize{}, %Ops.Rotate{angle: angle, before_resize: true})
+       when is_number(angle) do
+    rotation(angle) in [90, 270]
+  end
+
+  defp quarter_turn_before_resize?(_resize, _rotate) do
+    false
+  end
+
   defp iiif_size(nil), do: "max"
 
   defp iiif_size(%Ops.Resize{} = r) do

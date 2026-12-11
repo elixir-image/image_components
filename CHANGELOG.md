@@ -18,6 +18,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `URL.imgix/2` writes a rotation counter-clockwise, as imgix reads it, so `rotate={90}` no longer turns the wrong way; IIIF swaps width and height for a quarter turn, which it applies after sizing.
+
 * `:crop` never enlarges on Cloudinary (`c_lfill`, not `c_crop`, which cuts from the original) or imgix (`fit=min`, not `fit=crop`), and a fit Cloudinary lacks is `c_fit` rather than the stretching default.
 
 * `URL.cloudflare/2` writes each fit under its own name (`:contain` was `scale-down`, `:squeeze` was `contain`), `URL.cloudinary/2` writes `:contain` as `c_fit` rather than the stretching default, and `URL.iiif/2` writes `:scale_down`, `:cover`, `:crop` and `:pad` as `!w,h` instead of stretching.

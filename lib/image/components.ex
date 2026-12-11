@@ -189,7 +189,7 @@ defmodule Image.Components do
 
   * `tint` — colour as a hex string (`"#aabbcc"` or `"aabbcc"`) or an `[r, g, b]` integer list. Only imgix's `monochrome=` carries this; other providers drop it. Optional.
 
-  * `rotate` — rotation in degrees, any number, normalised to `0...360`. Cloudinary, imgix, ImageKit and IIIF take any angle; Cloudflare takes only `90`, `180` and `270` and drops any other. Optional.
+  * `rotate` — clockwise rotation in degrees, any number, normalised to `0...360`. The rotation comes before the resize, so `width` and `height` are those of the rotated image. Cloudinary, imgix, ImageKit and IIIF take any angle; Cloudflare takes only `90`, `180` and `270` and drops any other. imgix keeps the frame and zooms the rotated image to fill it, even for a quarter turn. Optional.
 
   * `trim` — `true` trims a uniform border. Only Cloudflare (`trim=border`) and imgix (`trim=auto`) carry it. Optional.
 
@@ -623,8 +623,10 @@ defmodule Image.Components do
     ops
   end
 
+  # The rotation comes before the resize, so `width` and `height` are
+  # those of the rotated image, as Cloudflare documents.
   defp maybe_prepend_rotate(ops, angle) do
-    [%Ops.Rotate{angle: angle} | ops]
+    [%Ops.Rotate{angle: angle, before_resize: true} | ops]
   end
 
   defp maybe_prepend_trim(ops, nil) do
