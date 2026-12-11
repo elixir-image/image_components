@@ -545,4 +545,38 @@ defmodule Image.Components.URLTest do
       end
     end
   end
+
+  describe "stages" do
+    defp staged do
+      %Pipeline{
+        ops: [
+          %Ops.Resize{width: 300, height: 300, fit: :cover},
+          %Ops.Stage{},
+          %Ops.Resize{width: 200, height: 100, fit: :squeeze}
+        ],
+        output: %Ops.Format{type: :webp, quality: 70}
+      }
+    end
+
+    test "are written in order on Cloudinary, the output in the first" do
+      assert URL.cloudinary(staged(), source_path: "/x.jpg") ==
+               "/demo/image/upload/w_300,h_300,c_fill,f_webp,q_70/w_200,h_100,c_scale/x.jpg"
+    end
+
+    test "are written in order on ImageKit, the output in the first" do
+      assert URL.imagekit(staged(), source_path: "/x.jpg") =~
+               ~r{/tr:w-300,h-300,f-webp,q-70:w-200,h-100,c-force/x\.jpg$}
+    end
+
+    test "a rotation in a stage after the resize is one after the resize elsewhere" do
+      resize = %Ops.Resize{width: 400, height: 300, fit: :cover}
+      staged = %Pipeline{ops: [resize, %Ops.Stage{}, %Ops.Rotate{angle: 90}]}
+      flat = %Pipeline{ops: [resize, %Ops.Rotate{angle: 90, before_resize: false}]}
+
+      for builder <- [:cloudflare, :imgix, :iiif, :cloudinary, :imagekit] do
+        assert apply(URL, builder, [staged, [source_path: "/x.jpg"]]) ==
+                 apply(URL, builder, [flat, [source_path: "/x.jpg"]])
+      end
+    end
+  end
 end

@@ -387,7 +387,8 @@ defmodule Image.Components.RoundTripTest do
     end
 
     # Cloudinary and ImageKit write a rotation after the resize in a
-    # stage of its own, and one before it in the resize's stage.
+    # stage of its own, which image_plug reads back as a stage, and one
+    # before it in the resize's stage.
     for provider <- [:cloudinary, :imagekit], before_resize <- [true, false], angle <- [90, 45] do
       test "#{provider} round-trips a #{angle} degree rotation with before_resize: #{before_resize}" do
         resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
@@ -395,11 +396,31 @@ defmodule Image.Components.RoundTripTest do
 
         assert {:ok, parsed} = parse_url(unquote(provider), %Pipeline{ops: [resize, rotate]})
 
-        assert %Ops.Rotate{angle: unquote(angle), before_resize: unquote(before_resize)} =
-                 find_op(parsed, Ops.Rotate)
+        assert %Ops.Rotate{angle: unquote(angle)} = find_op(parsed, Ops.Rotate)
+        assert rotation_after_resize?(parsed) == not unquote(before_resize)
 
         assert %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west} =
                  find_op(parsed, Ops.Resize)
+      end
+    end
+
+    for provider <- [:cloudinary, :imagekit] do
+      test "#{provider} round-trips the stages of a chained pipeline" do
+        first = %Ops.Resize{width: 300, height: 300, fit: :cover}
+        second = %Ops.Resize{width: 200, height: 100, fit: :squeeze}
+
+        assert {:ok, parsed} =
+                 parse_url(unquote(provider), %Pipeline{ops: [first, %Ops.Stage{}, second]})
+
+        assert [
+                 %Ops.Resize{width: 300, height: 300, fit: :cover},
+                 %Ops.Stage{},
+                 %Ops.Resize{width: 200, height: 100, fit: :squeeze}
+               ] =
+                 Enum.filter(
+                   parsed.ops,
+                   &match?(%struct{} when struct in [Ops.Resize, Ops.Stage], &1)
+                 )
       end
     end
 
@@ -463,8 +484,8 @@ defmodule Image.Components.RoundTripTest do
         assert {:ok, parsed} = parse_url(:cloudinary, pipeline)
         assert %Ops.Orientation{value: 1} = find_op(parsed, Ops.Orientation)
 
-        assert %Ops.Rotate{angle: 90, before_resize: unquote(before_resize)} =
-                 find_op(parsed, Ops.Rotate)
+        assert %Ops.Rotate{angle: 90} = find_op(parsed, Ops.Rotate)
+        assert rotation_after_resize?(parsed) == not unquote(before_resize)
       end
     end
 
@@ -621,6 +642,16 @@ defmodule Image.Components.RoundTripTest do
       [_, opts, _] -> ImageKitOptions.parse(opts)
       nil -> ImageKitOptions.parse("")
     end
+  end
+
+  # Whether a parsed pipeline's rotation is in a stage after its resize's.
+  defp rotation_after_resize?(pipeline) do
+    resize = Enum.find_index(pipeline.ops, &match?(%Ops.Resize{}, &1))
+    rotate = Enum.find_index(pipeline.ops, &match?(%Ops.Rotate{}, &1))
+
+    pipeline.ops
+    |> Enum.slice(resize..rotate//1)
+    |> Enum.any?(&match?(%Ops.Stage{}, &1))
   end
 
   # Compare a parsed pipeline's Resize op against the original.

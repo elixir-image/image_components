@@ -43,6 +43,16 @@ defmodule Image.Components.URL do
   and height. imgix keeps the frame and zooms the turned image to fill
   it, so the order makes no difference there.
 
+  ## Stages
+
+  A pipeline divided by `Ops.Stage` is a chained transformation, each
+  stage applied to the result of the one before, as image_plug reads a
+  Cloudinary `/` or ImageKit `:` chain. Cloudinary and ImageKit write
+  each stage in order, with the output settings in the first. Cloudflare,
+  imgix and IIIF have one stage, so the stages are joined: a rotation in
+  a stage after a resize that sizes the image is a rotation after the
+  resize, and of any other op only the first of its kind is written.
+
   An `Ops.Orientation` replaces the EXIF orientation the CDN turns the
   image upright from: imgix writes it as `orient=N`, which turns the
   frame, and Cloudinary has a form only for orientation `1`, written
@@ -245,7 +255,12 @@ defmodule Image.Components.URL do
   """
   @spec cloudflare(Pipeline.t(), options()) :: String.t()
   def cloudflare(%Pipeline{} = pipeline, options \\ []) do
-    options_segment = pipeline |> cloudflare_options() |> Enum.join(",")
+    options_segment =
+      pipeline
+      |> single_stage()
+      |> cloudflare_options()
+      |> Enum.join(",")
+
     source = source_path(options)
     host = Keyword.get(options, :host, "")
 
@@ -298,7 +313,7 @@ defmodule Image.Components.URL do
     options_segment =
       [
         cloudinary_orientation(find_op(pipeline, Ops.Orientation)),
-        chained_segment(pipeline, &cloudinary_options/1, &cloudinary_rotate/1, "/")
+        chained_segment(pipeline, &cloudinary_options/1, "/")
       ]
       |> Enum.reject(&(&1 == ""))
       |> Enum.join("/")
@@ -348,7 +363,12 @@ defmodule Image.Components.URL do
   """
   @spec imgix(Pipeline.t(), options()) :: String.t()
   def imgix(%Pipeline{} = pipeline, options \\ []) do
-    query = pipeline |> imgix_options() |> URI.encode_query()
+    query =
+      pipeline
+      |> single_stage()
+      |> imgix_options()
+      |> URI.encode_query()
+
     source = source_path(options)
     host = Keyword.get(options, :host, "")
 
@@ -395,7 +415,7 @@ defmodule Image.Components.URL do
   """
   @spec imagekit(Pipeline.t(), options()) :: String.t()
   def imagekit(%Pipeline{} = pipeline, options \\ []) do
-    options_segment = chained_segment(pipeline, &imagekit_options/1, &imagekit_rotate/1, ":")
+    options_segment = chained_segment(pipeline, &imagekit_options/1, ":")
     source = source_path(options) |> trim_leading_slash()
     endpoint = Keyword.get(options, :imagekit_endpoint, "demo")
     host = Keyword.get(options, :host, "")
@@ -457,6 +477,7 @@ defmodule Image.Components.URL do
   """
   @spec iiif(Pipeline.t(), options()) :: String.t()
   def iiif(%Pipeline{} = pipeline, options \\ []) do
+    pipeline = single_stage(pipeline)
     identifier = source_path(options) |> trim_leading_slash() |> iiif_encode_identifier()
     host = Keyword.get(options, :host, "")
     prefix = Keyword.get(options, :iiif_prefix, "/iiif/3")
@@ -559,25 +580,75 @@ defmodule Image.Components.URL do
     Enum.find(pipeline.ops, fn op -> op.__struct__ == module end)
   end
 
-  # Cloudinary and ImageKit apply a rotation in the resize's stage before
-  # resizing, so a rotation that comes after the resize is written in a
-  # stage of its own, after the resize's, which holds only the rotation.
-  # Stages are joined by `separator`.
-  defp chained_segment(pipeline, stage_options, rotate_options, separator) do
-    case rotation_after_resize(pipeline) do
-      nil ->
-        pipeline
-        |> stage_options.()
-        |> Enum.join(",")
+  # Cloudinary and ImageKit chain transformations, each applied to the
+  # result of the one before: the pipeline's stages, as `Ops.Stage`
+  # divides them, are written in order and joined by `separator`. The
+  # output settings belong to the whole delivery and go in the first.
+  defp chained_segment(pipeline, stage_options, separator) do
+    pipeline.ops
+    |> chain_stages()
+    |> Enum.with_index()
+    |> Enum.map(fn {ops, index} ->
+      %{pipeline | ops: ops, output: stage_output(pipeline, index)}
+    end)
+    |> Enum.map(&Enum.join(stage_options.(&1), ","))
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.join(separator)
+  end
 
-      %Ops.Rotate{} = rotate ->
-        first = %{pipeline | ops: List.delete(pipeline.ops, rotate)}
+  defp stage_output(pipeline, 0) do
+    pipeline.output
+  end
 
-        [stage_options.(first), rotate_options.(rotate)]
-        |> Enum.map(&Enum.join(&1, ","))
-        |> Enum.reject(&(&1 == ""))
-        |> Enum.join(separator)
+  defp stage_output(_pipeline, _index) do
+    nil
+  end
+
+  # The ops of each stage. Both CDNs rotate before resizing within a
+  # stage, so a rotation that comes after the resize is moved to a stage
+  # of its own, after the resize's.
+  defp chain_stages(ops) do
+    case split_stages(ops) do
+      [] -> [[]]
+      stages -> Enum.flat_map(stages, &split_rotation/1)
     end
+  end
+
+  defp split_stages(ops) do
+    ops
+    |> Enum.chunk_by(&match?(%Ops.Stage{}, &1))
+    |> Enum.reject(&match?([%Ops.Stage{} | _], &1))
+  end
+
+  defp split_rotation(ops) do
+    case rotation_after_resize(%Pipeline{ops: ops}) do
+      %Ops.Rotate{} = rotate -> [List.delete(ops, rotate), [rotate]]
+      nil -> [ops]
+    end
+  end
+
+  # Cloudflare, imgix and IIIF have one stage, so the stages are joined
+  # into one, and a rotation in a stage after a resize that sizes the
+  # image is a rotation after the resize. The first op of each kind is
+  # the one written.
+  defp single_stage(%Pipeline{ops: ops} = pipeline) do
+    {ops, _sized?} =
+      ops
+      |> split_stages()
+      |> Enum.flat_map_reduce(false, fn stage, sized? ->
+        resize = Enum.find(stage, &match?(%Ops.Resize{}, &1))
+        {Enum.map(stage, &after_sizing(&1, sized?)), sized? or sizes?(resize)}
+      end)
+
+    %{pipeline | ops: ops}
+  end
+
+  defp after_sizing(%Ops.Rotate{} = rotate, true) do
+    %{rotate | before_resize: false}
+  end
+
+  defp after_sizing(op, _sized?) do
+    op
   end
 
   # The pipeline's rotation when it follows a resize that sizes the
