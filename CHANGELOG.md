@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.3.0] — 2026-12-11
+
+### Breaking changes
+
+* Requires Image 1.0 and image_plug 0.4 (`{:image, "~> 1.0"}`, `{:image_plug, "~> 0.4"}`).
+
 ## [v0.2.0] — 2026-11-28
 
 ### Features

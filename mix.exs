@@ -1,7 +1,7 @@
 defmodule Image.Components.MixProject do
   use Mix.Project
 
-  @version "0.2.0"
+  @version "0.3.0"
   @source_url "https://github.com/elixir-image/image_components"
 
   def project do
@@ -32,8 +32,8 @@ defmodule Image.Components.MixProject do
   defp deps do
     [
       {:phoenix_live_view, "~> 1.1"},
-      {:image_plug, "~> 0.1"},
-      {:image, "~> 0.74"},
+      {:image_plug, "~> 0.4"},
+      {:image, "~> 1.0"},
       {:ex_doc, "~> 0.34", only: [:dev, :release], runtime: false},
       {:dialyxir, "~> 1.4", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},

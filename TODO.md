@@ -4,6 +4,8 @@ Work for `image_components`. Items 9–14 come from running the library against 
 
 ## Done
 
+* [x] **Image 1.0** — requires `image ~> 1.0` and `image_plug ~> 0.4`. 2026-12-11, v0.3.0.
+
 * [x] **Tighten the truncated-BlurHash test** — the bare `:unexpected_end` was image 0.67.0 only; the `image` floor is now `~> 0.74` and `from_blurhash/2` always returns `%Image.Error{}`. 2026-11-28.
 
 * [x] **Invalid transform values reach the URL** — `build_pipeline/1` validates every attribute against the IR, and `<.iiif>` static mode uses it. 2026-11-28.
