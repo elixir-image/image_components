@@ -179,6 +179,12 @@ defmodule Image.Components do
 
   * `tint` — colour as a hex string (`"#aabbcc"` or `"aabbcc"`) or an `[r, g, b]` integer list. Only imgix's `monochrome=` carries this; other providers drop it. Optional.
 
+  * `rotate` — rotation in degrees, any number, normalised to `0...360`. Cloudinary, imgix, ImageKit and IIIF take any angle; Cloudflare takes only `90`, `180` and `270` and drops any other. Optional.
+
+  * `trim` — `true` trims a uniform border. Only Cloudflare (`trim=border`) and imgix (`trim=auto`) carry it. Optional.
+
+  * `background` — a hex colour, `"#rgb"`, `"#rrggbb"` or `"#rrggbbaa"`, that fills transparency and the padding of `fit={:pad}`. Each provider gets it in its own form; IIIF drops it. Optional.
+
   * `cloudinary_account` — the Cloudinary `<cloud-name>` segment. Defaults to `"demo"`.
 
   * `imagekit_endpoint` — the ImageKit per-account endpoint segment. Defaults to `"demo"`.
@@ -237,6 +243,9 @@ defmodule Image.Components do
   attr(:gamma, :float, default: nil)
   attr(:vignette, :float, default: nil)
   attr(:tint, :any, default: nil)
+  attr(:rotate, :any, default: nil)
+  attr(:trim, :any, default: nil)
+  attr(:background, :any, default: nil)
   # IIIF-specific. `:region` defines a sub-rectangle of the source
   # image (`:full`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}`).
   # `:iiif_quality` is one of `:default`, `:color`, `:gray`,
@@ -349,6 +358,9 @@ defmodule Image.Components do
   attr(:gamma, :float, default: nil)
   attr(:vignette, :float, default: nil)
   attr(:tint, :any, default: nil)
+  attr(:rotate, :any, default: nil)
+  attr(:trim, :any, default: nil)
+  attr(:background, :any, default: nil)
   attr(:region, :any, default: nil)
   attr(:iiif_quality, :atom, values: [:default, :color, :gray, :bitonal, nil], default: nil)
   attr(:cloudinary_account, :string, default: "demo")
@@ -489,6 +501,9 @@ defmodule Image.Components do
       |> maybe_prepend_sharpen(valid(:sharpen, assigns[:sharpen]))
       |> maybe_prepend_vignette(valid(:vignette, assigns[:vignette]))
       |> maybe_prepend_tint(assigns[:tint])
+      |> maybe_prepend_rotate(valid(:rotate, assigns[:rotate]))
+      |> maybe_prepend_trim(valid(:trim, assigns[:trim]))
+      |> maybe_prepend_background(valid(:background, assigns[:background]))
       |> maybe_apply_iiif_quality(valid(:iiif_quality, assigns[:iiif_quality]))
       |> maybe_prepend_region(valid_region(assigns[:region]))
 
@@ -539,6 +554,21 @@ defmodule Image.Components do
 
   defp valid(:gamma, value) when is_number(value) and value > 0, do: value
   defp valid(:iiif_quality, value) when value in @iiif_qualities, do: value
+
+  defp valid(:rotate, value) when is_number(value) do
+    value
+  end
+
+  defp valid(:trim, true) do
+    true
+  end
+
+  defp valid(:background, "#" <> digits) when byte_size(digits) in [3, 6, 8] do
+    if String.match?(digits, ~r/\A[0-9a-fA-F]+\z/) do
+      "#" <> String.downcase(digits)
+    end
+  end
+
   defp valid(_key, _value), do: nil
 
   # A region whose origin is non-negative and whose size is positive;
@@ -575,6 +605,30 @@ defmodule Image.Components do
 
   defp maybe_prepend_vignette(ops, nil), do: ops
   defp maybe_prepend_vignette(ops, strength), do: [%Ops.Vignette{strength: strength * 1.0} | ops]
+
+  defp maybe_prepend_rotate(ops, nil) do
+    ops
+  end
+
+  defp maybe_prepend_rotate(ops, angle) do
+    [%Ops.Rotate{angle: angle} | ops]
+  end
+
+  defp maybe_prepend_trim(ops, nil) do
+    ops
+  end
+
+  defp maybe_prepend_trim(ops, true) do
+    [%Ops.Trim{mode: :border} | ops]
+  end
+
+  defp maybe_prepend_background(ops, nil) do
+    ops
+  end
+
+  defp maybe_prepend_background(ops, color) do
+    [%Ops.Background{color: color} | ops]
+  end
 
   defp maybe_prepend_tint(ops, nil), do: ops
 

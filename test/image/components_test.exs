@@ -4,6 +4,7 @@ defmodule Image.ComponentsTest do
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias Image.Components
+  alias Image.Components.URL
   alias Image.Plug.Pipeline.Ops
   alias Image.Plug.Signing
   alias Phoenix.HTML.Safe
@@ -115,6 +116,9 @@ defmodule Image.ComponentsTest do
       gamma: [0, -1] ++ @junk,
       iiif_quality: [:bogus, "gray"] ++ @junk,
       tint: [[256, 0, 0], [-1, 0, 0], [1.0, 0, 0], "#zzzzzz"] ++ @junk,
+      rotate: [0, 360, "90", :ninety] ++ @junk,
+      trim: [false, "true", 1] ++ @junk,
+      background: ["red", "f00", "#ggg", "#12345", "rgb(1,2,3)", 0xFF0000] ++ @junk,
       region:
         [
           {:pixels, -1, 0, 10, 10},
@@ -158,6 +162,16 @@ defmodule Image.ComponentsTest do
       assert Enum.any?(pipeline.ops, &match?(%Ops.Vignette{strength: 1.0}, &1))
       assert Enum.any?(pipeline.ops, &match?(%Ops.Adjust{brightness: 0}, &1))
       assert Enum.any?(pipeline.ops, &match?(%Ops.Tint{color: [255, 0, 0]}, &1))
+    end
+
+    test "rotate, trim and background reach the URL" do
+      pipeline = Components.build_pipeline(%{rotate: 90, trim: true, background: "#F00"})
+
+      assert URL.cloudflare(pipeline, source_path: "/x.jpg") ==
+               "/cdn-cgi/image/rotate=90,trim=border,background=%23ff0000/x.jpg"
+
+      assert URL.imgix(pipeline, source_path: "/x.jpg") ==
+               "/x.jpg?rot=90&trim=auto&bg=ff0000"
     end
 
     test "a pixel focal point reaches the Cloudinary URL" do

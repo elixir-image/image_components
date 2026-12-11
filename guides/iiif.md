@@ -93,14 +93,14 @@ Don't confuse `iiif_quality=` (the IIIF quality token) with `quality=` (the inte
 
 ## Rotation
 
-IIIF Image API 3.0 accepts any rotation angle 0..360. We project `Ops.Rotate.angle` directly:
+IIIF Image API 3.0 accepts any rotation angle 0..360. The `rotate` attribute is normalised into that range and projected directly:
 
 ```heex
 <.image src="/cat.jpg" provider={:iiif} width={400} />
 <%!-- /iiif/3/cat.jpg/full/^400,/0/default.jpg --%>
 
-<.image src="/cat.jpg" provider={:iiif} width={400} {%{rotate: 45}} />
-<%!-- /iiif/3/cat.jpg/full/^400,/45/default.jpg (with Rotate{angle: 45} in the IR) --%>
+<.image src="/cat.jpg" provider={:iiif} width={400} rotate={45} />
+<%!-- /iiif/3/cat.jpg/full/^400,/45/default.jpg --%>
 ```
 
 IIIF servers process operations in spec-prescribed order: `region` → `size` → `rotation` → `quality` → `format`. So a width-then-rotate will resize first, then rotate the resized image. A 4:3 source resized to width=400 becomes 400×300, then a 90° rotation makes it 300×400. Plan dimensions accordingly.

@@ -702,20 +702,87 @@ defmodule Image.Components.URL do
     blur ++ sharpen
   end
 
-  defp cloudflare_rotate(nil), do: []
-  defp cloudflare_rotate(%Ops.Rotate{angle: 0}), do: []
-  defp cloudflare_rotate(%Ops.Rotate{angle: a}), do: opt([], "rotate", a)
+  # Cloudflare documents only quarter turns.
+  defp cloudflare_rotate(%Ops.Rotate{angle: angle}) do
+    degrees = rotation(angle)
+
+    if degrees in [90, 180, 270] do
+      opt([], "rotate", degrees)
+    else
+      []
+    end
+  end
+
+  defp cloudflare_rotate(_rotate) do
+    []
+  end
 
   defp cloudflare_trim(nil), do: []
   defp cloudflare_trim(%Ops.Trim{mode: :border}), do: opt([], "trim", "border")
   defp cloudflare_trim(_), do: []
 
-  defp cloudflare_background(nil), do: []
+  # The `#` is encoded: a bare one would end the URL's path.
+  defp cloudflare_background(%Ops.Background{color: color}) do
+    hex = hex_color(color)
+    opt([], "background", hex && "%23" <> hex)
+  end
 
-  defp cloudflare_background(%Ops.Background{color: color}),
-    do: opt([], "background", to_string(color))
+  defp cloudflare_background(_background) do
+    []
+  end
 
   # ─── generic opt helpers ──────────────────────────────────────────
+
+  # A colour given as `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, as six
+  # or eight lowercase hex digits with no `#`; anything else is `nil`,
+  # so a colour a provider cannot read is left out of the URL.
+  defp hex_color("#" <> digits) when byte_size(digits) in [3, 4, 6, 8] do
+    if String.match?(digits, ~r/\A[0-9a-fA-F]+\z/) do
+      digits
+      |> expand_hex()
+      |> String.downcase()
+    end
+  end
+
+  defp hex_color(_color) do
+    nil
+  end
+
+  defp expand_hex(digits) when byte_size(digits) in [3, 4] do
+    digits
+    |> String.graphemes()
+    |> Enum.map_join(&String.duplicate(&1, 2))
+  end
+
+  defp expand_hex(digits) do
+    digits
+  end
+
+  # A rotation in degrees normalised to `0...360`, an integer when it is
+  # whole; `nil` for no rotation or a value that is not a number.
+  defp rotation(angle) when is_integer(angle) do
+    degrees = Integer.mod(angle, 360)
+
+    if degrees == 0 do
+      nil
+    else
+      degrees
+    end
+  end
+
+  defp rotation(angle) when is_float(angle) do
+    degrees = Float.round(angle - 360 * Float.floor(angle / 360), 2)
+
+    cond do
+      degrees == 0.0 or degrees == 360.0 -> nil
+      degrees == Float.round(degrees) -> trunc(degrees)
+      true -> degrees
+    end
+  end
+
+  defp rotation(_angle) do
+    nil
+  end
 
   # A focal point outside the unit square, or with a coordinate that is
   # not a number, is dropped rather than written into a URL that the
@@ -795,7 +862,9 @@ defmodule Image.Components.URL do
       cloudinary_format(pipeline.output),
       cloudinary_adjust_effects(find_op(pipeline, Ops.Adjust)),
       cloudinary_blur_sharpen(pipeline),
-      cloudinary_vignette(find_op(pipeline, Ops.Vignette))
+      cloudinary_vignette(find_op(pipeline, Ops.Vignette)),
+      cloudinary_rotate(find_op(pipeline, Ops.Rotate)),
+      cloudinary_background(find_op(pipeline, Ops.Background))
     ]
     |> Enum.concat()
   end
@@ -806,6 +875,23 @@ defmodule Image.Components.URL do
     do: ["e_vignette:#{round(s * 100)}"]
 
   defp cloudinary_vignette(_), do: []
+
+  defp cloudinary_rotate(%Ops.Rotate{angle: angle}) do
+    cl_opt([], "a", rotation(angle))
+  end
+
+  defp cloudinary_rotate(_rotate) do
+    []
+  end
+
+  defp cloudinary_background(%Ops.Background{color: color}) do
+    hex = hex_color(color)
+    cl_opt([], "b", hex && "rgb:" <> hex)
+  end
+
+  defp cloudinary_background(_background) do
+    []
+  end
 
   defp cloudinary_resize(nil), do: []
 
@@ -1028,16 +1114,25 @@ defmodule Image.Components.URL do
     blur ++ sharpen
   end
 
-  defp imgix_rotate(nil), do: []
-  defp imgix_rotate(%Ops.Rotate{angle: 0}), do: []
-  defp imgix_rotate(%Ops.Rotate{angle: a}), do: qs([], "rot", a)
+  defp imgix_rotate(%Ops.Rotate{angle: angle}) do
+    qs([], "rot", rotation(angle))
+  end
+
+  defp imgix_rotate(_rotate) do
+    []
+  end
 
   defp imgix_trim(nil), do: []
   defp imgix_trim(%Ops.Trim{mode: :border}), do: qs([], "trim", "auto")
   defp imgix_trim(_), do: []
 
-  defp imgix_background(nil), do: []
-  defp imgix_background(%Ops.Background{color: c}), do: qs([], "bg", to_string(c))
+  defp imgix_background(%Ops.Background{color: color}) do
+    qs([], "bg", hex_color(color))
+  end
+
+  defp imgix_background(_background) do
+    []
+  end
 
   defp qs(acc, _key, nil), do: acc
   defp qs(acc, key, value), do: acc ++ [{key, to_string(value)}]
@@ -1131,12 +1226,23 @@ defmodule Image.Components.URL do
     blur ++ sharpen
   end
 
-  defp imagekit_rotate(nil), do: []
-  defp imagekit_rotate(%Ops.Rotate{angle: 0}), do: []
-  defp imagekit_rotate(%Ops.Rotate{angle: a}), do: ["rt-#{a}"]
+  defp imagekit_rotate(%Ops.Rotate{angle: angle}) do
+    ik_opt([], "rt", rotation(angle))
+  end
 
-  defp imagekit_background(nil), do: []
-  defp imagekit_background(%Ops.Background{color: c}), do: ["bg-#{c}"]
+  defp imagekit_rotate(_rotate) do
+    []
+  end
+
+  # ImageKit takes six or eight hex digits, upper case in its docs.
+  defp imagekit_background(%Ops.Background{color: color}) do
+    hex = hex_color(color)
+    ik_opt([], "bg", hex && String.upcase(hex))
+  end
+
+  defp imagekit_background(_background) do
+    []
+  end
 
   defp ik_opt(acc, _key, nil), do: acc
   defp ik_opt(acc, key, value), do: acc ++ ["#{key}-#{value}"]
@@ -1218,9 +1324,24 @@ defmodule Image.Components.URL do
   # Rotation — IIIF 3.0 accepts any 0..360 angle plus an optional
   # leading `!` for mirror-then-rotate. We don't currently emit
   # the mirror form (no IR for it).
-  defp iiif_rotation(nil), do: "0"
-  defp iiif_rotation(%Ops.Rotate{angle: a}) when is_number(a), do: format_iiif_num(a)
-  defp iiif_rotation(_), do: "0"
+  # IIIF takes `0..360`, so the angle is normalised first.
+  defp iiif_rotation(%Ops.Rotate{angle: angle}) do
+    angle
+    |> rotation()
+    |> iiif_degrees()
+  end
+
+  defp iiif_rotation(_rotate) do
+    "0"
+  end
+
+  defp iiif_degrees(nil) do
+    "0"
+  end
+
+  defp iiif_degrees(degrees) do
+    format_iiif_num(degrees)
+  end
 
   # Quality — IIIF defines `default | color | gray | bitonal`.
   # We map saturation=0 to `gray` and Posterize{levels: 2} to

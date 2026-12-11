@@ -236,6 +236,46 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  # A 45 degree turn is outside image_plug's parsers but inside every
+  # live CDN's grammar. CDNs differ in how they frame a rotated image
+  # (imgix zooms to fill the same box), so the check is that it differs
+  # from the unrotated one.
+  describe "rotate and background" do
+    for provider <- [:cloudinary, :imgix, :imagekit] do
+      test "#{provider} renders a 45 degree rotation" do
+        plain = Image.Components.build_pipeline(%{width: 200, format: :png})
+        rotated = Image.Components.build_pipeline(%{width: 200, rotate: 45, format: :png})
+
+        {:ok, plain_image, _} = fetch_image(demo_url(unquote(provider), plain))
+        {:ok, rotated_image, content_type} = fetch_image(demo_url(unquote(provider), rotated))
+
+        assert content_type =~ ~r{^image/}
+        assert Image.get_pixel(plain_image, 0, 0) != Image.get_pixel(rotated_image, 0, 0)
+      end
+    end
+
+    # ImageKit is left out until its fit mapping writes `cm-pad_resize`
+    # rather than `c-pad_resize`, which ImageKit ignores (TODO.md).
+    for provider <- [:cloudinary, :imgix] do
+      test "#{provider} pads with a background colour" do
+        pipeline =
+          Image.Components.build_pipeline(%{
+            width: 300,
+            height: 60,
+            fit: :pad,
+            background: "#ff0000",
+            format: :png
+          })
+
+        {:ok, image, _content_type} = fetch_image(demo_url(unquote(provider), pipeline))
+
+        assert_dimensions(image, expected_width: 300, expected_height: 60)
+        assert {:ok, [red, green, blue | _]} = Image.get_pixel(image, 0, 0)
+        assert red > 200 and green < 60 and blue < 60
+      end
+    end
+  end
+
   defp demo_url(:cloudinary, pipeline) do
     URL.cloudinary(pipeline,
       source_path: "/sample.jpg",

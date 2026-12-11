@@ -2,6 +2,10 @@
 
 Work for `image_components`. Items 9–14 come from running the library against Mishka CMS at commit `39e115f`; the full list is in `~/Development/localize/mishka-gaps.md`.
 
+## Open
+
+* [ ] **ImageKit fit modes** — `imagekit_fit/1` writes every mode as `c-`, but `extract` and `pad_resize` are `cm-` crop modes, so ImageKit ignores them (`:pad` gives no padding), and `c-maintain_ratio` crops rather than contains. Waiting on image_plug's ImageKit rework (its session's next message) so builder and parser agree.
+
 ## Done
 
 * [x] **Gravity projection round-trips** — every `Ops.Resize.gravity()` value now parses back through the matching image_plug provider; corners on Cloudflare are focal points, `{:xy, x, y}` is carried on Cloudflare and imgix and dropped on Cloudinary and ImageKit, and the live suite checks gravity on the three public CDNs. 2026-12-11, v0.3.1.

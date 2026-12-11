@@ -250,9 +250,9 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 | `Sharpen` | ✓ | ✓ | ✓ | ✓ | — |
 | `Vignette` | — | ✓ | — | — | — |
 | `Tint` | — | — | ✓ (mono only) | — | — |
-| `Rotate` | ✓ | — | ✓ | ✓ | ✓ (any 0..360) |
+| `Rotate` | ✓ (quarter turns) | ✓ | ✓ | ✓ | ✓ |
 | `Trim` | ✓ | — | ✓ | — | — |
-| `Background` | ✓ | — | ✓ | ✓ | — |
+| `Background` | ✓ | ✓ | ✓ | ✓ | — |
 | `face_zoom` | ✓ | ✓ | — | ✓ | — |
 | `Crop` | — | — | — | — | ✓ |
 | `Posterize{2}` | — | — | — | — | ✓ (→ bitonal) |

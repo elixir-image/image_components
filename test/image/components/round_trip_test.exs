@@ -269,6 +269,50 @@ defmodule Image.Components.RoundTripTest do
     end
   end
 
+  # Rotate, trim and background, which the components now take as
+  # attributes. Only a quarter turn is common to every parser.
+  describe "rotate, trim and background" do
+    for provider <- @providers, angle <- [90, 180, 270] do
+      test "#{provider} round-trips a #{angle} degree rotation" do
+        pipeline = %Pipeline{ops: [%Ops.Rotate{angle: unquote(angle)}]}
+
+        assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
+        assert %Ops.Rotate{angle: unquote(angle)} = find_op(parsed, Ops.Rotate)
+      end
+    end
+
+    for provider <- @providers do
+      test "#{provider} round-trips a background colour" do
+        pipeline = %Pipeline{ops: [%Ops.Background{color: "#ff0000"}]}
+
+        assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
+        assert %Ops.Background{color: color} = find_op(parsed, Ops.Background)
+        assert normalised_color(color) == "#ff0000"
+      end
+    end
+
+    for provider <- [:cloudflare, :imgix] do
+      test "#{provider} round-trips a border trim" do
+        pipeline = %Pipeline{ops: [%Ops.Trim{mode: :border}]}
+
+        assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
+        assert %Ops.Trim{mode: :border} = find_op(parsed, Ops.Trim)
+      end
+    end
+  end
+
+  defp find_op(pipeline, module) do
+    Enum.find(pipeline.ops, &match?(%{__struct__: ^module}, &1))
+  end
+
+  # Cloudinary reads `b_rgb:ff0000` and ImageKit `bg-FF0000`; either
+  # way the colour is the same.
+  defp normalised_color(color) do
+    color
+    |> String.replace_prefix("rgb:", "#")
+    |> String.downcase()
+  end
+
   defp project_and_parse(provider, gravity) do
     resize = %Ops.Resize{width: 300, height: 200, fit: :cover, gravity: gravity}
     pipeline = %Pipeline{ops: [resize]}
@@ -318,7 +362,8 @@ defmodule Image.Components.RoundTripTest do
 
   defp parse_cloudflare(url) do
     [_, opts, _] = Regex.run(~r{/cdn-cgi/image/([^/]+)/(.+)}, url)
-    CloudflareOptions.parse(opts)
+    # image_plug's Cloudflare URL recogniser percent-decodes the path.
+    CloudflareOptions.parse(URI.decode(opts))
   end
 
   defp parse_cloudinary(url) do
