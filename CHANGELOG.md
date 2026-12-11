@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.3.1] — 2026-12-11
+
+### Fixed
+
+* `URL.cloudflare/2` writes the corner gravities as focal points (`gravity=1x0`) rather than names Cloudflare lacks, and no longer raises on an integer focal coordinate.
+
+* `URL.cloudinary/2`, `URL.imgix/2` and `URL.imagekit/2` write the `{:xy, x, y}` focal point's coordinates, which were dropped so it parsed back as centre.
+
 ## [v0.3.0] — 2026-12-11
 
 ### Breaking changes

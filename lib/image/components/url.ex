@@ -116,6 +116,22 @@ defmodule Image.Components.URL do
   """
   @type options :: keyword()
 
+  # Cloudflare has no corner names: a corner is the focal point at
+  # that corner, `0x0` being top-left.
+  @cloudflare_gravities %{
+    center: "center",
+    auto: "auto",
+    face: "face",
+    north: "top",
+    south: "bottom",
+    east: "right",
+    west: "left",
+    north_west: "0x0",
+    north_east: "1x0",
+    south_west: "0x1",
+    south_east: "1x1"
+  }
+
   @doc """
   Projects the pipeline onto the Cloudflare Images URL grammar: `<host>/cdn-cgi/image/<options>/<source>`.
 
@@ -601,7 +617,7 @@ defmodule Image.Components.URL do
     |> opt("width", r.width)
     |> opt("height", r.height)
     |> opt_unless_default("fit", r.fit && cloudflare_fit(r.fit), "scale-down")
-    |> opt_unless_default("gravity", r.gravity && cloudflare_gravity(r.gravity), "center")
+    |> opt_unless_default("gravity", cloudflare_gravity(focal_gravity(r.gravity)), "center")
     |> opt_unless_default("dpr", r.dpr, 1)
     |> opt_unless_default("face-zoom", r.face_zoom, 0.0)
   end
@@ -612,17 +628,15 @@ defmodule Image.Components.URL do
   defp cloudflare_fit(:pad), do: "pad"
   defp cloudflare_fit(:scale_down), do: "scale-down"
   defp cloudflare_fit(:squeeze), do: "contain"
-  defp cloudflare_fit(other), do: to_string(other)
+  defp cloudflare_fit(_other), do: nil
 
-  defp cloudflare_gravity(:center), do: "center"
-  defp cloudflare_gravity(:auto), do: "auto"
-  defp cloudflare_gravity(:face), do: "face"
-  defp cloudflare_gravity(:north), do: "top"
-  defp cloudflare_gravity(:south), do: "bottom"
-  defp cloudflare_gravity(:east), do: "right"
-  defp cloudflare_gravity(:west), do: "left"
-  defp cloudflare_gravity({:xy, x, y}), do: "#{Float.round(x, 2)}x#{Float.round(y, 2)}"
-  defp cloudflare_gravity(other), do: to_string(other)
+  defp cloudflare_gravity({:xy, x, y}) do
+    "#{unit_coordinate(x)}x#{unit_coordinate(y)}"
+  end
+
+  defp cloudflare_gravity(gravity) do
+    Map.get(@cloudflare_gravities, gravity)
+  end
 
   defp cloudflare_format(nil), do: []
 
@@ -686,6 +700,42 @@ defmodule Image.Components.URL do
 
   # ─── generic opt helpers ──────────────────────────────────────────
 
+  # A focal point outside the unit square, or with a coordinate that is
+  # not a number, is dropped rather than written into a URL that the
+  # CDN would refuse. Integer coordinates are accepted as floats.
+  defp focal_gravity({:xy, x, y})
+       when is_number(x) and is_number(y) and x >= 0 and x <= 1 and y >= 0 and y <= 1 do
+    {:xy, x / 1, y / 1}
+  end
+
+  defp focal_gravity({:xy, _x, _y}) do
+    nil
+  end
+
+  defp focal_gravity(gravity) do
+    gravity
+  end
+
+  defp focal_x({:xy, x, _y}) do
+    unit_coordinate(x)
+  end
+
+  defp focal_x(_gravity) do
+    nil
+  end
+
+  defp focal_y({:xy, _x, y}) do
+    unit_coordinate(y)
+  end
+
+  defp focal_y(_gravity) do
+    nil
+  end
+
+  defp unit_coordinate(value) do
+    :erlang.float_to_binary(value, [:compact, decimals: 2])
+  end
+
   defp opt(acc, _key, nil), do: acc
   defp opt(acc, _key, false), do: acc
   defp opt(acc, key, value), do: acc ++ ["#{key}=#{value}"]
@@ -726,12 +776,16 @@ defmodule Image.Components.URL do
   defp cloudinary_resize(nil), do: []
 
   defp cloudinary_resize(%Ops.Resize{} = r) do
+    gravity = focal_gravity(r.gravity)
+
     []
     |> cl_opt("w", r.width)
     |> cl_opt("h", r.height)
     |> cl_opt_unless_default("dpr", r.dpr, 1)
     |> cl_opt_unless_default("c", cloudinary_fit(r.fit), "fit")
-    |> cl_opt_unless_default("g", cloudinary_gravity(r.gravity), "center")
+    |> cl_opt_unless_default("g", cloudinary_gravity(gravity), "center")
+    |> cl_opt("x", focal_x(gravity))
+    |> cl_opt("y", focal_y(gravity))
     # `z_<float>` is only valid in Cloudinary's URL grammar when
     # paired with `g_face` — emitting `z_` alone causes the parser
     # to treat the rest of the path as malformed and return
@@ -856,12 +910,16 @@ defmodule Image.Components.URL do
   defp imgix_resize(nil), do: []
 
   defp imgix_resize(%Ops.Resize{} = r) do
+    gravity = focal_gravity(r.gravity)
+
     []
     |> qs("w", r.width)
     |> qs("h", r.height)
     |> qs_unless_default("dpr", r.dpr, 1)
     |> qs_unless_default("fit", imgix_fit(r.fit), "clip")
-    |> qs("crop", imgix_crop(r.gravity))
+    |> qs("crop", imgix_crop(gravity))
+    |> qs("fp-x", focal_x(gravity))
+    |> qs("fp-y", focal_y(gravity))
   end
 
   defp imgix_fit(:contain), do: "clip"
@@ -967,12 +1025,16 @@ defmodule Image.Components.URL do
   defp imagekit_resize(nil), do: []
 
   defp imagekit_resize(%Ops.Resize{} = r) do
+    gravity = focal_gravity(r.gravity)
+
     []
     |> ik_opt("w", r.width)
     |> ik_opt("h", r.height)
     |> ik_opt_unless_default("dpr", r.dpr, 1)
     |> ik_opt_unless_default("c", imagekit_fit(r.fit), "maintain_ratio")
-    |> ik_opt_unless_default("fo", imagekit_focus(r.gravity), "center")
+    |> ik_opt_unless_default("fo", imagekit_focus(gravity), "center")
+    |> ik_opt("x", focal_x(gravity))
+    |> ik_opt("y", focal_y(gravity))
     # ImageKit's `z-<float>` is face-zoom in `[0, 1]`. Only
     # meaningful with `fo-face`; emitted regardless to match the
     # IR.

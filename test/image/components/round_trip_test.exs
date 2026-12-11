@@ -29,6 +29,21 @@ defmodule Image.Components.RoundTripTest do
 
   @moduletag :round_trip
 
+  # Every value of `Ops.Resize.gravity()`, for the gravity table below.
+  @providers [:cloudflare, :cloudinary, :imgix, :imagekit]
+  @corners [:north_east, :north_west, :south_east, :south_west]
+  @named_gravities [:auto, :face, :center, :north, :south, :east, :west] ++ @corners
+  @focal_point {:xy, 0.25, 0.75}
+
+  # Cloudflare's grammar has no corner names, so a corner is written as
+  # the focal point at that corner and parses back as `{:xy, _, _}`.
+  @cloudflare_corners %{
+    north_west: {:xy, 0.0, 0.0},
+    north_east: {:xy, 1.0, 0.0},
+    south_west: {:xy, 0.0, 1.0},
+    south_east: {:xy, 1.0, 1.0}
+  }
+
   # Generators are scoped per provider — every value avoids the
   # provider's default so no token gets dropped on emit. Without
   # this discipline the round-trip would lose the field on the
@@ -198,6 +213,65 @@ defmodule Image.Components.RoundTripTest do
         assert_resize_equiv(parsed, resize)
       end
     end
+  end
+
+  # Every value of `Ops.Resize.gravity()` through every projector.
+  describe "gravity" do
+    for provider <- @providers, gravity <- @named_gravities ++ [@focal_point] do
+      test "#{provider} round-trips #{inspect(gravity)}" do
+        provider = unquote(provider)
+        gravity = unquote(Macro.escape(gravity))
+
+        assert {:ok, parsed} = project_and_parse(provider, gravity)
+        assert parsed == expected_gravity(provider, gravity)
+      end
+    end
+
+    for provider <- @providers do
+      test "#{provider} accepts integer focal coordinates" do
+        assert project_and_parse(unquote(provider), {:xy, 1, 0}) == {:ok, {:xy, 1.0, 0.0}}
+      end
+
+      test "#{provider} drops an invalid focal point" do
+        for gravity <- [{:xy, 1.5, 0.5}, {:xy, -0.1, 0.5}, {:xy, "a", 0.5}, :bogus] do
+          assert {:ok, :center} = project_and_parse(unquote(provider), gravity)
+        end
+      end
+    end
+  end
+
+  defp project_and_parse(provider, gravity) do
+    resize = %Ops.Resize{width: 300, height: 200, fit: :cover, gravity: gravity}
+    pipeline = %Pipeline{ops: [resize]}
+
+    with {:ok, parsed} <- parse_url(provider, pipeline) do
+      parsed_resize = Enum.find(parsed.ops, &match?(%Ops.Resize{}, &1))
+      {:ok, parsed_resize.gravity}
+    end
+  end
+
+  defp parse_url(:cloudflare, pipeline) do
+    parse_cloudflare(URL.cloudflare(pipeline, source_path: "/x.jpg"))
+  end
+
+  defp parse_url(:cloudinary, pipeline) do
+    parse_cloudinary(URL.cloudinary(pipeline, source_path: "/x.jpg"))
+  end
+
+  defp parse_url(:imgix, pipeline) do
+    parse_imgix(URL.imgix(pipeline, source_path: "/x.jpg"))
+  end
+
+  defp parse_url(:imagekit, pipeline) do
+    parse_imagekit(URL.imagekit(pipeline, source_path: "/x.jpg"))
+  end
+
+  defp expected_gravity(:cloudflare, gravity) do
+    Map.get(@cloudflare_corners, gravity, gravity)
+  end
+
+  defp expected_gravity(_provider, gravity) do
+    gravity
   end
 
   # ── helpers ─────────────────────────────────────────────────────

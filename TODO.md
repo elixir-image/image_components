@@ -4,6 +4,8 @@ Work for `image_components`. Items 9–14 come from running the library against 
 
 ## Done
 
+* [x] **Gravity projection round-trips** — every `Ops.Resize.gravity()` value now parses back through the matching image_plug provider; corners on Cloudflare are focal points, and `{:xy, x, y}` carries its coordinates everywhere. 2026-12-11, v0.3.1.
+
 * [x] **Image 1.0** — requires `image ~> 1.0` and `image_plug ~> 0.4`. 2026-12-11, v0.3.0.
 
 * [x] **Tighten the truncated-BlurHash test** — the bare `:unexpected_end` was image 0.67.0 only; the `image` floor is now `~> 0.74` and `from_blurhash/2` always returns `%Image.Error{}`. 2026-11-28.
