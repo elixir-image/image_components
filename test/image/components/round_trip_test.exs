@@ -94,10 +94,13 @@ defmodule Image.Components.RoundTripTest do
   # mapping in the conformance guide. Excluded here because the
   # round-trip property only holds for the safe subset.
   defp non_default_fit(:cloudflare),
-    do: member_of([:contain, :scale_down, :cover, :crop, :pad, :squeeze])
+    do: member_of([:contain, :scale_down, :cover, :crop, :pad, :squeeze, :aspect_crop])
 
-  defp non_default_fit(:cloudinary), do: member_of([:cover, :pad, :scale_down, :squeeze])
-  defp non_default_fit(:imgix), do: member_of([:cover, :pad, :scale_down, :squeeze])
+  defp non_default_fit(:cloudinary),
+    do: member_of([:cover, :crop, :extract, :pad, :scale_down, :squeeze])
+
+  defp non_default_fit(:imgix),
+    do: member_of([:cover, :aspect_crop, :pad, :scale_down, :squeeze])
 
   defp non_default_fit(:imagekit),
     do: member_of([:pad, :scale_down, :squeeze, :outside, :extract])
@@ -328,6 +331,15 @@ defmodule Image.Components.RoundTripTest do
       assert {:ok, parsed} = parse_imagekit(url)
       assert find_op(parsed, Ops.Resize).gravity == {:crop_offset, 10, 20}
     end
+  end
+
+  test "Cloudinary round-trips an extract placed by its top-left corner" do
+    resize = %Ops.Resize{width: 300, height: 60, fit: :extract, gravity: {:crop_offset, 10, 20}}
+
+    assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{ops: [resize]})
+
+    assert %Ops.Resize{fit: :extract, gravity: {:crop_offset, 10, 20}} =
+             find_op(parsed, Ops.Resize)
   end
 
   # Rotate, trim and background, which the components now take as

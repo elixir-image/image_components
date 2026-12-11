@@ -2,11 +2,9 @@
 
 Work for `image_components`. Items 9–14 come from running the library against Mishka CMS at commit `39e115f`; the full list is in `~/Development/localize/mishka-gaps.md`.
 
-## Blocked
-
-* [ ] **Cloudinary and imgix `:crop` and `:extract`** — live, Cloudinary `c_crop` is `:extract` (with `x_`/`y_` as `{:crop_offset}`), Cloudinary `c_lfill` and imgix `fit=min` are `:crop`, but the builders write `:crop` as `c_crop`/`fit=crop`. Blocked on image_plug's parsers mapping `crop` → `:extract` and `lfill`/`min` → `:crop` (reported 2026-12-11).
-
 ## Done
+
+* [x] **Cloudinary and imgix `:crop` and `:extract`** — Cloudinary `:crop` is `c_lfill` and `:extract` is `c_crop` (with `{:crop_offset}`), imgix `:crop` and the new `:aspect_crop` are `fit=min`, Cloudflare `:aspect_crop` is `fit=aspect-crop`. 2026-12-11.
 
 * [x] **ImageKit fit modes** — `cm-` crop modes, `c-` strategies with `maintain_ratio` as the cover default, `:outside`/`:extract`, and `{:crop_offset}`/`{:crop_center}` placement. 2026-12-11.
 

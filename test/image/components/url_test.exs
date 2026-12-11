@@ -56,8 +56,10 @@ defmodule Image.Components.URLTest do
   # Cloudflare's documentation. Each maps Cloudflare's meaning of the
   # fit: `:contain` may enlarge, `:scale_down` and `:crop` never do, and
   # `:cover`, `:pad` and `:squeeze` fill the box. `nil` means no fit
-  # token, the provider's own default. IIIF cannot crop or pad, so those
-  # fit within the box.
+  # token, the provider's own default. A fit a provider lacks gets its
+  # nearest: `c_lfill` and imgix `fit=min` never enlarge, Cloudinary
+  # `c_fit` never stretches, and IIIF, which cannot crop or pad, fits
+  # within the box.
   @fit_table %{
     cloudflare: %{
       contain: "fit=contain",
@@ -65,23 +67,32 @@ defmodule Image.Components.URLTest do
       cover: "fit=cover",
       crop: "fit=crop",
       pad: "fit=pad",
-      squeeze: "fit=squeeze"
+      squeeze: "fit=squeeze",
+      aspect_crop: "fit=aspect-crop",
+      extract: nil,
+      outside: nil
     },
     cloudinary: %{
       contain: "c_fit",
       scale_down: "c_limit",
       cover: "c_fill",
-      crop: "c_crop",
+      crop: "c_lfill",
       pad: "c_pad",
-      squeeze: "c_scale"
+      squeeze: "c_scale",
+      aspect_crop: "c_lfill",
+      extract: "c_crop",
+      outside: "c_fit"
     },
     imgix: %{
       contain: nil,
       scale_down: "fit=max",
       cover: "fit=crop",
-      crop: "fit=crop",
+      crop: "fit=min",
       pad: "fit=fill",
-      squeeze: "fit=scale"
+      squeeze: "fit=scale",
+      aspect_crop: "fit=min",
+      extract: nil,
+      outside: nil
     },
     imagekit: %{
       contain: "c-at_max_enlarge",
@@ -89,7 +100,10 @@ defmodule Image.Components.URLTest do
       cover: nil,
       crop: nil,
       pad: "cm-pad_resize",
-      squeeze: "c-force"
+      squeeze: "c-force",
+      aspect_crop: nil,
+      extract: "cm-extract",
+      outside: "c-at_least"
     },
     iiif: %{
       contain: "/^!300,300/",
@@ -97,7 +111,10 @@ defmodule Image.Components.URLTest do
       cover: "/^!300,300/",
       crop: "/!300,300/",
       pad: "/!300,300/",
-      squeeze: "/^300,300/"
+      squeeze: "/^300,300/",
+      aspect_crop: "/!300,300/",
+      extract: "/!300,300/",
+      outside: "/^!300,300/"
     }
   }
 
@@ -132,6 +149,13 @@ defmodule Image.Components.URLTest do
       assert URL.cloudinary(pipeline, source_path: "/x.jpg") == "/demo/image/upload/w_300/x.jpg"
       assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ ~r{/tr:w-300[,/]}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/^300,/"
+    end
+
+    test "Cloudinary places an extract by its top-left corner" do
+      resize = %Ops.Resize{width: 300, height: 60, fit: :extract, gravity: {:crop_offset, 10, 20}}
+
+      assert URL.cloudinary(%Pipeline{ops: [resize]}, source_path: "/x.jpg") ==
+               "/demo/image/upload/w_300,h_60,c_crop,x_10,y_20/x.jpg"
     end
 
     test "IIIF never enlarges a :scale_down, :crop or :pad" do

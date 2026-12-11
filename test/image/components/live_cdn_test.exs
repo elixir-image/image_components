@@ -312,6 +312,43 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  # The Cloudinary demo source is 864x576 and the imgix one 2560x1920.
+  describe "fits that never enlarge" do
+    test "Cloudinary :crop returns a source smaller than the box at its own size" do
+      pipeline = Image.Components.build_pipeline(%{width: 3000, height: 600, fit: :crop})
+      {:ok, image, _content_type} = fetch_image(demo_url(:cloudinary, pipeline))
+
+      assert_dimensions(image, expected_width: 864, expected_height: 576)
+    end
+
+    test "Cloudinary :extract cuts an unscaled region at the offset" do
+      placed =
+        Image.Components.build_pipeline(%{
+          width: 300,
+          height: 60,
+          fit: :extract,
+          gravity: {:crop_offset, 100, 100},
+          format: :png
+        })
+
+      centred =
+        Image.Components.build_pipeline(%{width: 300, height: 60, fit: :extract, format: :png})
+
+      {:ok, placed_image, _} = fetch_image(demo_url(:cloudinary, placed))
+      {:ok, centred_image, _} = fetch_image(demo_url(:cloudinary, centred))
+
+      assert_dimensions(placed_image, expected_width: 300, expected_height: 60)
+      assert Image.get_pixel(placed_image, 150, 30) != Image.get_pixel(centred_image, 150, 30)
+    end
+
+    test "imgix :crop crops to the aspect ratio without enlarging" do
+      pipeline = Image.Components.build_pipeline(%{width: 3000, height: 600, fit: :crop})
+      {:ok, image, _content_type} = fetch_image(demo_url(:imgix, pipeline))
+
+      assert_dimensions(image, expected_width: 2560, expected_height: 512)
+    end
+  end
+
   defp demo_url(:cloudinary, pipeline) do
     URL.cloudinary(pipeline,
       source_path: "/sample.jpg",

@@ -234,9 +234,9 @@ Adjust effects (`brightness`, `contrast`, `saturation`, `gamma`) have one IR —
 
 Gravity differs too. Cloudflare has no corner names, so the corner gravities become positions (`gravity=1x0` for `:north_east`). Each finer gravity reaches one provider: `{:xy, x, y}`, the crop's position as a fraction of the slack, reaches Cloudflare (`gravity=0.25x0.75`); `{:focal, x, y}`, a relative focal point the crop centres on, reaches imgix (`fp-x`/`fp-y`); and `{:pixel, x, y}`, a focal point in source pixels, reaches Cloudinary (`g_xy_center`). ImageKit takes none of them: it places a crop by pixels instead, `{:crop_offset, x, y}` for its top-left corner (`x-`/`y-`) and `{:crop_center, x, y}` for its centre (`xc-`/`yc-`), in the resized image or, with `fit={:extract}`, the original. A provider that cannot express a gravity centres the crop.
 
-Each fit keeps Cloudflare's meaning wherever the provider can express it: `:contain` may enlarge, `:scale_down` and `:crop` never do, and `:cover`, `:pad` and `:squeeze` fill the box. ImageKit has no cover that never enlarges, so its `:crop` is a `:cover`. IIIF cannot crop or pad, so its `:cover`, `:crop` and `:pad` fit the whole image within the box.
+Each fit keeps Cloudflare's meaning wherever the provider can express it: `:contain` may enlarge, `:scale_down` and `:crop` never do, and `:cover`, `:pad` and `:squeeze` fill the box. Cloudinary's `:crop` is `c_lfill` and its `:extract` is `c_crop` (placed by `{:crop_offset, x, y}` as `x_`/`y_`). `:aspect_crop` crops to the box's aspect ratio without enlarging: Cloudflare `fit=aspect-crop` and imgix `fit=min`, which is also imgix's nearest `:crop`. ImageKit has no cover that never enlarges, so its `:crop` and `:aspect_crop` are a `:cover`. A fit Cloudinary lacks is written as `c_fit`, since its default stretches. IIIF cannot crop or pad, so its `:cover`, `:crop`, `:pad`, `:extract` and `:aspect_crop` fit the whole image within the box.
 
-ImageKit also has two fits of its own: `:outside` scales to cover the box without cropping (`c-at_least`) and `:extract` cuts the box from the original without resizing (`cm-extract`). The other providers drop them and use their default fit.
+ImageKit has two more: `:outside` scales to cover the box without cropping (`c-at_least`) and `:extract` cuts the box from the original without resizing (`cm-extract`).
 
 Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` survives only into imgix (`monochrome=<hex>`). The other CDNs drop these silently.
 
@@ -244,14 +244,16 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 
 | IR op | Cloudflare | Cloudinary | imgix | ImageKit | IIIF |
 |---|---|---|---|---|---|
-| `Resize` | ✓ | ✓ | ✓ | ✓ (`:crop` enlarges) | ✓ (no crop or pad) |
+| `Resize` | ✓ | ✓ | ✓ (`:crop` ≈ `fit=min`) | ✓ (`:crop` enlarges) | ✓ (no crop or pad) |
 | `Format` | ✓ | ✓ | ✓ | ✓ | ✓ (`:auto` falls back) |
 | Compass `gravity` | ✓ | ✓ | ✓ | ✓ | — |
 | `{:xy, x, y}` gravity | ✓ | — | — | — | — |
 | `{:focal, x, y}` gravity | — | — | ✓ | — | — |
 | `{:pixel, x, y}` gravity | — | ✓ | — | — | — |
 | `{:crop_offset}`, `{:crop_center}` gravity | — | — | — | ✓ | — |
-| `:outside`, `:extract` fit | — | — | — | ✓ | — |
+| `:aspect_crop` fit | ✓ | ≈ (`c_lfill`) | ✓ | — | — |
+| `:extract` fit | — | ✓ | — | ✓ | — |
+| `:outside` fit | — | — | — | ✓ | — |
 | `Adjust` | ✓ (raw mult.) | ✓ (centred) | ✓ (centred) | — | gray only |
 | `Blur` | ✓ | ✓ | ✓ | ✓ | — |
 | `Sharpen` | ✓ | ✓ | ✓ | ✓ | — |

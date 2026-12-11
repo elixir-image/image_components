@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`) and background (`b_rgb:`).
 
+* An `:aspect_crop` fit, written as Cloudflare `fit=aspect-crop` and imgix `fit=min`, and `:extract` on Cloudinary as `c_crop` with `x_`/`y_` for `{:crop_offset}`.
+
 * ImageKit's `:outside` (`c-at_least`) and `:extract` (`cm-extract`) fits, and crop placement by `{:crop_offset, x, y}` (`x-`/`y-`) and `{:crop_center, x, y}` (`xc-`/`yc-`).
 
 * A `{:focal, x, y}` gravity, image_plug's relative focal point that the crop centres on, written by `URL.imgix/2` as `crop=focalpoint&fp-x=&fp-y=`; the other providers drop it.
@@ -15,6 +17,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 * A `{:pixel, x, y}` gravity, image_plug 0.4.1's focal point in source pixels, is accepted by the components and written by `URL.cloudinary/2` as `g_xy_center,x_,y_`; the other providers drop it.
 
 ### Fixed
+
+* `:crop` never enlarges on Cloudinary (`c_lfill`, not `c_crop`, which cuts from the original) or imgix (`fit=min`, not `fit=crop`), and a fit Cloudinary lacks is `c_fit` rather than the stretching default.
 
 * `URL.cloudflare/2` writes each fit under its own name (`:contain` was `scale-down`, `:squeeze` was `contain`), `URL.cloudinary/2` writes `:contain` as `c_fit` rather than the stretching default, and `URL.iiif/2` writes `:scale_down`, `:cover`, `:crop` and `:pad` as `!w,h` instead of stretching.
 

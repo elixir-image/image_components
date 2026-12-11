@@ -74,15 +74,18 @@ defmodule Image.Components.URL do
 
   Each fit keeps Cloudflare's meaning wherever a provider can express
   it: `:contain` may enlarge, `:scale_down` and `:crop` never do, and
-  `:cover`, `:pad` and `:squeeze` fill the box. **ImageKit** has no
-  cover that never enlarges, so its `:crop` is a `:cover`. **IIIF**
-  cannot crop or pad, so its `:cover`, `:crop` and `:pad` fit the
-  whole image within the box (`!w,h`).
-
-  The `:outside` fit (cover the box without cropping, `c-at_least`)
-  and the `:extract` fit (cut the box from the original without
-  resizing, `cm-extract`) are ImageKit's alone; the other providers
-  drop them and use their default fit.
+  `:cover`, `:pad` and `:squeeze` fill the box. **Cloudinary**'s
+  `:crop` is `c_lfill` and its `:extract` is `c_crop`, placed by
+  `{:crop_offset, x, y}` as `x_`/`y_`. `:aspect_crop`, a crop to the
+  box's aspect ratio that never enlarges, is Cloudflare's
+  `fit=aspect-crop` and **imgix**'s `fit=min`, which is also imgix's
+  nearest `:crop`. **ImageKit** has no cover that never enlarges, so
+  its `:crop` and `:aspect_crop` are a `:cover`; its `:outside`
+  (`c-at_least`) and `:extract` (`cm-extract`) are its own. A fit
+  Cloudinary lacks is written as `c_fit`, since its default stretches,
+  and one the others lack is left out. **IIIF** cannot crop or pad, so
+  every fit but `:contain` and `:squeeze` fits the whole image within
+  the box (`!w,h`).
 
   ## Examples
 
@@ -656,6 +659,7 @@ defmodule Image.Components.URL do
   # Each fit under its own name. `scale-down` is Cloudflare's default,
   # so it is left out; `:contain`, which may enlarge, is written.
   defp cloudflare_fit(:contain), do: "contain"
+  defp cloudflare_fit(:aspect_crop), do: "aspect-crop"
   defp cloudflare_fit(:cover), do: "cover"
   defp cloudflare_fit(:crop), do: "crop"
   defp cloudflare_fit(:pad), do: "pad"
@@ -921,8 +925,8 @@ defmodule Image.Components.URL do
     |> cl_opt_unless_default("dpr", r.dpr, 1)
     |> cl_opt("c", cloudinary_crop(r))
     |> cl_opt_unless_default("g", cloudinary_gravity(r.gravity), "center")
-    |> cl_opt("x", pixel_x(r.gravity))
-    |> cl_opt("y", pixel_y(r.gravity))
+    |> cl_opt("x", pixel_x(r.gravity) || extract_offset(r, 0))
+    |> cl_opt("y", pixel_y(r.gravity) || extract_offset(r, 1))
     # `z_<float>` is only valid in Cloudinary's URL grammar when
     # paired with `g_face` — emitting `z_` alone causes the parser
     # to treat the rest of the path as malformed and return
@@ -948,13 +952,18 @@ defmodule Image.Components.URL do
     cloudinary_fit(fit)
   end
 
-  defp cloudinary_fit(:contain), do: "fit"
+  # `c_crop` cuts a region out of the original, so it is `:extract`;
+  # `c_lfill` is the fill that never enlarges, `:crop`, and the nearest
+  # to `:aspect_crop`. A fit Cloudinary cannot express is written as
+  # `c_fit`, since leaving it out would stretch to `c_scale`.
   defp cloudinary_fit(:cover), do: "fill"
-  defp cloudinary_fit(:crop), do: "crop"
+  defp cloudinary_fit(:crop), do: "lfill"
+  defp cloudinary_fit(:aspect_crop), do: "lfill"
+  defp cloudinary_fit(:extract), do: "crop"
   defp cloudinary_fit(:pad), do: "pad"
   defp cloudinary_fit(:scale_down), do: "limit"
   defp cloudinary_fit(:squeeze), do: "scale"
-  defp cloudinary_fit(_), do: nil
+  defp cloudinary_fit(_contain), do: "fit"
 
   defp cloudinary_gravity(:center), do: "center"
   defp cloudinary_gravity(:auto), do: "auto"
@@ -1077,7 +1086,11 @@ defmodule Image.Components.URL do
 
   defp imgix_fit(:contain), do: "clip"
   defp imgix_fit(:cover), do: "crop"
-  defp imgix_fit(:crop), do: "crop"
+  # imgix's `fit=min` crops to the aspect ratio without enlarging. It is
+  # `:aspect_crop`, and the nearest to `:crop`, which `fit=crop` would
+  # enlarge.
+  defp imgix_fit(:crop), do: "min"
+  defp imgix_fit(:aspect_crop), do: "min"
   defp imgix_fit(:pad), do: "fill"
   defp imgix_fit(:scale_down), do: "max"
   defp imgix_fit(:squeeze), do: "scale"
@@ -1244,6 +1257,16 @@ defmodule Image.Components.URL do
     nil
   end
 
+  # Cloudinary places a `c_crop` region by its top-left corner in the
+  # original with `x_`/`y_` and no gravity.
+  defp extract_offset(%Ops.Resize{fit: :extract, gravity: gravity}, index) do
+    crop_coordinate(gravity, :crop_offset, index)
+  end
+
+  defp extract_offset(_resize, _index) do
+    nil
+  end
+
   defp imagekit_focus(:center), do: "center"
   defp imagekit_focus(:auto), do: "auto"
   defp imagekit_focus(:face), do: "face"
@@ -1364,9 +1387,10 @@ defmodule Image.Components.URL do
     "#{upscale_prefix}#{body}"
   end
 
-  # `:scale_down`, `:crop` and `:pad` never enlarge, so they never take
-  # IIIF's `^` upscale prefix.
-  defp iiif_upscale?(%Ops.Resize{fit: fit}) when fit in [:scale_down, :crop, :pad] do
+  # `:scale_down`, `:crop`, `:pad`, `:extract` and `:aspect_crop` never
+  # enlarge, so they never take IIIF's `^` upscale prefix.
+  defp iiif_upscale?(%Ops.Resize{fit: fit})
+       when fit in [:scale_down, :crop, :pad, :extract, :aspect_crop] do
     false
   end
 

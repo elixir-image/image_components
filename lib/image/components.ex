@@ -65,7 +65,7 @@ defmodule Image.Components do
   # The values the `Image.Plug.Pipeline` IR accepts. An attribute
   # outside its domain is dropped from the pipeline rather than
   # carried into a URL or raised on.
-  @fits [:contain, :cover, :crop, :pad, :scale_down, :squeeze, :outside, :extract]
+  @fits [:contain, :cover, :crop, :pad, :scale_down, :squeeze, :outside, :extract, :aspect_crop]
   @gravities [
     :auto,
     :face,
@@ -155,10 +155,11 @@ defmodule Image.Components do
     which the signatures expire. Optional.
 
   * `fit` — one of `:contain`, `:cover`, `:crop`, `:pad`,
-    `:scale_down`, `:squeeze`, `:outside` (scale to cover the box
-    without cropping) or `:extract` (cut the box from the original
-    without resizing). `:outside` and `:extract` are ImageKit's;
-    other providers drop them. Optional.
+    `:scale_down`, `:squeeze`, `:aspect_crop` (crop to the box's
+    aspect ratio without enlarging), `:outside` (scale to cover the
+    box without cropping) or `:extract` (cut the box from the
+    original without resizing). Each provider writes the nearest fit
+    it has; see the URL module's documentation. Optional.
 
   * `gravity` — `:center`, `:auto`, `:face`, `:north`, `:south`,
     `:east`, `:west`, `:north_east`, `:north_west`,
