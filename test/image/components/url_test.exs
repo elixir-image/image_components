@@ -468,4 +468,23 @@ defmodule Image.Components.URLTest do
       assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "/tr:q-85,rt-30/x.jpg"
     end
   end
+
+  describe "orientation" do
+    test "is a_ignore on Cloudinary only for orientation 1" do
+      ignore = %Pipeline{ops: [%Ops.Orientation{value: 1}, %Ops.Resize{width: 400}]}
+      other = %Pipeline{ops: [%Ops.Orientation{value: 6}, %Ops.Resize{width: 400}]}
+
+      assert URL.cloudinary(ignore, source_path: "/x.jpg") =~ "/upload/a_ignore/w_400"
+      refute URL.cloudinary(other, source_path: "/x.jpg") =~ "a_ignore"
+    end
+
+    test "is orient on imgix and dropped elsewhere" do
+      pipeline = %Pipeline{ops: [%Ops.Orientation{value: 6}]}
+
+      assert URL.imgix(pipeline, source_path: "/x.jpg") =~ "orient=6"
+      refute URL.cloudflare(pipeline, source_path: "/x.jpg") =~ "orient"
+      refute URL.imagekit(pipeline, source_path: "/x.jpg") =~ "orient"
+      assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/max/0/"
+    end
+  end
 end

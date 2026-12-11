@@ -333,6 +333,27 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  # `orient` replaces the EXIF orientation, so it turns the frame: at
+  # width 400 the turned image is as tall as the plain one is wide over
+  # its height, times 400.
+  test "imgix orient turns the frame" do
+    plain = %Pipeline{ops: [%Ops.Resize{width: 400}]}
+    turned = %Pipeline{ops: [%Ops.Orientation{value: 6}, %Ops.Resize{width: 400}]}
+
+    {:ok, plain_image, _} = fetch_image(demo_url(:imgix, plain))
+    {:ok, turned_image, _} = fetch_image(demo_url(:imgix, turned))
+
+    expected_height = round(400 * 400 / Image.height(plain_image))
+    assert_dimensions(turned_image, expected_width: 400, expected_height: expected_height)
+  end
+
+  test "Cloudinary accepts a_ignore" do
+    pipeline = %Pipeline{ops: [%Ops.Orientation{value: 1}, %Ops.Resize{width: 300}]}
+
+    {:ok, image, _} = fetch_image(demo_url(:cloudinary, pipeline))
+    assert_dimensions(image, expected_width: 300, expected_height: 200)
+  end
+
   test "imgix turns a rotation clockwise" do
     plain = Image.Components.build_pipeline(%{width: 400, format: :png})
     rotated = Image.Components.build_pipeline(%{width: 400, rotate: 90, format: :png})

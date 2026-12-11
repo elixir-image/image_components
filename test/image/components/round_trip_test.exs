@@ -429,6 +429,39 @@ defmodule Image.Components.RoundTripTest do
       assert_in_delta y, 0.25, 0.01
     end
 
+    test "imgix round-trips every EXIF orientation" do
+      for value <- 1..8 do
+        pipeline = %Pipeline{ops: [%Ops.Orientation{value: value}]}
+
+        assert {:ok, parsed} = parse_url(:imgix, pipeline)
+        assert %Ops.Orientation{value: ^value} = find_op(parsed, Ops.Orientation)
+      end
+    end
+
+    # `a_ignore` is a step of its own, so a rotation keeps its order.
+    for before_resize <- [true, false] do
+      test "Cloudinary round-trips orientation 1 with a rotation, before_resize: #{before_resize}" do
+        pipeline = %Pipeline{
+          ops: [
+            %Ops.Orientation{value: 1},
+            %Ops.Resize{width: 400, height: 300, fit: :cover},
+            %Ops.Rotate{angle: 90, before_resize: unquote(before_resize)}
+          ]
+        }
+
+        assert {:ok, parsed} = parse_url(:cloudinary, pipeline)
+        assert %Ops.Orientation{value: 1} = find_op(parsed, Ops.Orientation)
+
+        assert %Ops.Rotate{angle: 90, before_resize: unquote(before_resize)} =
+                 find_op(parsed, Ops.Rotate)
+      end
+    end
+
+    test "Cloudinary has no form for another orientation" do
+      assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{ops: [%Ops.Orientation{value: 6}]})
+      assert is_nil(find_op(parsed, Ops.Orientation))
+    end
+
     for provider <- @providers do
       test "#{provider} round-trips a background colour" do
         pipeline = %Pipeline{ops: [%Ops.Background{color: "#ff0000"}]}

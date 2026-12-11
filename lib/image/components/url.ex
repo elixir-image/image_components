@@ -43,6 +43,12 @@ defmodule Image.Components.URL do
   and height. imgix keeps the frame and zooms the turned image to fill
   it, so the order makes no difference there.
 
+  An `Ops.Orientation` replaces the EXIF orientation the CDN turns the
+  image upright from: imgix writes it as `orient=N`, which turns the
+  frame, and Cloudinary has a form only for orientation `1`, written
+  `a_ignore` as a step of its own. Cloudflare, ImageKit and IIIF have
+  none, so it is dropped there.
+
   ## Provider semantic differences
 
   The five providers do not all express adjust effects the same
@@ -272,7 +278,14 @@ defmodule Image.Components.URL do
   """
   @spec cloudinary(Pipeline.t(), options()) :: String.t()
   def cloudinary(%Pipeline{} = pipeline, options \\ []) do
-    options_segment = chained_segment(pipeline, &cloudinary_options/1, &cloudinary_rotate/1, "/")
+    options_segment =
+      [
+        cloudinary_orientation(find_op(pipeline, Ops.Orientation)),
+        chained_segment(pipeline, &cloudinary_options/1, &cloudinary_rotate/1, "/")
+      ]
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.join("/")
+
     source = source_path(options) |> trim_leading_slash()
     account = Keyword.get(options, :cloudinary_account, "demo")
     host = Keyword.get(options, :host, "")
@@ -1083,6 +1096,18 @@ defmodule Image.Components.URL do
     []
   end
 
+  # Cloudinary turns an image upright from its EXIF orientation unless
+  # told `a_ignore`, which is orientation 1; it has no form for the other
+  # orientations. The step stands alone, ahead of the others, so it does
+  # not change which step a rotation is in.
+  defp cloudinary_orientation(%Ops.Orientation{value: 1}) do
+    "a_ignore"
+  end
+
+  defp cloudinary_orientation(_orientation) do
+    ""
+  end
+
   defp cloudinary_background(%Ops.Background{color: color}) do
     hex = hex_color(color)
     cl_opt([], "b", hex && "rgb:" <> hex)
@@ -1241,6 +1266,7 @@ defmodule Image.Components.URL do
       imgix_format(pipeline.output),
       imgix_adjust(find_op(pipeline, Ops.Adjust)),
       imgix_blur_sharpen(pipeline),
+      imgix_orientation(find_op(pipeline, Ops.Orientation)),
       imgix_rotate(find_op(pipeline, Ops.Rotate)),
       imgix_trim(find_op(pipeline, Ops.Trim)),
       imgix_background(find_op(pipeline, Ops.Background)),
@@ -1353,6 +1379,16 @@ defmodule Image.Components.URL do
       end
 
     blur ++ sharpen
+  end
+
+  # imgix's `orient` replaces the EXIF orientation the image is turned
+  # upright from, so it turns the frame, where `rot` keeps it.
+  defp imgix_orientation(%Ops.Orientation{value: value}) when value in 1..8 do
+    qs([], "orient", value)
+  end
+
+  defp imgix_orientation(_orientation) do
+    []
   end
 
   # imgix's `rot` turns counter-clockwise, and zooms so the rotated
