@@ -425,4 +425,47 @@ defmodule Image.Components.URLTest do
       assert Signing.verify(url, ["k"], required?: true) == :ok
     end
   end
+
+  describe "a rotation after the resize" do
+    setup do
+      resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
+
+      %{
+        after: %Pipeline{ops: [resize, %Ops.Rotate{angle: 90}]},
+        before: %Pipeline{ops: [resize, %Ops.Rotate{angle: 90, before_resize: true}]}
+      }
+    end
+
+    test "is a later stage on Cloudinary and ImageKit", %{
+      after: after_resize,
+      before: before_resize
+    } do
+      assert URL.cloudinary(after_resize, source_path: "/x.jpg") =~
+               "/w_400,h_300,c_fill,g_west/a_90/"
+
+      assert URL.cloudinary(before_resize, source_path: "/x.jpg") =~
+               "/w_400,h_300,c_fill,g_west,a_90/"
+
+      assert URL.imagekit(after_resize, source_path: "/x.jpg") =~
+               "/tr:w-400,h-300,fo-left,q-85:rt-90/"
+
+      assert URL.imagekit(before_resize, source_path: "/x.jpg") =~
+               "/tr:w-400,h-300,fo-left,q-85,rt-90/"
+    end
+
+    test "turns the box and gravity on Cloudflare", %{after: after_resize, before: before_resize} do
+      assert URL.cloudflare(after_resize, source_path: "/x.jpg") =~
+               "width=300,height=400,fit=cover,gravity=top,rotate=90"
+
+      assert URL.cloudflare(before_resize, source_path: "/x.jpg") =~
+               "width=400,height=300,fit=cover,gravity=left,rotate=90"
+    end
+
+    test "needs no later stage without a resize" do
+      pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 30}]}
+
+      assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "/upload/a_30/x.jpg"
+      assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "/tr:q-85,rt-30/x.jpg"
+    end
+  end
 end

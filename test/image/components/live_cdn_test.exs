@@ -316,6 +316,23 @@ defmodule Image.Components.LiveCdnTest do
   # imgix turns counter-clockwise and zooms to fill the frame, so the
   # clockwise quarter turn it is given is compared with the unrotated
   # image turned each way, zoomed and cropped the same way.
+  # A rotation after the resize turns the resized image, so a 400x300
+  # cover becomes 300x400; one before it is fitted to the box.
+  for provider <- [:cloudinary, :imagekit],
+      {before_resize, width, height} <- [{false, 300, 400}, {true, 400, 300}] do
+    test "#{provider} rotates #{if before_resize, do: "before", else: "after"} the resize" do
+      pipeline = %Pipeline{
+        ops: [
+          %Ops.Resize{width: 400, height: 300, fit: :cover},
+          %Ops.Rotate{angle: 90, before_resize: unquote(before_resize)}
+        ]
+      }
+
+      {:ok, image, _} = fetch_image(demo_url(unquote(provider), pipeline))
+      assert_dimensions(image, expected_width: unquote(width), expected_height: unquote(height))
+    end
+  end
+
   test "imgix turns a rotation clockwise" do
     plain = Image.Components.build_pipeline(%{width: 400, format: :png})
     rotated = Image.Components.build_pipeline(%{width: 400, rotate: 90, format: :png})

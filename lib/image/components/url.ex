@@ -28,6 +28,21 @@ defmodule Image.Components.URL do
   documented in the corresponding `image_plug` provider's
   conformance guide.
 
+  ## Rotation and the resize
+
+  An `Ops.Rotate` with `before_resize: true` turns the image before it
+  is resized, so the resize's width and height are those of the turned
+  image; with `before_resize: false` it turns the resized image.
+  Cloudinary and ImageKit rotate before resizing when the rotation is
+  in the resize's stage, so a rotation after the resize is written in a
+  later stage (`w_400,h_300,c_fill/a_90`, `tr:w-400,h-300:rt-90`).
+  Cloudflare has one stage and turns only by quarter turns, so a turn
+  after the resize is written as the same turn before a resize to the
+  turned box, with the gravity turned too. IIIF sizes before it
+  rotates, so a quarter turn before the resize swaps the size's width
+  and height. imgix keeps the frame and zooms the turned image to fill
+  it, so the order makes no difference there.
+
   ## Provider semantic differences
 
   The five providers do not all express adjust effects the same
@@ -168,6 +183,11 @@ defmodule Image.Components.URL do
     south_east: "1x1"
   }
 
+  # The compass points clockwise from the top, for turning a gravity
+  # with the image.
+  @compass [:north, :north_east, :east, :south_east, :south, :south_west, :west, :north_west]
+  @compass_turn Map.new(@compass, &{&1, true})
+
   defguardp is_pixel(value) when is_integer(value) and value >= 0
 
   @doc """
@@ -252,7 +272,7 @@ defmodule Image.Components.URL do
   """
   @spec cloudinary(Pipeline.t(), options()) :: String.t()
   def cloudinary(%Pipeline{} = pipeline, options \\ []) do
-    options_segment = pipeline |> cloudinary_options() |> Enum.join(",")
+    options_segment = chained_segment(pipeline, &cloudinary_options/1, &cloudinary_rotate/1, "/")
     source = source_path(options) |> trim_leading_slash()
     account = Keyword.get(options, :cloudinary_account, "demo")
     host = Keyword.get(options, :host, "")
@@ -345,7 +365,7 @@ defmodule Image.Components.URL do
   """
   @spec imagekit(Pipeline.t(), options()) :: String.t()
   def imagekit(%Pipeline{} = pipeline, options \\ []) do
-    options_segment = pipeline |> imagekit_options() |> Enum.join(",")
+    options_segment = chained_segment(pipeline, &imagekit_options/1, &imagekit_rotate/1, ":")
     source = source_path(options) |> trim_leading_slash()
     endpoint = Keyword.get(options, :imagekit_endpoint, "demo")
     host = Keyword.get(options, :host, "")
@@ -509,6 +529,120 @@ defmodule Image.Components.URL do
     Enum.find(pipeline.ops, fn op -> op.__struct__ == module end)
   end
 
+  # Cloudinary and ImageKit apply a rotation in the resize's stage before
+  # resizing, so a rotation that comes after the resize is written in a
+  # stage of its own, after the resize's, which holds only the rotation.
+  # Stages are joined by `separator`.
+  defp chained_segment(pipeline, stage_options, rotate_options, separator) do
+    case rotation_after_resize(pipeline) do
+      nil ->
+        pipeline
+        |> stage_options.()
+        |> Enum.join(",")
+
+      %Ops.Rotate{} = rotate ->
+        first = %{pipeline | ops: List.delete(pipeline.ops, rotate)}
+
+        [stage_options.(first), rotate_options.(rotate)]
+        |> Enum.map(&Enum.join(&1, ","))
+        |> Enum.reject(&(&1 == ""))
+        |> Enum.join(separator)
+    end
+  end
+
+  # The pipeline's rotation when it follows a resize that sizes the
+  # image; `nil` otherwise.
+  defp rotation_after_resize(pipeline) do
+    rotate = find_op(pipeline, Ops.Rotate)
+    resize = find_op(pipeline, Ops.Resize)
+
+    if after_resize?(rotate) and sizes?(resize) do
+      rotate
+    end
+  end
+
+  defp after_resize?(%Ops.Rotate{before_resize: false, angle: angle}) when is_number(angle) do
+    not is_nil(rotation(angle))
+  end
+
+  defp after_resize?(_rotate) do
+    false
+  end
+
+  defp sizes?(%Ops.Resize{width: nil, height: nil, size_pct: nil}) do
+    false
+  end
+
+  defp sizes?(%Ops.Resize{}) do
+    true
+  end
+
+  defp sizes?(_resize) do
+    false
+  end
+
+  # Cloudflare has one stage, which rotates before resizing, and turns
+  # only by quarter turns. Turning after a resize gives the image that
+  # turning first and then fitting the turned box gives, with the
+  # gravity turned with the image, so the pipeline is rewritten that way.
+  defp rotate_before_resize(pipeline) do
+    case rotation_after_resize(pipeline) do
+      %Ops.Rotate{angle: angle} = rotate when is_number(angle) ->
+        resize = find_op(pipeline, Ops.Resize)
+        turned = turn_resize(resize, rotation(angle))
+
+        ops =
+          Enum.map(pipeline.ops, fn
+            ^rotate -> %{rotate | before_resize: true}
+            ^resize -> turned
+            op -> op
+          end)
+
+        %{pipeline | ops: ops}
+
+      nil ->
+        pipeline
+    end
+  end
+
+  defp turn_resize(%Ops.Resize{} = resize, degrees) when degrees in [90, 270] do
+    %{
+      resize
+      | width: resize.height,
+        height: resize.width,
+        gravity: turn_gravity(resize.gravity, degrees)
+    }
+  end
+
+  defp turn_resize(%Ops.Resize{} = resize, 180) do
+    %{resize | gravity: turn_gravity(resize.gravity, 180)}
+  end
+
+  defp turn_resize(resize, _degrees) do
+    resize
+  end
+
+  # A clockwise turn moves the top of the image to its right: `(x, y)`
+  # becomes `(1 - y, x)` for a quarter turn.
+  defp turn_gravity({form, x, y}, degrees)
+       when form in [:xy, :focal] and is_number(x) and is_number(y) do
+    case degrees do
+      90 -> {form, 1 - y, x}
+      180 -> {form, 1 - x, 1 - y}
+      270 -> {form, y, 1 - x}
+    end
+  end
+
+  defp turn_gravity(gravity, degrees) when is_map_key(@compass_turn, gravity) do
+    steps = div(degrees, 45)
+    index = Enum.find_index(@compass, &(&1 == gravity))
+    Enum.at(@compass, rem(index + steps, 8))
+  end
+
+  defp turn_gravity(gravity, _degrees) do
+    gravity
+  end
+
   @doc """
   Signs a URL built for `provider`, as the `:sign` option of the
   builders does.
@@ -637,6 +771,8 @@ defmodule Image.Components.URL do
   # ─── Cloudflare projection ────────────────────────────────────────
 
   defp cloudflare_options(pipeline) do
+    pipeline = rotate_before_resize(pipeline)
+
     [
       cloudflare_resize(find_op(pipeline, Ops.Resize)),
       cloudflare_format(pipeline.output),

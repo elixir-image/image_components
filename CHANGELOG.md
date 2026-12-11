@@ -20,6 +20,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* A rotation after the resize (`Ops.Rotate` with `before_resize: false`) is written in a later stage on Cloudinary and ImageKit, and as the turn before a resize to the turned box on Cloudflare; before, those CDNs rotated it first.
+
 * `URL.imgix/2` writes a rotation counter-clockwise, as imgix reads it, so `rotate={90}` no longer turns the wrong way; IIIF swaps width and height for a quarter turn, which it applies after sizing.
 
 * `:crop` never enlarges on Cloudinary (`c_lfill`, not `c_crop`, which cuts from the original) or imgix (`fit=min`, not `fit=crop`), and a fit Cloudinary lacks is `c_fit` rather than the stretching default.

@@ -375,6 +375,60 @@ defmodule Image.Components.RoundTripTest do
       end
     end
 
+    # Cloudinary and ImageKit write a rotation after the resize in a
+    # stage of its own, and one before it in the resize's stage.
+    for provider <- [:cloudinary, :imagekit], before_resize <- [true, false], angle <- [90, 45] do
+      test "#{provider} round-trips a #{angle} degree rotation with before_resize: #{before_resize}" do
+        resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
+        rotate = %Ops.Rotate{angle: unquote(angle), before_resize: unquote(before_resize)}
+
+        assert {:ok, parsed} = parse_url(unquote(provider), %Pipeline{ops: [resize, rotate]})
+
+        assert %Ops.Rotate{angle: unquote(angle), before_resize: unquote(before_resize)} =
+                 find_op(parsed, Ops.Rotate)
+
+        assert %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west} =
+                 find_op(parsed, Ops.Resize)
+      end
+    end
+
+    # Cloudflare rotates only before resizing, so a turn after the resize
+    # comes back as the same turn before a resize to the turned box, with
+    # the gravity turned too.
+    for {angle, width, height, gravity} <- [
+          {90, 300, 400, :north},
+          {180, 400, 300, :east},
+          {270, 300, 400, :south}
+        ] do
+      test "Cloudflare writes a #{angle} degree turn after the resize as one before it" do
+        resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
+        rotate = %Ops.Rotate{angle: unquote(angle)}
+
+        assert {:ok, parsed} = parse_url(:cloudflare, %Pipeline{ops: [resize, rotate]})
+
+        assert %Ops.Rotate{angle: unquote(angle), before_resize: true} =
+                 find_op(parsed, Ops.Rotate)
+
+        assert %Ops.Resize{
+                 width: unquote(width),
+                 height: unquote(height),
+                 gravity: unquote(gravity)
+               } =
+                 find_op(parsed, Ops.Resize)
+      end
+    end
+
+    test "Cloudflare turns a focal point with the image" do
+      resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: {:xy, 0.25, 0.0}}
+
+      assert {:ok, parsed} =
+               parse_url(:cloudflare, %Pipeline{ops: [resize, %Ops.Rotate{angle: 90}]})
+
+      assert %Ops.Resize{gravity: {:xy, x, y}} = find_op(parsed, Ops.Resize)
+      assert_in_delta x, 1.0, 0.01
+      assert_in_delta y, 0.25, 0.01
+    end
+
     for provider <- @providers do
       test "#{provider} round-trips a background colour" do
         pipeline = %Pipeline{ops: [%Ops.Background{color: "#ff0000"}]}
@@ -502,7 +556,9 @@ defmodule Image.Components.RoundTripTest do
   end
 
   defp parse_cloudinary(url) do
-    case Regex.run(~r{/[^/]+/image/upload/([^/]+)/(.+)}, url) do
+    # Every segment between `upload/` and the source is an options
+    # stage; the source here never has a `/`.
+    case Regex.run(~r{/[^/]+/image/upload/(.+)/([^/]+)$}, url) do
       [_, opts, _] -> CloudinaryOptions.parse(opts)
       # No options segment (default-only pipeline) — empty parse.
       nil -> CloudinaryOptions.parse("")
