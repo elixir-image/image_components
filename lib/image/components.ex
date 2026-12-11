@@ -65,7 +65,7 @@ defmodule Image.Components do
   # The values the `Image.Plug.Pipeline` IR accepts. An attribute
   # outside its domain is dropped from the pipeline rather than
   # carried into a URL or raised on.
-  @fits [:contain, :cover, :crop, :pad, :scale_down, :squeeze]
+  @fits [:contain, :cover, :crop, :pad, :scale_down, :squeeze, :outside, :extract]
   @gravities [
     :auto,
     :face,
@@ -155,16 +155,22 @@ defmodule Image.Components do
     which the signatures expire. Optional.
 
   * `fit` — one of `:contain`, `:cover`, `:crop`, `:pad`,
-    `:scale_down`, `:squeeze`. Optional.
+    `:scale_down`, `:squeeze`, `:outside` (scale to cover the box
+    without cropping) or `:extract` (cut the box from the original
+    without resizing). `:outside` and `:extract` are ImageKit's;
+    other providers drop them. Optional.
 
   * `gravity` — `:center`, `:auto`, `:face`, `:north`, `:south`,
     `:east`, `:west`, `:north_east`, `:north_west`,
     `:south_east`, `:south_west`, `{:xy, x, y}` (the crop's position
     as a fraction of the slack, each in `0..1`, which only Cloudflare
     carries), `{:focal, x, y}` (a focal point relative to the image,
-    each in `0..1`, which the crop centres on and only imgix carries)
-    or `{:pixel, x, y}` (a focal point in source pixels, which only
-    Cloudinary carries). Optional.
+    each in `0..1`, which the crop centres on and only imgix carries),
+    `{:pixel, x, y}` (a focal point in source pixels, which only
+    Cloudinary carries), or `{:crop_offset, x, y}` and
+    `{:crop_center, x, y}` (the crop's top-left corner or centre in
+    the pixels of the resized image, or of the original with
+    `fit={:extract}`, which only ImageKit carries). Optional.
 
   * `dpr` — device-pixel-ratio multiplier, a positive integer. Optional.
 
@@ -541,8 +547,9 @@ defmodule Image.Components do
     value
   end
 
-  defp valid(:gravity, {:pixel, x, y} = value)
-       when is_integer(x) and is_integer(y) and x >= 0 and y >= 0 do
+  defp valid(:gravity, {form, x, y} = value)
+       when form in [:pixel, :crop_offset, :crop_center] and is_integer(x) and is_integer(y) and
+              x >= 0 and y >= 0 do
     value
   end
 

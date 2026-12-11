@@ -64,10 +64,18 @@ defmodule Image.Components.URL do
   `{:focal, x, y}`, a relative focal point the crop centres on, by
   **imgix** (`crop=focalpoint&fp-x=0.25&fp-y=0.75`); and
   `{:pixel, x, y}`, a focal point in source pixels, by **Cloudinary**
-  (`g_xy_center,x_216,y_432`). ImageKit's URL coordinates are in the
-  resized image, so it takes none of them. Every provider drops a
-  gravity it cannot express and centres the crop, and **IIIF** drops
-  gravity entirely.
+  (`g_xy_center,x_216,y_432`). **ImageKit** takes none of them; it
+  places a crop in pixels by its top-left corner,
+  `{:crop_offset, x, y}` (`x-`/`y-`), or its centre,
+  `{:crop_center, x, y}` (`xc-`/`yc-`), in the resized image or, with
+  the `:extract` fit, the original. Every provider drops a gravity it
+  cannot express and centres the crop, and **IIIF** drops gravity
+  entirely.
+
+  The `:outside` fit (cover the box without cropping, `c-at_least`)
+  and the `:extract` fit (cut the box from the original without
+  resizing, `cm-extract`) are ImageKit's alone; the other providers
+  drop them and use their default fit.
 
   ## Examples
 
@@ -1158,16 +1166,36 @@ defmodule Image.Components.URL do
   defp imagekit_resize(nil), do: []
 
   defp imagekit_resize(%Ops.Resize{} = r) do
+    {crop_key, crop_value} = imagekit_crop(r)
+
     []
     |> ik_opt("w", r.width)
     |> ik_opt("h", r.height)
     |> ik_opt_unless_default("dpr", r.dpr, 1)
-    |> ik_opt_unless_default("c", imagekit_fit(r.fit), "maintain_ratio")
+    |> ik_opt(crop_key, crop_value)
     |> ik_opt_unless_default("fo", imagekit_focus(r.gravity), "center")
+    |> ik_opt("x", crop_coordinate(r.gravity, :crop_offset, 0))
+    |> ik_opt("y", crop_coordinate(r.gravity, :crop_offset, 1))
+    |> ik_opt("xc", crop_coordinate(r.gravity, :crop_center, 0))
+    |> ik_opt("yc", crop_coordinate(r.gravity, :crop_center, 1))
     # ImageKit's `z-<float>` is face-zoom in `[0, 1]`. Only
     # meaningful with `fo-face`; emitted regardless to match the
     # IR.
     |> ik_opt_unless_default("z", imagekit_face_zoom(r.face_zoom), nil)
+  end
+
+  # ImageKit's crop strategies are `c-` and its crop modes `cm-`; it
+  # ignores one under the other's key. Its default, `maintain_ratio`, is
+  # `:cover`. With a single dimension, `:contain` and `:cover` give the
+  # same image, so neither is written. `:crop`, a cover that never
+  # enlarges, has no ImageKit form and is written as a cover.
+  defp imagekit_crop(%Ops.Resize{fit: fit, width: width, height: height})
+       when fit in [:contain, :cover, :crop] and (is_nil(width) or is_nil(height)) do
+    {"c", nil}
+  end
+
+  defp imagekit_crop(%Ops.Resize{fit: fit}) do
+    imagekit_fit(fit)
   end
 
   defp imagekit_face_zoom(z) when is_number(z) and z > 0.0 do
@@ -1176,13 +1204,24 @@ defmodule Image.Components.URL do
 
   defp imagekit_face_zoom(_), do: nil
 
-  defp imagekit_fit(:contain), do: "maintain_ratio"
-  defp imagekit_fit(:cover), do: "extract"
-  defp imagekit_fit(:crop), do: "extract"
-  defp imagekit_fit(:pad), do: "pad_resize"
-  defp imagekit_fit(:scale_down), do: "at_max"
-  defp imagekit_fit(:squeeze), do: "force"
-  defp imagekit_fit(_), do: nil
+  defp imagekit_fit(:contain), do: {"c", "at_max_enlarge"}
+  defp imagekit_fit(:scale_down), do: {"c", "at_max"}
+  defp imagekit_fit(:squeeze), do: {"c", "force"}
+  defp imagekit_fit(:outside), do: {"c", "at_least"}
+  defp imagekit_fit(:extract), do: {"cm", "extract"}
+  defp imagekit_fit(:pad), do: {"cm", "pad_resize"}
+  defp imagekit_fit(_cover), do: {"c", nil}
+
+  # ImageKit places a crop by its top-left corner (`x`, `y`) or its
+  # centre (`xc`, `yc`), in the pixels of the resized image, or of the
+  # original under `cm-extract`.
+  defp crop_coordinate({form, x, y}, form, index) when is_pixel(x) and is_pixel(y) do
+    elem({x, y}, index)
+  end
+
+  defp crop_coordinate(_gravity, _form, _index) do
+    nil
+  end
 
   defp imagekit_focus(:center), do: "center"
   defp imagekit_focus(:auto), do: "auto"

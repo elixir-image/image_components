@@ -260,9 +260,7 @@ defmodule Image.Components.LiveCdnTest do
       end
     end
 
-    # ImageKit is left out until its fit mapping writes `cm-pad_resize`
-    # rather than `c-pad_resize`, which ImageKit ignores (TODO.md).
-    for provider <- [:cloudinary, :imgix] do
+    for provider <- [:cloudinary, :imgix, :imagekit] do
       test "#{provider} pads with a background colour" do
         pipeline =
           Image.Components.build_pipeline(%{
@@ -279,6 +277,38 @@ defmodule Image.Components.LiveCdnTest do
         assert {:ok, [red, green, blue | _]} = Image.get_pixel(image, 0, 0)
         assert red > 200 and green < 60 and blue < 60
       end
+    end
+  end
+
+  # The ImageKit demo source is 600x600.
+  describe "ImageKit fit" do
+    test "outside covers a 300x60 box without cropping" do
+      pipeline = Image.Components.build_pipeline(%{width: 300, height: 60, fit: :outside})
+      {:ok, image, _content_type} = fetch_image(demo_url(:imagekit, pipeline))
+
+      assert_dimensions(image, expected_width: 300, expected_height: 300)
+    end
+
+    test "contain fits a 300x60 box" do
+      pipeline = Image.Components.build_pipeline(%{width: 300, height: 60, fit: :contain})
+      {:ok, image, _content_type} = fetch_image(demo_url(:imagekit, pipeline))
+
+      assert_dimensions(image, expected_width: 60, expected_height: 60)
+    end
+
+    test "extract and its crop placements each cut a different 300x60 region" do
+      images =
+        for gravity <- [:center, {:crop_offset, 10, 20}, {:crop_center, 150, 250}] do
+          attrs = %{width: 300, height: 60, fit: :extract, gravity: gravity, format: :png}
+          pipeline = Image.Components.build_pipeline(attrs)
+          {:ok, image, _content_type} = fetch_image(demo_url(:imagekit, pipeline))
+          assert_dimensions(image, expected_width: 300, expected_height: 60)
+          Image.get_pixel(image, 150, 30)
+        end
+
+      assert images
+             |> Enum.uniq()
+             |> length() == 3
     end
   end
 

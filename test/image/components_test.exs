@@ -106,7 +106,9 @@ defmodule Image.ComponentsTest do
           {:pixel, 1.5, 2},
           {:pixel, "a", 2},
           {:focal, 1.5, 0},
-          {:focal, "a", 0}
+          {:focal, "a", 0},
+          {:crop_offset, -1, 0},
+          {:crop_center, 1.5, 2}
         ] ++ @junk,
       format: [:bogus, "webp", 1] ++ @junk,
       blur: [0, -1] ++ @junk,
@@ -182,6 +184,21 @@ defmodule Image.ComponentsTest do
 
       assert URL.imgix(pipeline, source_path: "/x.jpg") =~
                "crop=focalpoint&fp-x=0.25&fp-y=0.75"
+    end
+
+    test "the ImageKit fits and crop placements reach the ImageKit URL" do
+      pipeline =
+        Components.build_pipeline(%{
+          width: 300,
+          height: 60,
+          fit: :extract,
+          gravity: {:crop_center, 150, 250}
+        })
+
+      assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "cm-extract,xc-150,yc-250"
+
+      outside = Components.build_pipeline(%{width: 300, height: 60, fit: :outside})
+      assert URL.imagekit(outside, source_path: "/x.jpg") =~ "c-at_least"
     end
 
     test "a pixel focal point reaches the Cloudinary URL" do

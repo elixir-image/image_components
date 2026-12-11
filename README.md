@@ -232,7 +232,9 @@ Adjust effects (`brightness`, `contrast`, `saturation`, `gamma`) have one IR —
 
 * **ImageKit** has no parameterised brightness/contrast/saturation/gamma in its URL grammar — only an unparameterised `e-contrast` toggle. The IR multiplier cannot be faithfully expressed and is silently dropped. No approximation is performed; the resulting URL is what ImageKit can carry.
 
-Gravity differs too. Cloudflare has no corner names, so the corner gravities become positions (`gravity=1x0` for `:north_east`). Each finer gravity reaches one provider: `{:xy, x, y}`, the crop's position as a fraction of the slack, reaches Cloudflare (`gravity=0.25x0.75`); `{:focal, x, y}`, a relative focal point the crop centres on, reaches imgix (`fp-x`/`fp-y`); and `{:pixel, x, y}`, a focal point in source pixels, reaches Cloudinary (`g_xy_center`). ImageKit's URL coordinates are in the resized image, so it takes none of them. A provider that cannot express a gravity centres the crop.
+Gravity differs too. Cloudflare has no corner names, so the corner gravities become positions (`gravity=1x0` for `:north_east`). Each finer gravity reaches one provider: `{:xy, x, y}`, the crop's position as a fraction of the slack, reaches Cloudflare (`gravity=0.25x0.75`); `{:focal, x, y}`, a relative focal point the crop centres on, reaches imgix (`fp-x`/`fp-y`); and `{:pixel, x, y}`, a focal point in source pixels, reaches Cloudinary (`g_xy_center`). ImageKit takes none of them: it places a crop by pixels instead, `{:crop_offset, x, y}` for its top-left corner (`x-`/`y-`) and `{:crop_center, x, y}` for its centre (`xc-`/`yc-`), in the resized image or, with `fit={:extract}`, the original. A provider that cannot express a gravity centres the crop.
+
+ImageKit also has two fits of its own: `:outside` scales to cover the box without cropping (`c-at_least`) and `:extract` cuts the box from the original without resizing (`cm-extract`). The other providers drop them and use their default fit.
 
 Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` survives only into imgix (`monochrome=<hex>`). The other CDNs drop these silently.
 
@@ -246,6 +248,8 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 | `{:xy, x, y}` gravity | ✓ | — | — | — | — |
 | `{:focal, x, y}` gravity | — | — | ✓ | — | — |
 | `{:pixel, x, y}` gravity | — | ✓ | — | — | — |
+| `{:crop_offset}`, `{:crop_center}` gravity | — | — | — | ✓ | — |
+| `:outside`, `:extract` fit | — | — | — | ✓ | — |
 | `Adjust` | ✓ (raw mult.) | ✓ (centred) | ✓ (centred) | — | gray only |
 | `Blur` | ✓ | ✓ | ✓ | ✓ | — |
 | `Sharpen` | ✓ | ✓ | ✓ | ✓ | — |

@@ -8,11 +8,15 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`) and background (`b_rgb:`).
 
+* ImageKit's `:outside` (`c-at_least`) and `:extract` (`cm-extract`) fits, and crop placement by `{:crop_offset, x, y}` (`x-`/`y-`) and `{:crop_center, x, y}` (`xc-`/`yc-`).
+
 * A `{:focal, x, y}` gravity, image_plug's relative focal point that the crop centres on, written by `URL.imgix/2` as `crop=focalpoint&fp-x=&fp-y=`; the other providers drop it.
 
 * A `{:pixel, x, y}` gravity, image_plug 0.4.1's focal point in source pixels, is accepted by the components and written by `URL.cloudinary/2` as `g_xy_center,x_,y_`; the other providers drop it.
 
 ### Fixed
+
+* `URL.imagekit/2` writes crop modes as `cm-extract` and `cm-pad_resize`, which ImageKit ignored under `c-`, so `:pad` now pads; `:cover` is ImageKit's default and `:contain` is `c-at_max_enlarge`.
 
 * Background colours are written in each provider's form (`%23rrggbb`, `bg=rrggbb`, `bg-RRGGBB`) instead of a raw `#`, which ended Cloudflare and ImageKit URLs; rotation is normalised to `0...360`, and Cloudflare drops angles other than quarter turns.
 

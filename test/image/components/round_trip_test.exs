@@ -45,6 +45,10 @@ defmodule Image.Components.RoundTripTest do
   # A focal point in source pixels, which only Cloudinary takes.
   @pixel_focal_point {:pixel, 216, 432}
 
+  # A crop's top-left corner or centre in pixels, which only ImageKit
+  # takes (`x-`/`y-` and `xc-`/`yc-`).
+  @crop_placements [{:crop_offset, 10, 20}, {:crop_center, 150, 250}]
+
   # Cloudflare's grammar has no corner names, so a corner is written as
   # the focal point at that corner and parses back as `{:xy, _, _}`.
   @cloudflare_corners %{
@@ -92,7 +96,9 @@ defmodule Image.Components.RoundTripTest do
   defp non_default_fit(:cloudflare), do: member_of([:cover, :crop, :pad])
   defp non_default_fit(:cloudinary), do: member_of([:cover, :pad, :scale_down, :squeeze])
   defp non_default_fit(:imgix), do: member_of([:cover, :pad, :scale_down, :squeeze])
-  defp non_default_fit(:imagekit), do: member_of([:pad, :scale_down, :squeeze])
+
+  defp non_default_fit(:imagekit),
+    do: member_of([:pad, :scale_down, :squeeze, :outside, :extract])
 
   defp non_default_gravity(_provider) do
     member_of([:auto, :face, :north, :south, :east, :west])
@@ -228,7 +234,8 @@ defmodule Image.Components.RoundTripTest do
   # Every value of `Ops.Resize.gravity()` through every projector.
   describe "gravity" do
     for provider <- @providers,
-        gravity <- @named_gravities ++ [@slack_point, @focal_point, @pixel_focal_point] do
+        gravity <-
+          @named_gravities ++ [@slack_point, @focal_point, @pixel_focal_point] ++ @crop_placements do
       test "#{provider} round-trips #{inspect(gravity)}" do
         provider = unquote(provider)
         gravity = unquote(Macro.escape(gravity))
@@ -270,11 +277,54 @@ defmodule Image.Components.RoundTripTest do
               {:focal, nil, 0.5},
               {:pixel, -1, 0},
               {:pixel, 1.5, 2},
+              {:crop_offset, -1, 0},
+              {:crop_center, 1.5, 2},
               :bogus
             ] do
           assert {:ok, :center} = project_and_parse(unquote(provider), gravity)
         end
       end
+    end
+  end
+
+  # ImageKit's crop strategies are `c-` and its crop modes `cm-`; its
+  # default, `maintain_ratio`, is a cover.
+  describe "ImageKit fit" do
+    for {fit, token} <- [
+          contain: "c-at_max_enlarge",
+          scale_down: "c-at_max",
+          squeeze: "c-force",
+          outside: "c-at_least",
+          extract: "cm-extract",
+          pad: "cm-pad_resize"
+        ] do
+      test "writes #{inspect(fit)} as #{token} and parses it back" do
+        resize = %Ops.Resize{width: 300, height: 60, fit: unquote(fit)}
+        url = URL.imagekit(%Pipeline{ops: [resize]}, source_path: "/x.jpg")
+
+        assert url =~ unquote(token)
+        assert {:ok, parsed} = parse_imagekit(url)
+        assert %Ops.Resize{fit: unquote(fit)} = find_op(parsed, Ops.Resize)
+      end
+    end
+
+    test "writes no crop strategy for a cover, or for a contain with one dimension" do
+      for resize <- [
+            %Ops.Resize{width: 300, height: 60, fit: :cover},
+            %Ops.Resize{width: 300, fit: :contain},
+            %Ops.Resize{height: 60, fit: :contain}
+          ] do
+        refute URL.imagekit(%Pipeline{ops: [resize]}, source_path: "/x.jpg") =~ ~r/\bcm?-/
+      end
+    end
+
+    test "places an extract by its top-left corner in the original" do
+      resize = %Ops.Resize{width: 300, height: 60, fit: :extract, gravity: {:crop_offset, 10, 20}}
+      url = URL.imagekit(%Pipeline{ops: [resize]}, source_path: "/x.jpg")
+
+      assert url =~ "cm-extract,x-10,y-20"
+      assert {:ok, parsed} = parse_imagekit(url)
+      assert find_op(parsed, Ops.Resize).gravity == {:crop_offset, 10, 20}
     end
   end
 
@@ -349,6 +399,11 @@ defmodule Image.Components.RoundTripTest do
   end
 
   defp expected_gravity(provider, {:pixel, _x, _y}) when provider != :cloudinary do
+    :center
+  end
+
+  defp expected_gravity(provider, {form, _x, _y})
+       when form in [:crop_offset, :crop_center] and provider != :imagekit do
     :center
   end
 
