@@ -32,13 +32,15 @@ defmodule Image.Components.RoundTripTest do
   # Every value of `Ops.Resize.gravity()`, for the gravity table below.
   @providers [:cloudflare, :cloudinary, :imgix, :imagekit]
 
-  # Cloudinary and ImageKit take a resize's focal point only in source
-  # pixels, so `{:xy, x, y}` is dropped there and parses back as centre.
-  @focal_point_providers [:cloudflare, :imgix]
-  @centred_focal_point_providers @providers -- @focal_point_providers
+  # Each relative gravity reaches one provider: Cloudflare's `XxY` is
+  # the slack fraction `{:xy, x, y}` and imgix's `fp-x`/`fp-y` the
+  # centred focal point `{:focal, x, y}`. The others drop it, so it
+  # parses back as centre.
+  @relative_gravity_providers %{xy: :cloudflare, focal: :imgix}
   @corners [:north_east, :north_west, :south_east, :south_west]
   @named_gravities [:auto, :face, :center, :north, :south, :east, :west] ++ @corners
-  @focal_point {:xy, 0.25, 0.75}
+  @slack_point {:xy, 0.25, 0.75}
+  @focal_point {:focal, 0.25, 0.75}
 
   # A focal point in source pixels, which only Cloudinary takes.
   @pixel_focal_point {:pixel, 216, 432}
@@ -226,7 +228,7 @@ defmodule Image.Components.RoundTripTest do
   # Every value of `Ops.Resize.gravity()` through every projector.
   describe "gravity" do
     for provider <- @providers,
-        gravity <- @named_gravities ++ [@focal_point, @pixel_focal_point] do
+        gravity <- @named_gravities ++ [@slack_point, @focal_point, @pixel_focal_point] do
       test "#{provider} round-trips #{inspect(gravity)}" do
         provider = unquote(provider)
         gravity = unquote(Macro.escape(gravity))
@@ -236,21 +238,25 @@ defmodule Image.Components.RoundTripTest do
       end
     end
 
-    for provider <- @focal_point_providers do
-      test "#{provider} accepts integer focal coordinates" do
-        assert project_and_parse(unquote(provider), {:xy, 1, 0}) == {:ok, {:xy, 1.0, 0.0}}
+    for {form, provider} <- @relative_gravity_providers do
+      test "#{provider} accepts integer #{form} coordinates" do
+        form = unquote(form)
+
+        assert project_and_parse(unquote(provider), {form, 1, 0}) == {:ok, {form, 1.0, 0.0}}
       end
     end
 
-    test "Cloudinary and ImageKit leave a focal point out of the URL" do
-      pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 300, height: 60, fit: :cover, gravity: @focal_point}]
-      }
+    test "Cloudinary and ImageKit leave a relative gravity out of the URL" do
+      for gravity <- [@slack_point, @focal_point] do
+        pipeline = %Pipeline{
+          ops: [%Ops.Resize{width: 300, height: 60, fit: :cover, gravity: gravity}]
+        }
 
-      assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
-               "/demo/image/upload/w_300,h_60,c_fill/x.jpg"
+        assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
+                 "/demo/image/upload/w_300,h_60,c_fill/x.jpg"
 
-      refute URL.imagekit(pipeline, source_path: "/x.jpg") =~ ~r/fo-|x-|y-/
+        refute URL.imagekit(pipeline, source_path: "/x.jpg") =~ ~r/fo-|x-|y-/
+      end
     end
 
     for provider <- @providers do
@@ -259,6 +265,9 @@ defmodule Image.Components.RoundTripTest do
               {:xy, 1.5, 0.5},
               {:xy, -0.1, 0.5},
               {:xy, "a", 0.5},
+              {:focal, 1.5, 0.5},
+              {:focal, -0.1, 0.5},
+              {:focal, nil, 0.5},
               {:pixel, -1, 0},
               {:pixel, 1.5, 2},
               :bogus
@@ -343,13 +352,16 @@ defmodule Image.Components.RoundTripTest do
     :center
   end
 
-  defp expected_gravity(:cloudflare, gravity) do
-    Map.get(@cloudflare_corners, gravity, gravity)
+  defp expected_gravity(provider, {form, _x, _y} = gravity) when form in [:xy, :focal] do
+    if Map.get(@relative_gravity_providers, form) == provider do
+      gravity
+    else
+      :center
+    end
   end
 
-  defp expected_gravity(provider, {:xy, _x, _y})
-       when provider in @centred_focal_point_providers do
-    :center
+  defp expected_gravity(:cloudflare, gravity) do
+    Map.get(@cloudflare_corners, gravity, gravity)
   end
 
   defp expected_gravity(_provider, gravity) do

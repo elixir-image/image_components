@@ -58,17 +58,16 @@ defmodule Image.Components.URL do
 
   Gravity differs too. **Cloudflare** has no corner names, so the
   four corner gravities are written as the focal point at that
-  corner (`gravity=1x0` for `:north_east`). A relative `{:xy, x, y}`
-  gravity is carried by **Cloudflare** (`gravity=0.25x0.75`) and
-  **imgix** (`crop=focalpoint&fp-x=0.25&fp-y=0.75`). A
-  `{:pixel, x, y}` focal point in source pixels is carried by
-  **Cloudinary** alone (`g_xy_center,x_216,y_432`); ImageKit's URL
-  coordinates are in the resized image, so it takes neither form.
-  Every other
-  provider drops a gravity it cannot express and centres the crop:
-  Cloudinary and ImageKit drop `{:xy, x, y}`, Cloudflare, imgix and
-  ImageKit drop `{:pixel, x, y}`, and **IIIF** drops gravity
-  entirely.
+  corner (`gravity=1x0` for `:north_east`). Each finer gravity is
+  carried by one provider: `{:xy, x, y}`, the crop's position as a
+  fraction of the slack, by **Cloudflare** (`gravity=0.25x0.75`);
+  `{:focal, x, y}`, a relative focal point the crop centres on, by
+  **imgix** (`crop=focalpoint&fp-x=0.25&fp-y=0.75`); and
+  `{:pixel, x, y}`, a focal point in source pixels, by **Cloudinary**
+  (`g_xy_center,x_216,y_432`). ImageKit's URL coordinates are in the
+  resized image, so it takes none of them. Every provider drops a
+  gravity it cannot express and centres the crop, and **IIIF** drops
+  gravity entirely.
 
   ## Examples
 
@@ -784,15 +783,17 @@ defmodule Image.Components.URL do
     nil
   end
 
-  # A focal point outside the unit square, or with a coordinate that is
-  # not a number, is dropped rather than written into a URL that the
-  # CDN would refuse. Integer coordinates are accepted as floats.
-  defp focal_gravity({:xy, x, y})
-       when is_number(x) and is_number(y) and x >= 0 and x <= 1 and y >= 0 and y <= 1 do
-    {:xy, x / 1, y / 1}
+  # A relative gravity, `{:xy, x, y}` or `{:focal, x, y}`, outside the
+  # unit square or with a coordinate that is not a number, is dropped
+  # rather than written into a URL that the CDN would refuse. Integer
+  # coordinates are accepted as floats.
+  defp focal_gravity({form, x, y})
+       when form in [:xy, :focal] and is_number(x) and is_number(y) and x >= 0 and x <= 1 and
+              y >= 0 and y <= 1 do
+    {form, x / 1, y / 1}
   end
 
-  defp focal_gravity({:xy, _x, _y}) do
+  defp focal_gravity({form, _x, _y}) when form in [:xy, :focal] do
     nil
   end
 
@@ -817,7 +818,8 @@ defmodule Image.Components.URL do
     nil
   end
 
-  defp focal_x({:xy, x, _y}) do
+  # imgix's `fp-x`/`fp-y` focal point, which the crop centres on.
+  defp focal_x({:focal, x, _y}) do
     unit_coordinate(x)
   end
 
@@ -825,7 +827,7 @@ defmodule Image.Components.URL do
     nil
   end
 
-  defp focal_y({:xy, _x, y}) do
+  defp focal_y({:focal, _x, y}) do
     unit_coordinate(y)
   end
 
@@ -1063,7 +1065,7 @@ defmodule Image.Components.URL do
   defp imgix_crop(:south_west), do: "bottom,left"
   defp imgix_crop(:face), do: "faces"
   defp imgix_crop(:auto), do: "entropy"
-  defp imgix_crop({:xy, _, _}), do: "focalpoint"
+  defp imgix_crop({:focal, _, _}), do: "focalpoint"
   defp imgix_crop(_), do: nil
 
   defp imgix_format(nil), do: []

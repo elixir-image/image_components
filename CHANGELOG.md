@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`) and background (`b_rgb:`).
 
+* A `{:focal, x, y}` gravity, image_plug's relative focal point that the crop centres on, written by `URL.imgix/2` as `crop=focalpoint&fp-x=&fp-y=`; the other providers drop it.
+
 * A `{:pixel, x, y}` gravity, image_plug 0.4.1's focal point in source pixels, is accepted by the components and written by `URL.cloudinary/2` as `g_xy_center,x_,y_`; the other providers drop it.
 
 ### Fixed
@@ -16,7 +18,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.cloudflare/2` writes the corner gravities as focal points (`gravity=1x0`) rather than names Cloudflare lacks, and no longer raises on an integer focal coordinate.
 
-* `URL.imgix/2` writes the `{:xy, x, y}` focal point's `fp-x`/`fp-y`, which were missing. `URL.cloudinary/2` and `URL.imagekit/2` drop it and centre the crop, since neither CDN takes a relative focal point.
+* `{:xy, x, y}` reaches only Cloudflare, whose `XxY` is the slack fraction; imgix, Cloudinary and ImageKit drop it and centre the crop, since none of them positions a crop that way.
 
 ## [v0.3.0] — 2026-12-11
 

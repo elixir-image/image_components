@@ -159,9 +159,12 @@ defmodule Image.Components do
 
   * `gravity` — `:center`, `:auto`, `:face`, `:north`, `:south`,
     `:east`, `:west`, `:north_east`, `:north_west`,
-    `:south_east`, `:south_west`, `{:xy, x, y}` (relative, each in
-    `0..1`) or `{:pixel, x, y}` (a focal point in source pixels,
-    which only Cloudinary carries). Optional.
+    `:south_east`, `:south_west`, `{:xy, x, y}` (the crop's position
+    as a fraction of the slack, each in `0..1`, which only Cloudflare
+    carries), `{:focal, x, y}` (a focal point relative to the image,
+    each in `0..1`, which the crop centres on and only imgix carries)
+    or `{:pixel, x, y}` (a focal point in source pixels, which only
+    Cloudinary carries). Optional.
 
   * `dpr` — device-pixel-ratio multiplier, a positive integer. Optional.
 
@@ -532,9 +535,11 @@ defmodule Image.Components do
   defp valid(:fit, value) when value in @fits, do: value
   defp valid(:gravity, value) when value in @gravities, do: value
 
-  defp valid(:gravity, {:xy, x, y} = value)
-       when is_number(x) and is_number(y) and x >= 0 and x <= 1 and y >= 0 and y <= 1,
-       do: value
+  defp valid(:gravity, {form, x, y} = value)
+       when form in [:xy, :focal] and is_number(x) and is_number(y) and x >= 0 and x <= 1 and
+              y >= 0 and y <= 1 do
+    value
+  end
 
   defp valid(:gravity, {:pixel, x, y} = value)
        when is_integer(x) and is_integer(y) and x >= 0 and y >= 0 do

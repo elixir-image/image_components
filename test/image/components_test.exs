@@ -104,7 +104,9 @@ defmodule Image.ComponentsTest do
           {:xy, 0.5, 1.5},
           {:pixel, -1, 0},
           {:pixel, 1.5, 2},
-          {:pixel, "a", 2}
+          {:pixel, "a", 2},
+          {:focal, 1.5, 0},
+          {:focal, "a", 0}
         ] ++ @junk,
       format: [:bogus, "webp", 1] ++ @junk,
       blur: [0, -1] ++ @junk,
@@ -172,6 +174,14 @@ defmodule Image.ComponentsTest do
 
       assert URL.imgix(pipeline, source_path: "/x.jpg") ==
                "/x.jpg?rot=90&trim=auto&bg=ff0000"
+    end
+
+    test "a relative focal point reaches the imgix URL" do
+      pipeline =
+        Components.build_pipeline(%{width: 300, height: 60, gravity: {:focal, 0.25, 0.75}})
+
+      assert URL.imgix(pipeline, source_path: "/x.jpg") =~
+               "crop=focalpoint&fp-x=0.25&fp-y=0.75"
     end
 
     test "a pixel focal point reaches the Cloudinary URL" do
