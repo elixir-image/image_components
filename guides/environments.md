@@ -200,7 +200,7 @@ This requires a release rebuild to change the CDN, but eliminates the per-render
 
 ## Why use the same provider in dev and prod?
 
-Because the URL grammar then matches. Cloudflare's `/cdn-cgi/image/width=600/cat.jpg` is the same string whether served by your local `image_plug` or by the real Cloudflare edge. The browser can cache it, the URL appears in your HTML the same way, and switching environments doesn't shake out subtle URL-shape bugs that only appear in production.
+Because the URL grammar then matches. Cloudflare's `/cdn-cgi/image/width=600,fit=contain/cat.jpg` is the same string whether served by your local `image_plug` or by the real Cloudflare edge. The browser can cache it, the URL appears in your HTML the same way, and switching environments doesn't shake out subtle URL-shape bugs that only appear in production.
 
 The provider you pick in dev should usually be the provider you pay for in prod, even if they accept very different feature sets — the in-process `image_plug` faithfully implements each provider's URL grammar, so you'll see the same `:contrast=1.4` is dropped on ImageKit (per the gap table) whether you're hitting localhost or the real edge.
 

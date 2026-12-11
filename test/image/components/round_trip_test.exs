@@ -93,7 +93,9 @@ defmodule Image.Components.RoundTripTest do
   # and parsing back yields `:contain` — a documented lossy
   # mapping in the conformance guide. Excluded here because the
   # round-trip property only holds for the safe subset.
-  defp non_default_fit(:cloudflare), do: member_of([:cover, :crop, :pad])
+  defp non_default_fit(:cloudflare),
+    do: member_of([:contain, :scale_down, :cover, :crop, :pad, :squeeze])
+
   defp non_default_fit(:cloudinary), do: member_of([:cover, :pad, :scale_down, :squeeze])
   defp non_default_fit(:imgix), do: member_of([:cover, :pad, :scale_down, :squeeze])
 

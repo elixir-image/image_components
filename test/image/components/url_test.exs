@@ -16,12 +16,11 @@ defmodule Image.Components.URLTest do
 
     test "Cloudflare default fit/gravity are skipped" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 200, fit: :contain, gravity: :center}],
+        ops: [%Ops.Resize{width: 200, fit: :scale_down, gravity: :center}],
         output: nil
       }
 
-      assert URL.cloudflare(pipeline, source_path: "/x.jpg") ==
-               "/cdn-cgi/image/width=200/x.jpg"
+      assert URL.cloudflare(pipeline, source_path: "/x.jpg") == "/cdn-cgi/image/width=200/x.jpg"
     end
 
     test "Cloudinary default fit (fit) and gravity (center) are skipped" do
@@ -50,6 +49,96 @@ defmodule Image.Components.URLTest do
       }
 
       assert URL.imagekit(pipeline, source_path: "/x.jpg") == "/demo/tr:w-200/x.jpg"
+    end
+  end
+
+  # The fit each provider writes, checked against the live CDNs and
+  # Cloudflare's documentation. Each maps Cloudflare's meaning of the
+  # fit: `:contain` may enlarge, `:scale_down` and `:crop` never do, and
+  # `:cover`, `:pad` and `:squeeze` fill the box. `nil` means no fit
+  # token, the provider's own default. IIIF cannot crop or pad, so those
+  # fit within the box.
+  @fit_table %{
+    cloudflare: %{
+      contain: "fit=contain",
+      scale_down: nil,
+      cover: "fit=cover",
+      crop: "fit=crop",
+      pad: "fit=pad",
+      squeeze: "fit=squeeze"
+    },
+    cloudinary: %{
+      contain: "c_fit",
+      scale_down: "c_limit",
+      cover: "c_fill",
+      crop: "c_crop",
+      pad: "c_pad",
+      squeeze: "c_scale"
+    },
+    imgix: %{
+      contain: nil,
+      scale_down: "fit=max",
+      cover: "fit=crop",
+      crop: "fit=crop",
+      pad: "fit=fill",
+      squeeze: "fit=scale"
+    },
+    imagekit: %{
+      contain: "c-at_max_enlarge",
+      scale_down: "c-at_max",
+      cover: nil,
+      crop: nil,
+      pad: "cm-pad_resize",
+      squeeze: "c-force"
+    },
+    iiif: %{
+      contain: "/^!300,300/",
+      scale_down: "/!300,300/",
+      cover: "/^!300,300/",
+      crop: "/!300,300/",
+      pad: "/!300,300/",
+      squeeze: "/^300,300/"
+    }
+  }
+
+  @fit_tokens ~r/fit=|\bc_|\bcm?-|\/\^?!?\d+,\d*\//
+
+  describe "fit" do
+    for {provider, fits} <- @fit_table, {fit, token} <- fits, not is_nil(token) do
+      test "#{provider} writes #{inspect(fit)} as #{token}" do
+        resize = %Ops.Resize{width: 300, height: 300, fit: unquote(fit)}
+        url = apply(URL, unquote(provider), [%Pipeline{ops: [resize]}, [source_path: "/x.jpg"]])
+
+        assert url =~ unquote(token)
+      end
+    end
+
+    for {provider, fits} <- @fit_table, {fit, nil} <- fits do
+      test "#{provider} writes no fit for #{inspect(fit)}, its default" do
+        resize = %Ops.Resize{width: 300, height: 300, fit: unquote(fit)}
+        url = apply(URL, unquote(provider), [%Pipeline{ops: [resize]}, [source_path: "/x.jpg"]])
+
+        refute url =~ @fit_tokens
+      end
+    end
+
+    test "with one dimension, :contain is the default everywhere but Cloudflare" do
+      resize = %Ops.Resize{width: 300, fit: :contain}
+      pipeline = %Pipeline{ops: [resize]}
+
+      assert URL.cloudflare(pipeline, source_path: "/x.jpg") ==
+               "/cdn-cgi/image/width=300,fit=contain/x.jpg"
+
+      assert URL.cloudinary(pipeline, source_path: "/x.jpg") == "/demo/image/upload/w_300/x.jpg"
+      assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ ~r{/tr:w-300[,/]}
+      assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/^300,/"
+    end
+
+    test "IIIF never enlarges a :scale_down, :crop or :pad" do
+      for fit <- [:scale_down, :crop, :pad] do
+        resize = %Ops.Resize{width: 300, fit: fit}
+        assert URL.iiif(%Pipeline{ops: [resize]}, source_path: "/x.jpg") =~ "/300,/"
+      end
     end
   end
 
@@ -197,7 +286,7 @@ defmodule Image.Components.URLTest do
       pipeline = %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
 
       assert URL.cloudflare(pipeline, source_path: "/x.jpg", host: "/img") ==
-               "/img/cdn-cgi/image/width=200/x.jpg"
+               "/img/cdn-cgi/image/width=200,fit=contain/x.jpg"
     end
 
     test "imgix accepts an absolute host" do
@@ -231,7 +320,9 @@ defmodule Image.Components.URLTest do
     test "is removed from the source in every builder" do
       options = [source_path: @source, source_prefix: "/uploads"]
 
-      assert URL.cloudflare(@resize, options) == "/cdn-cgi/image/width=200/site-1/media/cat.jpg"
+      assert URL.cloudflare(@resize, options) ==
+               "/cdn-cgi/image/width=200,fit=contain/site-1/media/cat.jpg"
+
       assert URL.cloudinary(@resize, options) == "/demo/image/upload/w_200/site-1/media/cat.jpg"
       assert URL.imgix(@resize, options) == "/site-1/media/cat.jpg?w=200"
       assert URL.imagekit(@resize, options) == "/demo/tr:w-200/site-1/media/cat.jpg"
@@ -287,7 +378,11 @@ defmodule Image.Components.URLTest do
           sign: ["k"]
         )
 
-      assert String.starts_with?(url, "/img/cdn-cgi/image/width=200/site-1/media/cat.jpg?sig=")
+      assert String.starts_with?(
+               url,
+               "/img/cdn-cgi/image/width=200,fit=contain/site-1/media/cat.jpg?sig="
+             )
+
       assert Signing.verify(url, ["k"], required?: true) == :ok
     end
   end

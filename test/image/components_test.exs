@@ -231,7 +231,7 @@ defmodule Image.ComponentsTest do
         |> rendered_to_string()
 
       assert html =~ ~s(<img )
-      assert html =~ ~s(src="/cdn-cgi/image/width=200/cat.jpg")
+      assert html =~ ~s(src="/cdn-cgi/image/width=200,fit=contain/cat.jpg")
     end
 
     test "honors :host" do
@@ -315,9 +315,9 @@ defmodule Image.ComponentsTest do
       html = image_html(width: 800, widths: [1600, 400, 800])
 
       assert html =~
-               ~s(srcset="/cdn-cgi/image/width=400/cat.jpg 400w, /cdn-cgi/image/width=800/cat.jpg 800w, /cdn-cgi/image/width=1600/cat.jpg 1600w")
+               ~s(srcset="/cdn-cgi/image/width=400,fit=contain/cat.jpg 400w, /cdn-cgi/image/width=800,fit=contain/cat.jpg 800w, /cdn-cgi/image/width=1600,fit=contain/cat.jpg 1600w")
 
-      assert html =~ ~s(src="/cdn-cgi/image/width=800/cat.jpg")
+      assert html =~ ~s(src="/cdn-cgi/image/width=800,fit=contain/cat.jpg")
     end
 
     test "rows keep the width:height ratio and drop dpr" do
@@ -350,7 +350,7 @@ defmodule Image.ComponentsTest do
 
     test "invalid widths are dropped and duplicates removed" do
       html = image_html(width: 800, widths: [400, 400, 0, -1, "800", nil, 1.5])
-      assert html =~ ~s(srcset="/cdn-cgi/image/width=400/cat.jpg 400w")
+      assert html =~ ~s(srcset="/cdn-cgi/image/width=400,fit=contain/cat.jpg 400w")
     end
 
     test "no srcset or sizes without valid widths" do
@@ -375,10 +375,10 @@ defmodule Image.ComponentsTest do
       html = picture_html(width: 600, widths: [300, 600], formats: [:avif])
 
       assert html =~
-               ~s(srcset="/cdn-cgi/image/width=300,format=avif/cat.jpg 300w, /cdn-cgi/image/width=600,format=avif/cat.jpg 600w")
+               ~s(srcset="/cdn-cgi/image/width=300,fit=contain,format=avif/cat.jpg 300w, /cdn-cgi/image/width=600,fit=contain,format=avif/cat.jpg 600w")
 
       assert html =~
-               ~s(srcset="/cdn-cgi/image/width=300/cat.jpg 300w, /cdn-cgi/image/width=600/cat.jpg 600w")
+               ~s(srcset="/cdn-cgi/image/width=300,fit=contain/cat.jpg 300w, /cdn-cgi/image/width=600,fit=contain/cat.jpg 600w")
 
       assert html =~ ~r{<source[^>]* sizes="\(min-width: 600px\) 600px, 100vw"}
       assert html =~ ~r{<img[^>]* sizes="\(min-width: 600px\) 600px, 100vw"}
@@ -392,7 +392,7 @@ defmodule Image.ComponentsTest do
       assert html =~ ~r{<img[^>]* sizes="50vw"}
 
       assert html =~
-               ~s(<source type="image/avif" srcset="/cdn-cgi/image/width=600,format=avif/cat.jpg")
+               ~s(<source type="image/avif" srcset="/cdn-cgi/image/width=600,fit=contain,format=avif/cat.jpg")
     end
 
     test "an explicit srcset replaces only the fallback's; <source> rows keep theirs" do
@@ -403,13 +403,13 @@ defmodule Image.ComponentsTest do
       refute html =~ ~r{<img[^>]* sizes=}
 
       assert html =~
-               ~r{<source type="image/webp" srcset="/cdn-cgi/image/width=300,format=webp/cat.jpg 300w" sizes="\(min-width: 600px\) 600px, 100vw"}
+               ~r{<source type="image/webp" srcset="/cdn-cgi/image/width=300,fit=contain,format=webp/cat.jpg 300w" sizes="\(min-width: 600px\) 600px, 100vw"}
     end
 
     test "without widths, a <source> carries the single URL and no sizes" do
       html = picture_html(width: 600, formats: [:webp])
 
-      assert html =~ ~s(srcset="/cdn-cgi/image/width=600,format=webp/cat.jpg")
+      assert html =~ ~s(srcset="/cdn-cgi/image/width=600,fit=contain,format=webp/cat.jpg")
       refute html =~ ~s(sizes=)
     end
   end
@@ -463,8 +463,8 @@ defmodule Image.ComponentsTest do
           widths: [400]
         )
 
-      assert html =~ ~s(src="/img/cdn-cgi/image/width=800/site-1/cat.jpg")
-      assert html =~ ~s(srcset="/img/cdn-cgi/image/width=400/site-1/cat.jpg 400w")
+      assert html =~ ~s(src="/img/cdn-cgi/image/width=800,fit=contain/site-1/cat.jpg")
+      assert html =~ ~s(srcset="/img/cdn-cgi/image/width=400,fit=contain/site-1/cat.jpg 400w")
       refute html =~ "uploads"
     end
 

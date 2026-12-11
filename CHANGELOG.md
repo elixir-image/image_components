@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `URL.cloudflare/2` writes each fit under its own name (`:contain` was `scale-down`, `:squeeze` was `contain`), `URL.cloudinary/2` writes `:contain` as `c_fit` rather than the stretching default, and `URL.iiif/2` writes `:scale_down`, `:cover`, `:crop` and `:pad` as `!w,h` instead of stretching.
+
 * `URL.imagekit/2` writes crop modes as `cm-extract` and `cm-pad_resize`, which ImageKit ignored under `c-`, so `:pad` now pads; `:cover` is ImageKit's default and `:contain` is `c-at_max_enlarge`.
 
 * Background colours are written in each provider's form (`%23rrggbb`, `bg=rrggbb`, `bg-RRGGBB`) instead of a raw `#`, which ended Cloudflare and ImageKit URLs; rotation is normalised to `0...360`, and Cloudflare drops angles other than quarter turns.

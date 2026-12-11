@@ -35,7 +35,7 @@ The `iiif_prefix` here is `"/image"` because Wellcome's server publishes under t
 | Component attribute | IIIF segment | Notes |
 | --- | --- | --- |
 | `src=`              | `{identifier}` | Leading `/` stripped; embedded `/` percent-encoded as `%2F` |
-| `width`, `height`, `fit`, `dpr` | `{size}` | `fit: :contain` → `!w,h`; `fit: :squeeze` → `w,h` (distort); width-only → `w,`; height-only → `,h`; `Resize.upscale?` toggles the `^` prefix |
+| `width`, `height`, `fit`, `dpr` | `{size}` | `fit: :squeeze` → `w,h` (distort); every other fit → `!w,h`; width-only → `w,`; height-only → `,h`; the `^` upscale prefix for `:contain`, `:cover` and `:squeeze` |
 | `region={...}`      | `{region}` | `:full`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}` |
 | `Rotate{angle: …}`  | `{rotation}` | Any 0..360 (3.0 allows arbitrary angles) |
 | `iiif_quality=`     | `{quality}` | `:default`, `:color`, `:gray`, `:bitonal` |
@@ -45,7 +45,7 @@ Concepts that have no IIIF equivalent and are silently dropped:
 
 * **Effects** — `blur`, `sharpen`, `vignette`, `tint`. IIIF's spec deliberately scopes to geometric transforms and a small fixed quality vocabulary. Effects are out of scope.
 
-* **`fit: :cover`** — IIIF cannot express "scale-to-fill plus centred crop" in one URL. Use `:contain` or `:squeeze`, or supply an explicit `region={...}` for the sub-rectangle you want.
+* **`fit: :cover`, `:crop` and `:pad`** — IIIF's size can only fit the whole image within a box or stretch it to one; it cannot crop or pad. These fits are written as `!w,h`, the whole image within the box (`^!w,h` for `:cover`, which may enlarge), so the result can be smaller than the box. Supply an explicit `region={...}` for the sub-rectangle you want.
 
 * **`Adjust` (non-grayscale)** — brightness/contrast/saturation/gamma have no IIIF parameter. Only `Adjust{saturation: 0.0}` round-trips, via the `gray` quality token.
 
@@ -149,7 +149,7 @@ iex> URL.iiif(pipeline,
 
 The library targets [IIIF Image API 3.0 Compliance Level 2](https://iiif.io/api/image/3.0/compliance/), which is the level most production servers implement. URL forms outside Level 2 — IIIF authentication URLs, the `info.json` discovery document, the `services` extension — are out of scope on the **client** side. The companion `image_plug` provider is a **server**-side IIIF implementation; it ships a Level 2 parser plus an `info.json` endpoint.
 
-The conformance gaps documented above (no `:cover` fit, effects dropped, no per-channel adjust) are deliberate semantic limits of IIIF as a standard, not omissions in this library.
+The conformance gaps documented above (no cropping or padding fit, effects dropped, no per-channel adjust) are deliberate semantic limits of IIIF as a standard, not omissions in this library.
 
 ## Use against a self-hosted `image_plug` IIIF mount
 

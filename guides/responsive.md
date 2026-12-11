@@ -144,12 +144,12 @@ The browser combines `sizes` (which tells it the image's slot width at the curre
 ```
 
 ```html
-<img src="/cdn-cgi/image/width=800/uploads/cat.jpg"
+<img src="/cdn-cgi/image/width=800,fit=contain/uploads/cat.jpg"
      width="800" height="533"
-     srcset="/cdn-cgi/image/width=400/uploads/cat.jpg 400w,
-             /cdn-cgi/image/width=800/uploads/cat.jpg 800w,
-             /cdn-cgi/image/width=1200/uploads/cat.jpg 1200w,
-             /cdn-cgi/image/width=1600/uploads/cat.jpg 1600w"
+     srcset="/cdn-cgi/image/width=400,fit=contain/uploads/cat.jpg 400w,
+             /cdn-cgi/image/width=800,fit=contain/uploads/cat.jpg 800w,
+             /cdn-cgi/image/width=1200,fit=contain/uploads/cat.jpg 1200w,
+             /cdn-cgi/image/width=1600,fit=contain/uploads/cat.jpg 1600w"
      sizes="(max-width: 768px) 100vw, 50vw" alt="A cat" />
 ```
 
@@ -375,7 +375,7 @@ All three pass through via `:rest` on both `<.image>` and `<.picture>`:
 
 Whether you use `<.image>` or `<.picture>`, set the layout `width` *and* `height` (in CSS pixels) so the browser reserves the correct space before the image decodes. Without it, you get layout shift as each image loads — bad for users and bad for Core Web Vitals (CLS).
 
-Your `width=` and `height=` attributes serve two purposes in `<.image>` and `<.picture>`: they go into the URL (`/cdn-cgi/image/width=400/…`) and they set the `<img width="…" height="…">` HTML attributes. The second use prevents layout shift; the first ensures the byte payload matches the layout. When you resize by width alone, pass `aspect_ratio` — a number or the source's `{width, height}` — and the component derives the `height` attribute without adding a height to the transform.
+Your `width=` and `height=` attributes serve two purposes in `<.image>` and `<.picture>`: they go into the URL (`/cdn-cgi/image/width=400,fit=contain/…`) and they set the `<img width="…" height="…">` HTML attributes. The second use prevents layout shift; the first ensures the byte payload matches the layout. When you resize by width alone, pass `aspect_ratio` — a number or the source's `{width, height}` — and the component derives the `height` attribute without adding a height to the transform.
 
 For art-directed `<picture>` cases where the crop's aspect ratio differs across breakpoints, set the dimensions in CSS — `<img>` HTML `width`/`height` describe a single intrinsic ratio, which is wrong for the multi-aspect case.
 

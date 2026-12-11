@@ -234,6 +234,8 @@ Adjust effects (`brightness`, `contrast`, `saturation`, `gamma`) have one IR —
 
 Gravity differs too. Cloudflare has no corner names, so the corner gravities become positions (`gravity=1x0` for `:north_east`). Each finer gravity reaches one provider: `{:xy, x, y}`, the crop's position as a fraction of the slack, reaches Cloudflare (`gravity=0.25x0.75`); `{:focal, x, y}`, a relative focal point the crop centres on, reaches imgix (`fp-x`/`fp-y`); and `{:pixel, x, y}`, a focal point in source pixels, reaches Cloudinary (`g_xy_center`). ImageKit takes none of them: it places a crop by pixels instead, `{:crop_offset, x, y}` for its top-left corner (`x-`/`y-`) and `{:crop_center, x, y}` for its centre (`xc-`/`yc-`), in the resized image or, with `fit={:extract}`, the original. A provider that cannot express a gravity centres the crop.
 
+Each fit keeps Cloudflare's meaning wherever the provider can express it: `:contain` may enlarge, `:scale_down` and `:crop` never do, and `:cover`, `:pad` and `:squeeze` fill the box. ImageKit has no cover that never enlarges, so its `:crop` is a `:cover`. IIIF cannot crop or pad, so its `:cover`, `:crop` and `:pad` fit the whole image within the box.
+
 ImageKit also has two fits of its own: `:outside` scales to cover the box without cropping (`c-at_least`) and `:extract` cuts the box from the original without resizing (`cm-extract`). The other providers drop them and use their default fit.
 
 Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` survives only into imgix (`monochrome=<hex>`). The other CDNs drop these silently.
@@ -242,7 +244,7 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 
 | IR op | Cloudflare | Cloudinary | imgix | ImageKit | IIIF |
 |---|---|---|---|---|---|
-| `Resize` | ✓ | ✓ | ✓ | ✓ | ✓ (no `:cover`) |
+| `Resize` | ✓ | ✓ | ✓ | ✓ (`:crop` enlarges) | ✓ (no crop or pad) |
 | `Format` | ✓ | ✓ | ✓ | ✓ | ✓ (`:auto` falls back) |
 | Compass `gravity` | ✓ | ✓ | ✓ | ✓ | — |
 | `{:xy, x, y}` gravity | ✓ | — | — | — | — |
@@ -385,7 +387,7 @@ If your new CDN warrants two-way compatibility (URL parsing as well as URL build
 
 * [Responsive `<picture>` patterns](https://hexdocs.pm/image_components/responsive.html) — format negotiation, density (1×/2×/3×), width-based `srcset` + `sizes`, art direction with `<source media>`, and how to compose them. Includes worked recipes for each pattern as app-specific wrapper components.
 
-* [IIIF Image API 3.0](https://hexdocs.pm/image_components/iiif.html) — the fifth provider, `:iiif`. URL grammar, the `region=` and `iiif_quality=` IIIF-specific attributes, server-prefix conventions, and the conformance limits IIIF imposes (no effects, no `:cover` fit, no per-channel adjust).
+* [IIIF Image API 3.0](https://hexdocs.pm/image_components/iiif.html) — the fifth provider, `:iiif`. URL grammar, the `region=` and `iiif_quality=` IIIF-specific attributes, server-prefix conventions, and the conformance limits IIIF imposes (no effects, no cropping or padding fit, no per-channel adjust).
 
 * [Local server in dev, native CDN in prod](https://hexdocs.pm/image_components/environments.html) — recipe for running an in-process `image_plug` in development and test, then pointing at the real Cloudflare / Cloudinary / imgix / ImageKit edge in production.
 

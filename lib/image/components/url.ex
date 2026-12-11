@@ -72,6 +72,13 @@ defmodule Image.Components.URL do
   cannot express and centres the crop, and **IIIF** drops gravity
   entirely.
 
+  Each fit keeps Cloudflare's meaning wherever a provider can express
+  it: `:contain` may enlarge, `:scale_down` and `:crop` never do, and
+  `:cover`, `:pad` and `:squeeze` fill the box. **ImageKit** has no
+  cover that never enlarges, so its `:crop` is a `:cover`. **IIIF**
+  cannot crop or pad, so its `:cover`, `:crop` and `:pad` fit the
+  whole image within the box (`!w,h`).
+
   The `:outside` fit (cover the box without cropping, `c-at_least`)
   and the `:extract` fit (cut the box from the original without
   resizing, `cm-extract`) are ImageKit's alone; the other providers
@@ -83,7 +90,7 @@ defmodule Image.Components.URL do
       iex> alias Image.Plug.Pipeline.Ops
       iex> p = %Pipeline{ops: [%Ops.Resize{width: 600}], output: %Ops.Format{type: :webp, quality: 80}}
       iex> Image.Components.URL.cloudflare(p, source_path: "/sample.jpg")
-      "/cdn-cgi/image/width=600,format=webp,quality=80/sample.jpg"
+      "/cdn-cgi/image/width=600,fit=contain,format=webp,quality=80/sample.jpg"
 
   """
 
@@ -182,7 +189,7 @@ defmodule Image.Components.URL do
       iex> alias Image.Plug.Pipeline.Ops
       iex> p = %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
       iex> Image.Components.URL.cloudflare(p, source_path: "/abc.jpg")
-      "/cdn-cgi/image/width=200/abc.jpg"
+      "/cdn-cgi/image/width=200,fit=contain/abc.jpg"
 
   """
   @spec cloudflare(Pipeline.t(), options()) :: String.t()
@@ -640,18 +647,20 @@ defmodule Image.Components.URL do
     []
     |> opt("width", r.width)
     |> opt("height", r.height)
-    |> opt_unless_default("fit", r.fit && cloudflare_fit(r.fit), "scale-down")
+    |> opt_unless_default("fit", cloudflare_fit(r.fit), "scale-down")
     |> opt_unless_default("gravity", cloudflare_gravity(focal_gravity(r.gravity)), "center")
     |> opt_unless_default("dpr", r.dpr, 1)
     |> opt_unless_default("face-zoom", r.face_zoom, 0.0)
   end
 
-  defp cloudflare_fit(:contain), do: "scale-down"
+  # Each fit under its own name. `scale-down` is Cloudflare's default,
+  # so it is left out; `:contain`, which may enlarge, is written.
+  defp cloudflare_fit(:contain), do: "contain"
   defp cloudflare_fit(:cover), do: "cover"
   defp cloudflare_fit(:crop), do: "crop"
   defp cloudflare_fit(:pad), do: "pad"
   defp cloudflare_fit(:scale_down), do: "scale-down"
-  defp cloudflare_fit(:squeeze), do: "contain"
+  defp cloudflare_fit(:squeeze), do: "squeeze"
   defp cloudflare_fit(_other), do: nil
 
   defp cloudflare_gravity({:xy, x, y}) do
@@ -910,7 +919,7 @@ defmodule Image.Components.URL do
     |> cl_opt("w", r.width)
     |> cl_opt("h", r.height)
     |> cl_opt_unless_default("dpr", r.dpr, 1)
-    |> cl_opt_unless_default("c", cloudinary_fit(r.fit), "fit")
+    |> cl_opt("c", cloudinary_crop(r))
     |> cl_opt_unless_default("g", cloudinary_gravity(r.gravity), "center")
     |> cl_opt("x", pixel_x(r.gravity))
     |> cl_opt("y", pixel_y(r.gravity))
@@ -926,6 +935,18 @@ defmodule Image.Components.URL do
   end
 
   defp cloudinary_face_zoom(_gravity, _z), do: nil
+
+  # Cloudinary's default is `c_scale`, which stretches to both
+  # dimensions, so `:contain` is written as `c_fit`; with one dimension
+  # they are the same and neither is written.
+  defp cloudinary_crop(%Ops.Resize{fit: :contain, width: width, height: height})
+       when is_nil(width) or is_nil(height) do
+    nil
+  end
+
+  defp cloudinary_crop(%Ops.Resize{fit: fit}) do
+    cloudinary_fit(fit)
+  end
 
   defp cloudinary_fit(:contain), do: "fit"
   defp cloudinary_fit(:cover), do: "fill"
@@ -1338,9 +1359,19 @@ defmodule Image.Components.URL do
   defp iiif_size(nil), do: "max"
 
   defp iiif_size(%Ops.Resize{} = r) do
-    upscale_prefix = if Map.get(r, :upscale?, true), do: "^", else: ""
+    upscale_prefix = if iiif_upscale?(r), do: "^", else: ""
     body = iiif_size_body(r)
     "#{upscale_prefix}#{body}"
+  end
+
+  # `:scale_down`, `:crop` and `:pad` never enlarge, so they never take
+  # IIIF's `^` upscale prefix.
+  defp iiif_upscale?(%Ops.Resize{fit: fit}) when fit in [:scale_down, :crop, :pad] do
+    false
+  end
+
+  defp iiif_upscale?(%Ops.Resize{upscale?: upscale?}) do
+    upscale?
   end
 
   defp iiif_size_body(%Ops.Resize{width: nil, height: nil} = r) do
@@ -1355,12 +1386,12 @@ defmodule Image.Components.URL do
   defp iiif_size_body(%Ops.Resize{width: w, height: nil}), do: "#{w},"
   defp iiif_size_body(%Ops.Resize{width: nil, height: h}), do: ",#{h}"
 
-  defp iiif_size_body(%Ops.Resize{width: w, height: h, fit: :contain}), do: "!#{w},#{h}"
   defp iiif_size_body(%Ops.Resize{width: w, height: h, fit: :squeeze}), do: "#{w},#{h}"
-  # `:cover` and `:crop` cannot be expressed in IIIF without an explicit
-  # Crop op alongside. Document the gap by emitting the closest exact
-  # form (`w,h` — distorts) but the conformance guide warns against it.
-  defp iiif_size_body(%Ops.Resize{width: w, height: h}), do: "#{w},#{h}"
+
+  # IIIF's size can only fit the whole image within a box (`!w,h`) or
+  # stretch it to one (`w,h`). It cannot crop or pad, so every fit
+  # other than `:squeeze` fits within the box rather than distort.
+  defp iiif_size_body(%Ops.Resize{width: w, height: h}), do: "!#{w},#{h}"
 
   # Rotation — IIIF 3.0 accepts any 0..360 angle plus an optional
   # leading `!` for mirror-then-rotate. We don't currently emit
