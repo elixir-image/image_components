@@ -70,7 +70,10 @@ defmodule Image.Components.URLTest do
       squeeze: "fit=squeeze",
       aspect_crop: "fit=aspect-crop",
       extract: nil,
-      outside: nil
+      outside: nil,
+      scale_up: "fit=scale-up",
+      pad_scale_down: "fit=pad",
+      pad_unscaled: nil
     },
     cloudinary: %{
       contain: "c_fit",
@@ -81,7 +84,10 @@ defmodule Image.Components.URLTest do
       squeeze: "c_scale",
       aspect_crop: "c_lfill",
       extract: "c_crop",
-      outside: "c_fit"
+      outside: "c_fit",
+      scale_up: "c_mfit",
+      pad_scale_down: "c_lpad",
+      pad_unscaled: "c_mpad"
     },
     imgix: %{
       contain: nil,
@@ -92,7 +98,10 @@ defmodule Image.Components.URLTest do
       squeeze: "fit=scale",
       aspect_crop: "fit=min",
       extract: nil,
-      outside: nil
+      outside: nil,
+      scale_up: nil,
+      pad_scale_down: "fit=fillmax",
+      pad_unscaled: nil
     },
     imagekit: %{
       contain: "c-at_max_enlarge",
@@ -103,7 +112,10 @@ defmodule Image.Components.URLTest do
       squeeze: "c-force",
       aspect_crop: nil,
       extract: "cm-extract",
-      outside: "c-at_least"
+      outside: "c-at_least",
+      scale_up: "c-at_max_enlarge",
+      pad_scale_down: "cm-pad_resize",
+      pad_unscaled: "cm-pad_extract"
     },
     iiif: %{
       contain: "/^!300,300/",
@@ -114,7 +126,10 @@ defmodule Image.Components.URLTest do
       squeeze: "/^300,300/",
       aspect_crop: "/!300,300/",
       extract: "/!300,300/",
-      outside: "/^!300,300/"
+      outside: "/^!300,300/",
+      scale_up: "/^!300,300/",
+      pad_scale_down: "/!300,300/",
+      pad_unscaled: "/max/"
     }
   }
 

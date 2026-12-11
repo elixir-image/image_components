@@ -94,13 +94,34 @@ defmodule Image.Components.RoundTripTest do
   # mapping in the conformance guide. Excluded here because the
   # round-trip property only holds for the safe subset.
   defp non_default_fit(:cloudflare),
-    do: member_of([:contain, :scale_down, :cover, :crop, :pad, :squeeze, :aspect_crop])
+    do:
+      member_of([
+        :contain,
+        :scale_down,
+        :cover,
+        :crop,
+        :pad_scale_down,
+        :squeeze,
+        :aspect_crop,
+        :scale_up
+      ])
 
   defp non_default_fit(:cloudinary),
-    do: member_of([:cover, :crop, :extract, :pad, :scale_down, :squeeze])
+    do:
+      member_of([
+        :cover,
+        :crop,
+        :extract,
+        :pad,
+        :pad_scale_down,
+        :pad_unscaled,
+        :scale_down,
+        :scale_up,
+        :squeeze
+      ])
 
   defp non_default_fit(:imgix),
-    do: member_of([:cover, :aspect_crop, :pad, :scale_down, :squeeze])
+    do: member_of([:cover, :aspect_crop, :pad, :pad_scale_down, :scale_down, :squeeze])
 
   defp non_default_fit(:imagekit),
     do: member_of([:pad, :scale_down, :squeeze, :outside, :extract])

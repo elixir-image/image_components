@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`), background (`b_rgb:`) and trim (`e_trim`), and `URL.imagekit/2` trim (`t-`).
 
+* `:scale_up`, `:pad_scale_down` and `:pad_unscaled` fits: Cloudflare `fit=scale-up` and `fit=pad`, Cloudinary `c_mfit`, `c_lpad` and `c_mpad`, imgix `fit=fillmax`.
+
 * An `:aspect_crop` fit, written as Cloudflare `fit=aspect-crop` and imgix `fit=min`, and `:extract` on Cloudinary as `c_crop` with `x_`/`y_` for `{:crop_offset}`.
 
 * ImageKit's `:outside` (`c-at_least`) and `:extract` (`cm-extract`) fits, and crop placement by `{:crop_offset, x, y}` (`x-`/`y-`) and `{:crop_center, x, y}` (`xc-`/`yc-`).

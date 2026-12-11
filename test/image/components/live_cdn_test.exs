@@ -340,6 +340,46 @@ defmodule Image.Components.LiveCdnTest do
   end
 
   # The Cloudinary demo source is 864x576 and the imgix one 2560x1920.
+  describe "scale-up and the pads that never enlarge" do
+    test "Cloudinary :scale_up enlarges only a source smaller than the box" do
+      larger = Image.Components.build_pipeline(%{width: 3000, height: 3000, fit: :scale_up})
+      smaller = Image.Components.build_pipeline(%{width: 300, height: 300, fit: :scale_up})
+
+      {:ok, enlarged, _} = fetch_image(demo_url(:cloudinary, larger))
+      {:ok, unchanged, _} = fetch_image(demo_url(:cloudinary, smaller))
+
+      assert_dimensions(enlarged, expected_width: 3000, expected_height: 2000)
+      assert_dimensions(unchanged, expected_width: 864, expected_height: 576)
+    end
+
+    for {provider, width, height, source} <- [
+          {:cloudinary, 3000, 600, {864, 576}},
+          {:imgix, 6000, 4000, {2560, 1920}}
+        ] do
+      test "#{provider} :pad_scale_down pads the source without enlarging it" do
+        {source_width, source_height} = unquote(source)
+
+        pipeline =
+          Image.Components.build_pipeline(%{
+            width: unquote(width),
+            height: unquote(height),
+            fit: :pad_scale_down,
+            background: "#ff0000",
+            format: :png
+          })
+
+        {:ok, image, _} = fetch_image(demo_url(unquote(provider), pipeline))
+        assert_dimensions(image, expected_width: unquote(width), expected_height: unquote(height))
+
+        {:ok, {_left, _top, content_width, content_height}} =
+          Image.find_trim(Image.flatten!(image), background: [255, 0, 0], threshold: 40)
+
+        assert abs(content_width - source_width) <= 4
+        assert abs(content_height - source_height) <= 4
+      end
+    end
+  end
+
   describe "fits that never enlarge" do
     test "Cloudinary :crop returns a source smaller than the box at its own size" do
       pipeline = Image.Components.build_pipeline(%{width: 3000, height: 600, fit: :crop})

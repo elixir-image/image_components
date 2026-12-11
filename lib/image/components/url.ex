@@ -79,7 +79,12 @@ defmodule Image.Components.URL do
   `{:crop_offset, x, y}` as `x_`/`y_`. `:aspect_crop`, a crop to the
   box's aspect ratio that never enlarges, is Cloudflare's
   `fit=aspect-crop` and **imgix**'s `fit=min`, which is also imgix's
-  nearest `:crop`. **ImageKit** has no cover that never enlarges, so
+  nearest `:crop`. `:scale_up` enlarges only an image smaller than the
+  box (Cloudflare `fit=scale-up`, Cloudinary `c_mfit`);
+  `:pad_scale_down` fits without enlarging and pads (Cloudflare
+  `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled`
+  pads without scaling (Cloudinary `c_mpad`). Cloudflare has no pad
+  that enlarges, so its `:pad` is `fit=pad` too. **ImageKit** has no cover that never enlarges, so
   its `:crop` and `:aspect_crop` are a `:cover`; its `:outside`
   (`c-at_least`) and `:extract` (`cm-extract`) are its own. A fit
   Cloudinary lacks is written as `c_fit`, since its default stretches,
@@ -660,6 +665,10 @@ defmodule Image.Components.URL do
   # so it is left out; `:contain`, which may enlarge, is written.
   defp cloudflare_fit(:contain), do: "contain"
   defp cloudflare_fit(:aspect_crop), do: "aspect-crop"
+  defp cloudflare_fit(:scale_up), do: "scale-up"
+  # Cloudflare's `pad` never enlarges, which is `:pad_scale_down`; it has
+  # no pad that enlarges, so `:pad` is written as it too.
+  defp cloudflare_fit(:pad_scale_down), do: "pad"
   defp cloudflare_fit(:cover), do: "cover"
   defp cloudflare_fit(:crop), do: "crop"
   defp cloudflare_fit(:pad), do: "pad"
@@ -1009,6 +1018,9 @@ defmodule Image.Components.URL do
   defp cloudinary_fit(:aspect_crop), do: "lfill"
   defp cloudinary_fit(:extract), do: "crop"
   defp cloudinary_fit(:pad), do: "pad"
+  defp cloudinary_fit(:pad_scale_down), do: "lpad"
+  defp cloudinary_fit(:pad_unscaled), do: "mpad"
+  defp cloudinary_fit(:scale_up), do: "mfit"
   defp cloudinary_fit(:scale_down), do: "limit"
   defp cloudinary_fit(:squeeze), do: "scale"
   defp cloudinary_fit(_contain), do: "fit"
@@ -1140,6 +1152,7 @@ defmodule Image.Components.URL do
   defp imgix_fit(:crop), do: "min"
   defp imgix_fit(:aspect_crop), do: "min"
   defp imgix_fit(:pad), do: "fill"
+  defp imgix_fit(:pad_scale_down), do: "fillmax"
   defp imgix_fit(:scale_down), do: "max"
   defp imgix_fit(:squeeze), do: "scale"
   defp imgix_fit(_), do: nil
@@ -1314,11 +1327,18 @@ defmodule Image.Components.URL do
   defp imagekit_face_zoom(_), do: nil
 
   defp imagekit_fit(:contain), do: {"c", "at_max_enlarge"}
+  # ImageKit has no enlarge-only fit; a contain is the nearest.
+  defp imagekit_fit(:scale_up), do: {"c", "at_max_enlarge"}
   defp imagekit_fit(:scale_down), do: {"c", "at_max"}
   defp imagekit_fit(:squeeze), do: {"c", "force"}
   defp imagekit_fit(:outside), do: {"c", "at_least"}
   defp imagekit_fit(:extract), do: {"cm", "extract"}
-  defp imagekit_fit(:pad), do: {"cm", "pad_resize"}
+  # `pad_resize` enlarges, so it is `:pad`, and the nearest to
+  # `:pad_scale_down`. `pad_extract` pads a smaller image unscaled, as
+  # `:pad_unscaled` does, but cuts a larger one rather than grow the
+  # canvas.
+  defp imagekit_fit(fit) when fit in [:pad, :pad_scale_down], do: {"cm", "pad_resize"}
+  defp imagekit_fit(:pad_unscaled), do: {"cm", "pad_extract"}
   defp imagekit_fit(_cover), do: {"c", nil}
 
   # ImageKit places a crop by its top-left corner (`x`, `y`) or its
@@ -1479,6 +1499,9 @@ defmodule Image.Components.URL do
 
   defp iiif_size(nil), do: "max"
 
+  # `:pad_unscaled` never scales, so IIIF serves the image at its own size.
+  defp iiif_size(%Ops.Resize{fit: :pad_unscaled}), do: "max"
+
   defp iiif_size(%Ops.Resize{} = r) do
     upscale_prefix = if iiif_upscale?(r), do: "^", else: ""
     body = iiif_size_body(r)
@@ -1488,7 +1511,7 @@ defmodule Image.Components.URL do
   # `:scale_down`, `:crop`, `:pad`, `:extract` and `:aspect_crop` never
   # enlarge, so they never take IIIF's `^` upscale prefix.
   defp iiif_upscale?(%Ops.Resize{fit: fit})
-       when fit in [:scale_down, :crop, :pad, :extract, :aspect_crop] do
+       when fit in [:scale_down, :crop, :pad, :pad_scale_down, :extract, :aspect_crop] do
     false
   end
 
