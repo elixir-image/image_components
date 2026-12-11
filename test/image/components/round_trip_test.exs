@@ -40,6 +40,9 @@ defmodule Image.Components.RoundTripTest do
   @named_gravities [:auto, :face, :center, :north, :south, :east, :west] ++ @corners
   @focal_point {:xy, 0.25, 0.75}
 
+  # A focal point in source pixels, which only Cloudinary takes.
+  @pixel_focal_point {:pixel, 216, 432}
+
   # Cloudflare's grammar has no corner names, so a corner is written as
   # the focal point at that corner and parses back as `{:xy, _, _}`.
   @cloudflare_corners %{
@@ -222,7 +225,8 @@ defmodule Image.Components.RoundTripTest do
 
   # Every value of `Ops.Resize.gravity()` through every projector.
   describe "gravity" do
-    for provider <- @providers, gravity <- @named_gravities ++ [@focal_point] do
+    for provider <- @providers,
+        gravity <- @named_gravities ++ [@focal_point, @pixel_focal_point] do
       test "#{provider} round-trips #{inspect(gravity)}" do
         provider = unquote(provider)
         gravity = unquote(Macro.escape(gravity))
@@ -251,7 +255,14 @@ defmodule Image.Components.RoundTripTest do
 
     for provider <- @providers do
       test "#{provider} drops an invalid focal point" do
-        for gravity <- [{:xy, 1.5, 0.5}, {:xy, -0.1, 0.5}, {:xy, "a", 0.5}, :bogus] do
+        for gravity <- [
+              {:xy, 1.5, 0.5},
+              {:xy, -0.1, 0.5},
+              {:xy, "a", 0.5},
+              {:pixel, -1, 0},
+              {:pixel, 1.5, 2},
+              :bogus
+            ] do
           assert {:ok, :center} = project_and_parse(unquote(provider), gravity)
         end
       end
@@ -282,6 +293,10 @@ defmodule Image.Components.RoundTripTest do
 
   defp parse_url(:imagekit, pipeline) do
     parse_imagekit(URL.imagekit(pipeline, source_path: "/x.jpg"))
+  end
+
+  defp expected_gravity(provider, {:pixel, _x, _y}) when provider != :cloudinary do
+    :center
   end
 
   defp expected_gravity(:cloudflare, gravity) do

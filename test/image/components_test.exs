@@ -94,7 +94,17 @@ defmodule Image.ComponentsTest do
       quality: [0, 101, -1, 50.0] ++ @junk,
       face_zoom: [-0.1, 1.1, 5] ++ @junk,
       fit: [:bogus, "cover", 1] ++ @junk,
-      gravity: [:bogus, "face", {:xy, "a", 0.5}, {:xy, -0.1, 0.5}, {:xy, 0.5, 1.5}] ++ @junk,
+      gravity:
+        [
+          :bogus,
+          "face",
+          {:xy, "a", 0.5},
+          {:xy, -0.1, 0.5},
+          {:xy, 0.5, 1.5},
+          {:pixel, -1, 0},
+          {:pixel, 1.5, 2},
+          {:pixel, "a", 2}
+        ] ++ @junk,
       format: [:bogus, "webp", 1] ++ @junk,
       blur: [0, -1] ++ @junk,
       sharpen: [0, -1] ++ @junk,
@@ -148,6 +158,19 @@ defmodule Image.ComponentsTest do
       assert Enum.any?(pipeline.ops, &match?(%Ops.Vignette{strength: 1.0}, &1))
       assert Enum.any?(pipeline.ops, &match?(%Ops.Adjust{brightness: 0}, &1))
       assert Enum.any?(pipeline.ops, &match?(%Ops.Tint{color: [255, 0, 0]}, &1))
+    end
+
+    test "a pixel focal point reaches the Cloudinary URL" do
+      html =
+        image_html(
+          provider: :cloudinary,
+          width: 300,
+          height: 60,
+          fit: :cover,
+          gravity: {:pixel, 216, 432}
+        )
+
+      assert html =~ "g_xy_center,x_216,y_432"
     end
 
     test "<.image> renders rather than raising on invalid attributes" do

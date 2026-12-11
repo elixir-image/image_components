@@ -158,7 +158,9 @@ defmodule Image.Components do
 
   * `gravity` — `:center`, `:auto`, `:face`, `:north`, `:south`,
     `:east`, `:west`, `:north_east`, `:north_west`,
-    `:south_east`, `:south_west`, or `{:xy, x, y}`. Optional.
+    `:south_east`, `:south_west`, `{:xy, x, y}` (relative, each in
+    `0..1`) or `{:pixel, x, y}` (a focal point in source pixels,
+    which only Cloudinary carries). Optional.
 
   * `dpr` — device-pixel-ratio multiplier, a positive integer. Optional.
 
@@ -517,6 +519,11 @@ defmodule Image.Components do
   defp valid(:gravity, {:xy, x, y} = value)
        when is_number(x) and is_number(y) and x >= 0 and x <= 1 and y >= 0 and y <= 1,
        do: value
+
+  defp valid(:gravity, {:pixel, x, y} = value)
+       when is_integer(x) and is_integer(y) and x >= 0 and y >= 0 do
+    value
+  end
 
   defp valid(:format, value) when value in @formats, do: value
 

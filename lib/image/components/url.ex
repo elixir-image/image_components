@@ -58,12 +58,15 @@ defmodule Image.Components.URL do
 
   Gravity differs too. **Cloudflare** has no corner names, so the
   four corner gravities are written as the focal point at that
-  corner (`gravity=1x0` for `:north_east`). A `{:xy, x, y}` focal
-  point is carried by **Cloudflare** (`gravity=0.25x0.75`) and
-  **imgix** (`crop=focalpoint&fp-x=0.25&fp-y=0.75`). **Cloudinary**
-  and **ImageKit** take a resize's focal point only in source pixels,
-  which a URL builder does not know, so there `{:xy, x, y}` is
-  dropped and the crop is centred. **IIIF** drops gravity entirely.
+  corner (`gravity=1x0` for `:north_east`). A relative `{:xy, x, y}`
+  gravity is carried by **Cloudflare** (`gravity=0.25x0.75`) and
+  **imgix** (`crop=focalpoint&fp-x=0.25&fp-y=0.75`). A
+  `{:pixel, x, y}` focal point in source pixels is carried by
+  **Cloudinary** alone (`g_xy_center,x_216,y_432`). Every other
+  provider drops a gravity it cannot express and centres the crop:
+  Cloudinary and ImageKit drop `{:xy, x, y}`, Cloudflare, imgix and
+  ImageKit drop `{:pixel, x, y}`, and **IIIF** drops gravity
+  entirely.
 
   ## Examples
 
@@ -140,6 +143,8 @@ defmodule Image.Components.URL do
     south_west: "0x1",
     south_east: "1x1"
   }
+
+  defguardp is_pixel(value) when is_integer(value) and value >= 0
 
   @doc """
   Projects the pipeline onto the Cloudflare Images URL grammar: `<host>/cdn-cgi/image/<options>/<source>`.
@@ -725,6 +730,23 @@ defmodule Image.Components.URL do
     gravity
   end
 
+  # A focal point in source pixels, which only Cloudinary takes.
+  defp pixel_x({:pixel, x, y}) when is_pixel(x) and is_pixel(y) do
+    x
+  end
+
+  defp pixel_x(_gravity) do
+    nil
+  end
+
+  defp pixel_y({:pixel, x, y}) when is_pixel(x) and is_pixel(y) do
+    y
+  end
+
+  defp pixel_y(_gravity) do
+    nil
+  end
+
   defp focal_x({:xy, x, _y}) do
     unit_coordinate(x)
   end
@@ -791,6 +813,8 @@ defmodule Image.Components.URL do
     |> cl_opt_unless_default("dpr", r.dpr, 1)
     |> cl_opt_unless_default("c", cloudinary_fit(r.fit), "fit")
     |> cl_opt_unless_default("g", cloudinary_gravity(r.gravity), "center")
+    |> cl_opt("x", pixel_x(r.gravity))
+    |> cl_opt("y", pixel_y(r.gravity))
     # `z_<float>` is only valid in Cloudinary's URL grammar when
     # paired with `g_face` — emitting `z_` alone causes the parser
     # to treat the rest of the path as malformed and return
@@ -823,6 +847,11 @@ defmodule Image.Components.URL do
   defp cloudinary_gravity(:south_west), do: "south_west"
   defp cloudinary_gravity(:east), do: "east"
   defp cloudinary_gravity(:west), do: "west"
+
+  defp cloudinary_gravity({:pixel, x, y}) when is_pixel(x) and is_pixel(y) do
+    "xy_center"
+  end
+
   defp cloudinary_gravity(_), do: nil
 
   defp cloudinary_format(nil), do: []

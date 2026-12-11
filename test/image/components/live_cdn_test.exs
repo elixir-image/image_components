@@ -219,7 +219,7 @@ defmodule Image.Components.LiveCdnTest do
   # so the size check catches both.
   describe "gravity" do
     for provider <- [:cloudinary, :imgix, :imagekit],
-        gravity <- [:north_east, :south_west, {:xy, 0.25, 0.75}] do
+        gravity <- [:north_east, :south_west, {:xy, 0.25, 0.75}, {:pixel, 216, 432}] do
       test "#{provider} renders a 300x60 crop with gravity #{inspect(gravity)}" do
         gravity = unquote(Macro.escape(gravity))
 
