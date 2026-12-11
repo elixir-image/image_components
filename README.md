@@ -236,7 +236,7 @@ Gravity differs too. Cloudflare has no corner names, so the corner gravities bec
 
 Each fit keeps Cloudflare's meaning wherever the provider can express it: `:contain` may enlarge, `:scale_down` and `:crop` never do, and `:cover`, `:pad` and `:squeeze` fill the box. Cloudinary's `:crop` is `c_lfill` and its `:extract` is `c_crop` (placed by `{:crop_offset, x, y}` as `x_`/`y_`). `:aspect_crop` crops to the box's aspect ratio without enlarging: Cloudflare `fit=aspect-crop` and imgix `fit=min`, which is also imgix's nearest `:crop`. ImageKit has no cover that never enlarges, so its `:crop` and `:aspect_crop` are a `:cover`. A fit Cloudinary lacks is written as `c_fit`, since its default stretches. IIIF cannot crop or pad, so its `:cover`, `:crop`, `:pad`, `:extract` and `:aspect_crop` fit the whole image within the box.
 
-Three fits separate the ways a provider scales: `:scale_up` enlarges only an image smaller than the box (Cloudflare `fit=scale-up`, Cloudinary `c_mfit`); `:pad_scale_down` fits without enlarging and pads (Cloudflare `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); and `:pad_unscaled` pads without scaling (Cloudinary `c_mpad`). `:pad` enlarges before padding, which Cloudflare cannot do, so its `:pad` is `fit=pad` too. ImageKit has no enlarge-only fit or pad that never enlarges: its `:scale_up` is a contain, its `:pad_scale_down` a `:pad`, and its `:pad_unscaled` (`cm-pad_extract`) cuts a larger image rather than grow the canvas.
+Three fits separate the ways a provider scales: `:scale_up` enlarges only an image smaller than the box (Cloudflare `fit=scale-up`, Cloudinary `c_mfit`); `:pad_scale_down` fits without enlarging and pads (Cloudflare `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled` pads without scaling (Cloudinary `c_mpad`); and `:pad_extract` never scales and keeps the box, padding where the image is smaller and cutting a centred section where it is larger (ImageKit `cm-pad_extract`; the other CDNs write their nearest pad, which pads a smaller image the same way). `:pad` enlarges before padding, which Cloudflare cannot do, so its `:pad` is `fit=pad` too. ImageKit has no enlarge-only fit or pad that never enlarges: its `:scale_up` is a contain, its `:pad_scale_down` a `:pad`, and its `:pad_unscaled` is `cm-pad_extract`, which cuts a larger image rather than grow the canvas.
 
 ImageKit has two more: `:outside` scales to cover the box without cropping (`c-at_least`) and `:extract` cuts the box from the original without resizing (`cm-extract`).
 
@@ -259,6 +259,7 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 | `:scale_up` fit | ✓ | ✓ | — | — | — |
 | `:pad_scale_down` fit | ✓ | ✓ | ✓ | — | — |
 | `:pad_unscaled` fit | — | ✓ | — | ≈ | ✓ (`max`) |
+| `:pad_extract` fit | ≈ | ≈ | ≈ | ✓ | ≈ (`max`) |
 | `Adjust` | ✓ (raw mult.) | ✓ (centred) | ✓ (centred) | — | gray only |
 | `Blur` | ✓ | ✓ | ✓ | ✓ | — |
 | `Sharpen` | ✓ | ✓ | ✓ | ✓ | — |

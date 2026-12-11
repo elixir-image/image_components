@@ -104,8 +104,12 @@ defmodule Image.Components.URL do
   box (Cloudflare `fit=scale-up`, Cloudinary `c_mfit`);
   `:pad_scale_down` fits without enlarging and pads (Cloudflare
   `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled`
-  pads without scaling (Cloudinary `c_mpad`). Cloudflare has no pad
-  that enlarges, so its `:pad` is `fit=pad` too. **ImageKit** has no cover that never enlarges, so
+  pads without scaling (Cloudinary `c_mpad`). `:pad_extract` never
+  scales and keeps the box: it pads where the image is smaller and cuts
+  a centred section where it is larger (ImageKit `cm-pad_extract`);
+  elsewhere it is the nearest pad, which pads a smaller image the same
+  way. Cloudflare has no pad that enlarges, so its `:pad` is `fit=pad`
+  too. **ImageKit** has no cover that never enlarges, so
   its `:crop` and `:aspect_crop` are a `:cover`; its `:outside`
   (`c-at_least`) and `:extract` (`cm-extract`) are its own. A fit
   Cloudinary lacks is written as `c_fit`, since its default stretches,
@@ -817,7 +821,9 @@ defmodule Image.Components.URL do
   defp cloudflare_fit(:scale_up), do: "scale-up"
   # Cloudflare's `pad` never enlarges, which is `:pad_scale_down`; it has
   # no pad that enlarges, so `:pad` is written as it too.
-  defp cloudflare_fit(:pad_scale_down), do: "pad"
+  # `:pad_extract` has no form either: `pad` pads a smaller image
+  # unscaled as it does, but scales a larger one down rather than cut it.
+  defp cloudflare_fit(fit) when fit in [:pad_scale_down, :pad_extract], do: "pad"
   defp cloudflare_fit(:cover), do: "cover"
   defp cloudflare_fit(:crop), do: "crop"
   defp cloudflare_fit(:pad), do: "pad"
@@ -1180,7 +1186,9 @@ defmodule Image.Components.URL do
   defp cloudinary_fit(:extract), do: "crop"
   defp cloudinary_fit(:pad), do: "pad"
   defp cloudinary_fit(:pad_scale_down), do: "lpad"
-  defp cloudinary_fit(:pad_unscaled), do: "mpad"
+  # `c_mpad` pads a smaller image unscaled, as `:pad_extract` does, but
+  # grows the canvas for a larger one rather than cut it.
+  defp cloudinary_fit(fit) when fit in [:pad_unscaled, :pad_extract], do: "mpad"
   defp cloudinary_fit(:scale_up), do: "mfit"
   defp cloudinary_fit(:scale_down), do: "limit"
   defp cloudinary_fit(:squeeze), do: "scale"
@@ -1314,7 +1322,9 @@ defmodule Image.Components.URL do
   defp imgix_fit(:crop), do: "min"
   defp imgix_fit(:aspect_crop), do: "min"
   defp imgix_fit(:pad), do: "fill"
-  defp imgix_fit(:pad_scale_down), do: "fillmax"
+  # `fillmax` is also the nearest `:pad_extract`: it pads a smaller image
+  # unscaled, but scales a larger one down rather than cut it.
+  defp imgix_fit(fit) when fit in [:pad_scale_down, :pad_extract], do: "fillmax"
   defp imgix_fit(:scale_down), do: "max"
   defp imgix_fit(:squeeze), do: "scale"
   defp imgix_fit(_), do: nil
@@ -1506,11 +1516,11 @@ defmodule Image.Components.URL do
   defp imagekit_fit(:outside), do: {"c", "at_least"}
   defp imagekit_fit(:extract), do: {"cm", "extract"}
   # `pad_resize` enlarges, so it is `:pad`, and the nearest to
-  # `:pad_scale_down`. `pad_extract` pads a smaller image unscaled, as
-  # `:pad_unscaled` does, but cuts a larger one rather than grow the
-  # canvas.
+  # `:pad_scale_down`. `pad_extract` is `:pad_extract`, and the nearest
+  # `:pad_unscaled`: it pads a smaller image unscaled, but cuts a larger
+  # one rather than grow the canvas.
   defp imagekit_fit(fit) when fit in [:pad, :pad_scale_down], do: {"cm", "pad_resize"}
-  defp imagekit_fit(:pad_unscaled), do: {"cm", "pad_extract"}
+  defp imagekit_fit(fit) when fit in [:pad_unscaled, :pad_extract], do: {"cm", "pad_extract"}
   defp imagekit_fit(_cover), do: {"c", nil}
 
   # ImageKit places a crop by its top-left corner (`x`, `y`) or its
@@ -1671,8 +1681,9 @@ defmodule Image.Components.URL do
 
   defp iiif_size(nil), do: "max"
 
-  # `:pad_unscaled` never scales, so IIIF serves the image at its own size.
-  defp iiif_size(%Ops.Resize{fit: :pad_unscaled}), do: "max"
+  # `:pad_unscaled` and `:pad_extract` never scale, so IIIF serves the
+  # image at its own size.
+  defp iiif_size(%Ops.Resize{fit: fit}) when fit in [:pad_unscaled, :pad_extract], do: "max"
 
   defp iiif_size(%Ops.Resize{} = r) do
     upscale_prefix = if iiif_upscale?(r), do: "^", else: ""

@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.imgix/2` writes `Ops.Orientation` as `orient=N`, and `URL.cloudinary/2` writes orientation `1` as `a_ignore`.
 
-* `:scale_up`, `:pad_scale_down` and `:pad_unscaled` fits: Cloudflare `fit=scale-up` and `fit=pad`, Cloudinary `c_mfit`, `c_lpad` and `c_mpad`, imgix `fit=fillmax`.
+* `:scale_up`, `:pad_scale_down`, `:pad_unscaled` and `:pad_extract` fits: Cloudflare `fit=scale-up` and `fit=pad`, Cloudinary `c_mfit`, `c_lpad` and `c_mpad`, imgix `fit=fillmax`, ImageKit `cm-pad_extract`.
 
 * An `:aspect_crop` fit, written as Cloudflare `fit=aspect-crop` and imgix `fit=min`, and `:extract` on Cloudinary as `c_crop` with `x_`/`y_` for `{:crop_offset}`.
 

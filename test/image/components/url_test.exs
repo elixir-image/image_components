@@ -73,7 +73,8 @@ defmodule Image.Components.URLTest do
       outside: nil,
       scale_up: "fit=scale-up",
       pad_scale_down: "fit=pad",
-      pad_unscaled: nil
+      pad_unscaled: nil,
+      pad_extract: "fit=pad"
     },
     cloudinary: %{
       contain: "c_fit",
@@ -87,7 +88,8 @@ defmodule Image.Components.URLTest do
       outside: "c_fit",
       scale_up: "c_mfit",
       pad_scale_down: "c_lpad",
-      pad_unscaled: "c_mpad"
+      pad_unscaled: "c_mpad",
+      pad_extract: "c_mpad"
     },
     imgix: %{
       contain: nil,
@@ -101,7 +103,8 @@ defmodule Image.Components.URLTest do
       outside: nil,
       scale_up: nil,
       pad_scale_down: "fit=fillmax",
-      pad_unscaled: nil
+      pad_unscaled: nil,
+      pad_extract: "fit=fillmax"
     },
     imagekit: %{
       contain: "c-at_max_enlarge",
@@ -115,7 +118,8 @@ defmodule Image.Components.URLTest do
       outside: "c-at_least",
       scale_up: "c-at_max_enlarge",
       pad_scale_down: "cm-pad_resize",
-      pad_unscaled: "cm-pad_extract"
+      pad_unscaled: "cm-pad_extract",
+      pad_extract: "cm-pad_extract"
     },
     iiif: %{
       contain: "/^!300,300/",
@@ -129,7 +133,8 @@ defmodule Image.Components.URLTest do
       outside: "/^!300,300/",
       scale_up: "/^!300,300/",
       pad_scale_down: "/!300,300/",
-      pad_unscaled: "/max/"
+      pad_unscaled: "/max/",
+      pad_extract: "/max/"
     }
   }
 

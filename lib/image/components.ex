@@ -77,7 +77,8 @@ defmodule Image.Components do
     :aspect_crop,
     :scale_up,
     :pad_scale_down,
-    :pad_unscaled
+    :pad_unscaled,
+    :pad_extract
   ]
   @gravities [
     :auto,
@@ -173,7 +174,9 @@ defmodule Image.Components do
     box without cropping), `:extract` (cut the box from the
     original without resizing), `:scale_up` (enlarge to fit only an
     image smaller than the box), `:pad_scale_down` (fit without
-    enlarging, then pad) or `:pad_unscaled` (pad without scaling). Each provider writes the nearest fit
+    enlarging, then pad), `:pad_unscaled` (pad without scaling, growing
+    the canvas for a larger image) or `:pad_extract` (pad without
+    scaling, cutting a larger image to the box). Each provider writes the nearest fit
     it has; see the URL module's documentation. Optional.
 
   * `gravity` — `:center`, `:auto`, `:face`, `:north`, `:south`,

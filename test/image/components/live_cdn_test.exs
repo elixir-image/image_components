@@ -418,6 +418,28 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  # ImageKit's demo source is 600x600: a 1200x300 box pads the width and
+  # cuts a centred 300 from the height.
+  test "ImageKit :pad_extract keeps the box without scaling" do
+    pipeline =
+      Image.Components.build_pipeline(%{
+        width: 1200,
+        height: 300,
+        fit: :pad_extract,
+        background: "#ff0000",
+        format: :png
+      })
+
+    {:ok, image, _} = fetch_image(demo_url(:imagekit, pipeline))
+    assert_dimensions(image, expected_width: 1200, expected_height: 300)
+
+    {:ok, {_left, _top, content_width, content_height}} =
+      Image.find_trim(Image.flatten!(image), background: [255, 0, 0], threshold: 40)
+
+    assert abs(content_width - 600) <= 4
+    assert content_height == 300
+  end
+
   describe "fits that never enlarge" do
     test "Cloudinary :crop returns a source smaller than the box at its own size" do
       pipeline = Image.Components.build_pipeline(%{width: 3000, height: 600, fit: :crop})
