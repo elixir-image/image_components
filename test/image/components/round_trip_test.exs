@@ -31,6 +31,11 @@ defmodule Image.Components.RoundTripTest do
 
   # Every value of `Ops.Resize.gravity()`, for the gravity table below.
   @providers [:cloudflare, :cloudinary, :imgix, :imagekit]
+
+  # Cloudinary and ImageKit take a resize's focal point only in source
+  # pixels, so `{:xy, x, y}` is dropped there and parses back as centre.
+  @focal_point_providers [:cloudflare, :imgix]
+  @centred_focal_point_providers @providers -- @focal_point_providers
   @corners [:north_east, :north_west, :south_east, :south_west]
   @named_gravities [:auto, :face, :center, :north, :south, :east, :west] ++ @corners
   @focal_point {:xy, 0.25, 0.75}
@@ -227,11 +232,24 @@ defmodule Image.Components.RoundTripTest do
       end
     end
 
-    for provider <- @providers do
+    for provider <- @focal_point_providers do
       test "#{provider} accepts integer focal coordinates" do
         assert project_and_parse(unquote(provider), {:xy, 1, 0}) == {:ok, {:xy, 1.0, 0.0}}
       end
+    end
 
+    test "Cloudinary and ImageKit leave a focal point out of the URL" do
+      pipeline = %Pipeline{
+        ops: [%Ops.Resize{width: 300, height: 60, fit: :cover, gravity: @focal_point}]
+      }
+
+      assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
+               "/demo/image/upload/w_300,h_60,c_fill/x.jpg"
+
+      refute URL.imagekit(pipeline, source_path: "/x.jpg") =~ ~r/fo-|x-|y-/
+    end
+
+    for provider <- @providers do
       test "#{provider} drops an invalid focal point" do
         for gravity <- [{:xy, 1.5, 0.5}, {:xy, -0.1, 0.5}, {:xy, "a", 0.5}, :bogus] do
           assert {:ok, :center} = project_and_parse(unquote(provider), gravity)
@@ -268,6 +286,11 @@ defmodule Image.Components.RoundTripTest do
 
   defp expected_gravity(:cloudflare, gravity) do
     Map.get(@cloudflare_corners, gravity, gravity)
+  end
+
+  defp expected_gravity(provider, {:xy, _x, _y})
+       when provider in @centred_focal_point_providers do
+    :center
   end
 
   defp expected_gravity(_provider, gravity) do

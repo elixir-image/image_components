@@ -214,6 +214,48 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  # A wide crop forces the gravity to matter. A URL the CDN cannot
+  # honour comes back as an error or as the untransformed original,
+  # so the size check catches both.
+  describe "gravity" do
+    for provider <- [:cloudinary, :imgix, :imagekit],
+        gravity <- [:north_east, :south_west, {:xy, 0.25, 0.75}] do
+      test "#{provider} renders a 300x60 crop with gravity #{inspect(gravity)}" do
+        gravity = unquote(Macro.escape(gravity))
+
+        pipeline = %Pipeline{
+          ops: [%Ops.Resize{width: 300, height: 60, fit: :cover, gravity: gravity}],
+          output: %Ops.Format{type: :jpeg, quality: 75}
+        }
+
+        {:ok, image, content_type} = fetch_image(demo_url(unquote(provider), pipeline))
+
+        assert content_type =~ ~r{^image/}
+        assert_dimensions(image, expected_width: 300, expected_height: 60)
+      end
+    end
+  end
+
+  defp demo_url(:cloudinary, pipeline) do
+    URL.cloudinary(pipeline,
+      source_path: "/sample.jpg",
+      host: "https://res.cloudinary.com",
+      cloudinary_account: "demo"
+    )
+  end
+
+  defp demo_url(:imgix, pipeline) do
+    URL.imgix(pipeline, source_path: "/frog.jpg", host: "https://assets.imgix.net")
+  end
+
+  defp demo_url(:imagekit, pipeline) do
+    URL.imagekit(pipeline,
+      source_path: "/medium_cafe_B1iTdD0C.jpg",
+      host: "https://ik.imagekit.io",
+      imagekit_endpoint: "demo"
+    )
+  end
+
   # ── helpers ─────────────────────────────────────────────────────
 
   defp fetch_image(url) do

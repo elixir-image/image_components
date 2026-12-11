@@ -56,6 +56,15 @@ defmodule Image.Components.URL do
       silently dropped. See `guides/iiif_conformance.md` in
       `image_plug`.
 
+  Gravity differs too. **Cloudflare** has no corner names, so the
+  four corner gravities are written as the focal point at that
+  corner (`gravity=1x0` for `:north_east`). A `{:xy, x, y}` focal
+  point is carried by **Cloudflare** (`gravity=0.25x0.75`) and
+  **imgix** (`crop=focalpoint&fp-x=0.25&fp-y=0.75`). **Cloudinary**
+  and **ImageKit** take a resize's focal point only in source pixels,
+  which a URL builder does not know, so there `{:xy, x, y}` is
+  dropped and the crop is centred. **IIIF** drops gravity entirely.
+
   ## Examples
 
       iex> alias Image.Plug.Pipeline
@@ -776,16 +785,12 @@ defmodule Image.Components.URL do
   defp cloudinary_resize(nil), do: []
 
   defp cloudinary_resize(%Ops.Resize{} = r) do
-    gravity = focal_gravity(r.gravity)
-
     []
     |> cl_opt("w", r.width)
     |> cl_opt("h", r.height)
     |> cl_opt_unless_default("dpr", r.dpr, 1)
     |> cl_opt_unless_default("c", cloudinary_fit(r.fit), "fit")
-    |> cl_opt_unless_default("g", cloudinary_gravity(gravity), "center")
-    |> cl_opt("x", focal_x(gravity))
-    |> cl_opt("y", focal_y(gravity))
+    |> cl_opt_unless_default("g", cloudinary_gravity(r.gravity), "center")
     # `z_<float>` is only valid in Cloudinary's URL grammar when
     # paired with `g_face` — emitting `z_` alone causes the parser
     # to treat the rest of the path as malformed and return
@@ -818,7 +823,6 @@ defmodule Image.Components.URL do
   defp cloudinary_gravity(:south_west), do: "south_west"
   defp cloudinary_gravity(:east), do: "east"
   defp cloudinary_gravity(:west), do: "west"
-  defp cloudinary_gravity({:xy, _, _}), do: "xy_center"
   defp cloudinary_gravity(_), do: nil
 
   defp cloudinary_format(nil), do: []
@@ -1025,16 +1029,12 @@ defmodule Image.Components.URL do
   defp imagekit_resize(nil), do: []
 
   defp imagekit_resize(%Ops.Resize{} = r) do
-    gravity = focal_gravity(r.gravity)
-
     []
     |> ik_opt("w", r.width)
     |> ik_opt("h", r.height)
     |> ik_opt_unless_default("dpr", r.dpr, 1)
     |> ik_opt_unless_default("c", imagekit_fit(r.fit), "maintain_ratio")
-    |> ik_opt_unless_default("fo", imagekit_focus(gravity), "center")
-    |> ik_opt("x", focal_x(gravity))
-    |> ik_opt("y", focal_y(gravity))
+    |> ik_opt_unless_default("fo", imagekit_focus(r.gravity), "center")
     # ImageKit's `z-<float>` is face-zoom in `[0, 1]`. Only
     # meaningful with `fo-face`; emitted regardless to match the
     # IR.
@@ -1066,7 +1066,6 @@ defmodule Image.Components.URL do
   defp imagekit_focus(:north_west), do: "top_left"
   defp imagekit_focus(:south_east), do: "bottom_right"
   defp imagekit_focus(:south_west), do: "bottom_left"
-  defp imagekit_focus({:xy, _, _}), do: "custom"
   defp imagekit_focus(_), do: nil
 
   defp imagekit_format(nil), do: []

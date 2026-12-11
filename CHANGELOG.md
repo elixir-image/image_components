@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.cloudflare/2` writes the corner gravities as focal points (`gravity=1x0`) rather than names Cloudflare lacks, and no longer raises on an integer focal coordinate.
 
-* `URL.cloudinary/2`, `URL.imgix/2` and `URL.imagekit/2` write the `{:xy, x, y}` focal point's coordinates, which were dropped so it parsed back as centre.
+* `URL.imgix/2` writes the `{:xy, x, y}` focal point's `fp-x`/`fp-y`, which were missing. `URL.cloudinary/2` and `URL.imagekit/2` drop it and centre the crop, since those CDNs take a focal point only in source pixels.
 
 ## [v0.3.0] — 2026-12-11
 
