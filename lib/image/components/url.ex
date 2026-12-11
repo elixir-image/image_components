@@ -119,7 +119,9 @@ defmodule Image.Components.URL do
   a centred section where it is larger (ImageKit `cm-pad_extract`, and
   on Cloudinary a centred `c_crop` to the box followed by `c_mpad` in a
   later stage); elsewhere it is the nearest pad, which pads a smaller
-  image the same way. Cloudflare has no pad that enlarges, so its `:pad` is `fit=pad`
+  image the same way. `:pad_extend` fits the image and fills the rest of
+  the box by repeating its edge pixels, imgix's `fit=clamp`; the other
+  providers write their pad, which fills it with a colour. Cloudflare has no pad that enlarges, so its `:pad` is `fit=pad`
   too. **ImageKit** has no cover that never enlarges, so
   its `:crop` and `:aspect_crop` are a `:cover`; its `:outside`
   (`c-at_least`) and `:extract` (`cm-extract`) are its own. A fit
@@ -220,7 +222,9 @@ defmodule Image.Components.URL do
   @compass_turn Map.new(@compass, &{&1, true})
 
   # The fits that pad the image to its box, so its padding colour is drawn.
-  @pad_fits [:pad, :pad_scale_down, :pad_unscaled, :pad_extract]
+  # `:pad_extend` fills the box with the image's edge pixels on imgix,
+  # and is a plain pad on the providers that write it as their nearest.
+  @pad_fits [:pad, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend]
 
   defguardp is_pixel(value) when is_integer(value) and value >= 0
 
@@ -912,6 +916,7 @@ defmodule Image.Components.URL do
   defp cloudflare_fit(:cover), do: "cover"
   defp cloudflare_fit(:crop), do: "crop"
   defp cloudflare_fit(:pad), do: "pad"
+  defp cloudflare_fit(:pad_extend), do: "pad"
   defp cloudflare_fit(:scale_down), do: "scale-down"
   defp cloudflare_fit(:squeeze), do: "squeeze"
   defp cloudflare_fit(_other), do: nil
@@ -1413,6 +1418,7 @@ defmodule Image.Components.URL do
   defp cloudinary_fit(:aspect_crop), do: "lfill"
   defp cloudinary_fit(:extract), do: "crop"
   defp cloudinary_fit(:pad), do: "pad"
+  defp cloudinary_fit(:pad_extend), do: "pad"
   defp cloudinary_fit(:pad_scale_down), do: "lpad"
   # `c_mpad` pads a smaller image unscaled, as `:pad_extract` does, but
   # grows the canvas for a larger one rather than cut it.
@@ -1551,6 +1557,7 @@ defmodule Image.Components.URL do
   defp imgix_fit(:crop), do: "min"
   defp imgix_fit(:aspect_crop), do: "min"
   defp imgix_fit(:pad), do: "fill"
+  defp imgix_fit(:pad_extend), do: "clamp"
   # `fillmax` is also the nearest `:pad_extract`: it pads a smaller image
   # unscaled, but scales a larger one down rather than cut it.
   defp imgix_fit(fit) when fit in [:pad_scale_down, :pad_extract], do: "fillmax"
@@ -1797,7 +1804,9 @@ defmodule Image.Components.URL do
   # `:pad_scale_down`. `pad_extract` is `:pad_extract`, and the nearest
   # `:pad_unscaled`: it pads a smaller image unscaled, but cuts a larger
   # one rather than grow the canvas.
-  defp imagekit_fit(fit) when fit in [:pad, :pad_scale_down], do: {"cm", "pad_resize"}
+  defp imagekit_fit(fit) when fit in [:pad, :pad_scale_down, :pad_extend],
+    do: {"cm", "pad_resize"}
+
   defp imagekit_fit(fit) when fit in [:pad_unscaled, :pad_extract], do: {"cm", "pad_extract"}
   defp imagekit_fit(_cover), do: {"c", nil}
 

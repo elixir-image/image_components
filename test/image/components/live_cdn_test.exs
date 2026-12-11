@@ -117,6 +117,28 @@ defmodule Image.Components.LiveCdnTest do
       assert_dimensions(image, expected_width: 400, expected_height: 400)
     end
 
+    # The 800x600 frog fits a 400x400 box as 400x300 from row 50, and
+    # imgix fills the rows above and below with copies of its edge rows.
+    test ":pad_extend repeats the edge pixels into the box" do
+      pipeline =
+        Image.Components.build_pipeline(%{
+          width: 400,
+          height: 400,
+          fit: :pad_extend,
+          format: :png
+        })
+
+      url = URL.imgix(pipeline, source_path: @source, host: @host)
+      {:ok, image, _content_type} = fetch_image(url)
+
+      assert_dimensions(image, expected_width: 400, expected_height: 400)
+
+      for x <- [20, 200, 380] do
+        assert Image.get_pixel(image, x, 0) == Image.get_pixel(image, x, 50)
+        assert Image.get_pixel(image, x, 399) == Image.get_pixel(image, x, 349)
+      end
+    end
+
     test "monochrome tint" do
       pipeline = %Pipeline{
         ops: [

@@ -78,7 +78,8 @@ defmodule Image.Components do
     :scale_up,
     :pad_scale_down,
     :pad_unscaled,
-    :pad_extract
+    :pad_extract,
+    :pad_extend
   ]
   @gravities [
     :auto,
@@ -175,8 +176,10 @@ defmodule Image.Components do
     original without resizing), `:scale_up` (enlarge to fit only an
     image smaller than the box), `:pad_scale_down` (fit without
     enlarging, then pad), `:pad_unscaled` (pad without scaling, growing
-    the canvas for a larger image) or `:pad_extract` (pad without
-    scaling, cutting a larger image to the box). Each provider writes the nearest fit
+    the canvas for a larger image), `:pad_extract` (pad without
+    scaling, cutting a larger image to the box) or `:pad_extend` (fit
+    and fill the rest of the box by repeating the edge pixels, imgix
+    `fit=clamp`). Each provider writes the nearest fit
     it has; see the URL module's documentation. Optional.
 
   * `gravity` — `:center`, `:auto`, `:face`, `:north`, `:south`,

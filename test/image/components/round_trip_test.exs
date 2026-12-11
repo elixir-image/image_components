@@ -132,7 +132,8 @@ defmodule Image.Components.RoundTripTest do
       ])
 
   defp non_default_fit(:imgix),
-    do: member_of([:cover, :aspect_crop, :pad, :pad_scale_down, :scale_down, :squeeze])
+    do:
+      member_of([:cover, :aspect_crop, :pad, :pad_scale_down, :pad_extend, :scale_down, :squeeze])
 
   defp non_default_fit(:imagekit),
     do: member_of([:pad, :scale_down, :squeeze, :outside, :extract, :pad_extract])

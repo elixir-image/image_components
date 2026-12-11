@@ -74,7 +74,8 @@ defmodule Image.Components.URLTest do
       scale_up: "fit=scale-up",
       pad_scale_down: "fit=pad",
       pad_unscaled: nil,
-      pad_extract: "fit=pad"
+      pad_extract: "fit=pad",
+      pad_extend: "fit=pad"
     },
     cloudinary: %{
       contain: "c_fit",
@@ -89,7 +90,8 @@ defmodule Image.Components.URLTest do
       scale_up: "c_mfit",
       pad_scale_down: "c_lpad",
       pad_unscaled: "c_mpad",
-      pad_extract: "c_crop/w_300,h_300,c_mpad"
+      pad_extract: "c_crop/w_300,h_300,c_mpad",
+      pad_extend: "c_pad,b_white"
     },
     imgix: %{
       contain: nil,
@@ -104,7 +106,8 @@ defmodule Image.Components.URLTest do
       scale_up: nil,
       pad_scale_down: "fit=fillmax",
       pad_unscaled: nil,
-      pad_extract: "fit=fillmax"
+      pad_extract: "fit=fillmax",
+      pad_extend: "fit=clamp"
     },
     imagekit: %{
       contain: "c-at_max_enlarge",
@@ -119,7 +122,8 @@ defmodule Image.Components.URLTest do
       scale_up: "c-at_max_enlarge",
       pad_scale_down: "cm-pad_resize",
       pad_unscaled: "cm-pad_extract",
-      pad_extract: "cm-pad_extract"
+      pad_extract: "cm-pad_extract",
+      pad_extend: "cm-pad_resize"
     },
     iiif: %{
       contain: "/^!300,300/",
@@ -134,7 +138,8 @@ defmodule Image.Components.URLTest do
       scale_up: "/^!300,300/",
       pad_scale_down: "/!300,300/",
       pad_unscaled: "/max/",
-      pad_extract: "/max/"
+      pad_extract: "/max/",
+      pad_extend: "/^!300,300/"
     }
   }
 
@@ -601,6 +606,17 @@ defmodule Image.Components.URLTest do
     test "keeps the stage's other ops with the crop and a later rotation after the pad" do
       assert pad_extract([%Ops.Rotate{angle: 90, before_resize: false}, %Ops.Blur{sigma: 2.0}]) ==
                "/demo/image/upload/w_1200,h_300,c_crop,e_blur:200/w_1200,h_300,c_mpad,b_white/a_90/x.jpg"
+    end
+  end
+
+  describe ":pad_extend" do
+    test "is imgix fit=clamp, which takes no padding colour" do
+      resize = %Ops.Resize{width: 400, height: 400, fit: :pad_extend}
+      pipeline = %Pipeline{ops: [resize, %Ops.Background{color: "#ff0000"}]}
+      url = URL.imgix(pipeline, source_path: "/x.jpg")
+
+      assert url =~ "fit=clamp"
+      refute url =~ "fill"
     end
   end
 end
