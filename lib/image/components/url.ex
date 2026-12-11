@@ -737,9 +737,25 @@ defmodule Image.Components.URL do
     []
   end
 
-  defp cloudflare_trim(nil), do: []
-  defp cloudflare_trim(%Ops.Trim{mode: :border}), do: opt([], "trim", "border")
-  defp cloudflare_trim(_), do: []
+  # Cloudflare trims a border it detects, or given edges as
+  # `top;right;bottom;left`.
+  defp cloudflare_trim(%Ops.Trim{mode: :border}) do
+    opt([], "trim", "border")
+  end
+
+  defp cloudflare_trim(%Ops.Trim{mode: :explicit} = trim) do
+    edges = [trim.top, trim.right, trim.bottom, trim.left]
+
+    if Enum.all?(edges, &is_pixel/1) do
+      opt([], "trim", Enum.join(edges, ";"))
+    else
+      []
+    end
+  end
+
+  defp cloudflare_trim(_trim) do
+    []
+  end
 
   # The `#` is encoded: a bare one would end the URL's path.
   defp cloudflare_background(%Ops.Background{color: color}) do
@@ -776,6 +792,20 @@ defmodule Image.Components.URL do
 
   defp expand_hex(digits) do
     digits
+  end
+
+  # An `[r, g, b]` colour as six lowercase hex digits; `nil` for anything
+  # else.
+  defp rgb_hex([red, green, blue] = rgb)
+       when red in 0..255 and green in 0..255 and blue in 0..255 do
+    Enum.map_join(
+      rgb,
+      &(&1 |> Integer.to_string(16) |> String.pad_leading(2, "0") |> String.downcase())
+    )
+  end
+
+  defp rgb_hex(_color) do
+    nil
   end
 
   # A rotation in degrees normalised to `0...360`, an integer when it is
@@ -887,7 +917,8 @@ defmodule Image.Components.URL do
       cloudinary_blur_sharpen(pipeline),
       cloudinary_vignette(find_op(pipeline, Ops.Vignette)),
       cloudinary_rotate(find_op(pipeline, Ops.Rotate)),
-      cloudinary_background(find_op(pipeline, Ops.Background))
+      cloudinary_background(find_op(pipeline, Ops.Background)),
+      cloudinary_trim(find_op(pipeline, Ops.Trim))
     ]
     |> Enum.concat()
   end
@@ -913,6 +944,23 @@ defmodule Image.Components.URL do
   end
 
   defp cloudinary_background(_background) do
+    []
+  end
+
+  # Cloudinary's `e_trim` takes a tolerance in `0..100`, a trim threshold
+  # of `div(tolerance * 255, 100)`, so the threshold is written as the
+  # smallest tolerance that reaches it. Its colour is bare hex.
+  defp cloudinary_trim(%Ops.Trim{mode: :border, threshold: threshold, color: color})
+       when is_integer(threshold) and threshold >= 0 do
+    tolerance = min(div(threshold * 100 + 254, 255), 100)
+
+    case rgb_hex(color) do
+      nil -> ["e_trim:#{tolerance}"]
+      hex -> ["e_trim:#{tolerance}:#{hex}"]
+    end
+  end
+
+  defp cloudinary_trim(_trim) do
     []
   end
 
@@ -1169,9 +1217,18 @@ defmodule Image.Components.URL do
     []
   end
 
-  defp imgix_trim(nil), do: []
-  defp imgix_trim(%Ops.Trim{mode: :border}), do: qs([], "trim", "auto")
-  defp imgix_trim(_), do: []
+  # imgix trims at a fixed threshold, by the colour it detects
+  # (`trim=auto`) or by one it is given (`trim=color&trimcolor=`).
+  defp imgix_trim(%Ops.Trim{mode: :border, color: color}) do
+    case rgb_hex(color) do
+      nil -> qs([], "trim", "auto")
+      hex -> [{"trim", "color"}, {"trimcolor", hex}]
+    end
+  end
+
+  defp imgix_trim(_trim) do
+    []
+  end
 
   defp imgix_background(%Ops.Background{color: color}) do
     qs([], "bg", hex_color(color))
@@ -1195,9 +1252,24 @@ defmodule Image.Components.URL do
       imagekit_format(pipeline.output),
       imagekit_blur_sharpen(pipeline),
       imagekit_rotate(find_op(pipeline, Ops.Rotate)),
-      imagekit_background(find_op(pipeline, Ops.Background))
+      imagekit_background(find_op(pipeline, Ops.Background)),
+      imagekit_trim(find_op(pipeline, Ops.Trim))
     ]
     |> Enum.concat()
+  end
+
+  # ImageKit trims by the colour it detects: `t-true` at threshold 10,
+  # `t-<1..99>` at another. It takes no colour.
+  defp imagekit_trim(%Ops.Trim{mode: :border, threshold: 10}) do
+    ["t-true"]
+  end
+
+  defp imagekit_trim(%Ops.Trim{mode: :border, threshold: threshold}) when is_integer(threshold) do
+    ["t-#{threshold |> max(1) |> min(99)}"]
+  end
+
+  defp imagekit_trim(_trim) do
+    []
   end
 
   defp imagekit_resize(nil), do: []

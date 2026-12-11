@@ -327,6 +327,18 @@ defmodule Image.Components.LiveCdnTest do
              difference(rotated_image, turned(plain_image, -90))
   end
 
+  # The demo sources have no border to trim, so the check is that each
+  # CDN accepts the trim the components write.
+  for provider <- [:cloudinary, :imgix, :imagekit] do
+    test "#{provider} accepts a trim" do
+      pipeline = Image.Components.build_pipeline(%{width: 200, trim: true})
+      {:ok, image, content_type} = fetch_image(demo_url(unquote(provider), pipeline))
+
+      assert content_type =~ ~r{^image/}
+      assert Image.width(image) == 200
+    end
+  end
+
   # The Cloudinary demo source is 864x576 and the imgix one 2560x1920.
   describe "fits that never enlarge" do
     test "Cloudinary :crop returns a source smaller than the box at its own size" do

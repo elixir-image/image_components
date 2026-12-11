@@ -364,13 +364,46 @@ defmodule Image.Components.RoundTripTest do
       end
     end
 
-    for provider <- [:cloudflare, :imgix] do
+    for provider <- @providers do
       test "#{provider} round-trips a border trim" do
         pipeline = %Pipeline{ops: [%Ops.Trim{mode: :border}]}
 
         assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
-        assert %Ops.Trim{mode: :border} = find_op(parsed, Ops.Trim)
+        assert %Ops.Trim{mode: :border, threshold: 10} = find_op(parsed, Ops.Trim)
       end
+    end
+
+    # Cloudinary's tolerance is in steps of 2.55, so it reaches the
+    # threshold asked for or the next one above it.
+    test "Cloudinary and ImageKit carry a trim threshold" do
+      for threshold <- [1, 10, 25, 50, 99] do
+        pipeline = %Pipeline{ops: [%Ops.Trim{mode: :border, threshold: threshold}]}
+
+        assert {:ok, parsed} = parse_url(:imagekit, pipeline)
+        assert %Ops.Trim{threshold: ^threshold} = find_op(parsed, Ops.Trim)
+
+        assert {:ok, parsed} = parse_url(:cloudinary, pipeline)
+        assert %Ops.Trim{threshold: written} = find_op(parsed, Ops.Trim)
+        assert written >= threshold and written - threshold < 3
+      end
+    end
+
+    test "Cloudinary and imgix carry a trim colour" do
+      pipeline = %Pipeline{ops: [%Ops.Trim{mode: :border, color: [255, 0, 16]}]}
+
+      for provider <- [:cloudinary, :imgix] do
+        assert {:ok, parsed} = parse_url(provider, pipeline)
+        assert %Ops.Trim{color: [255, 0, 16]} = find_op(parsed, Ops.Trim)
+      end
+    end
+
+    test "Cloudflare carries an explicit trim" do
+      trim = %Ops.Trim{mode: :explicit, top: 5, right: 0, bottom: 6, left: 7}
+
+      assert {:ok, parsed} = parse_url(:cloudflare, %Pipeline{ops: [trim]})
+
+      assert %Ops.Trim{mode: :explicit, top: 5, right: 0, bottom: 6, left: 7} =
+               find_op(parsed, Ops.Trim)
     end
   end
 

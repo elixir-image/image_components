@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Added
 
-* `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`) and background (`b_rgb:`).
+* `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`), background (`b_rgb:`) and trim (`e_trim`), and `URL.imagekit/2` trim (`t-`).
 
 * An `:aspect_crop` fit, written as Cloudflare `fit=aspect-crop` and imgix `fit=min`, and `:extract` on Cloudinary as `c_crop` with `x_`/`y_` for `{:crop_offset}`.
 

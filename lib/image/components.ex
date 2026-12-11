@@ -191,7 +191,7 @@ defmodule Image.Components do
 
   * `rotate` — clockwise rotation in degrees, any number, normalised to `0...360`. The rotation comes before the resize, so `width` and `height` are those of the rotated image. Cloudinary, imgix, ImageKit and IIIF take any angle; Cloudflare takes only `90`, `180` and `270` and drops any other. imgix keeps the frame and zooms the rotated image to fill it, even for a quarter turn. Optional.
 
-  * `trim` — `true` trims a uniform border. Only Cloudflare (`trim=border`) and imgix (`trim=auto`) carry it. Optional.
+  * `trim` — `true` trims a uniform border, by the colour the CDN detects: Cloudflare `trim=border`, Cloudinary `e_trim:4`, imgix `trim=auto` and ImageKit `t-true`, each at the same tolerance. IIIF drops it. Optional.
 
   * `background` — a hex colour, `"#rgb"`, `"#rrggbb"` or `"#rrggbbaa"`, that fills transparency and the padding of `fit={:pad}`. Each provider gets it in its own form; IIIF drops it. Optional.
 

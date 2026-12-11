@@ -260,7 +260,7 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 | `Vignette` | — | ✓ | — | — | — |
 | `Tint` | — | — | ✓ (mono only) | — | — |
 | `Rotate` | ✓ (quarter turns) | ✓ | ✓ (zooms to the frame) | ✓ | ✓ |
-| `Trim` | ✓ | — | ✓ | — | — |
+| `Trim` | ✓ | ✓ | ✓ | ✓ | — |
 | `Background` | ✓ | ✓ | ✓ | ✓ | — |
 | `face_zoom` | ✓ | ✓ | — | ✓ | — |
 | `Crop` | — | — | — | — | ✓ |
