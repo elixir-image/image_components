@@ -12,7 +12,7 @@ defmodule Image.Components.Signing do
   Self-contained — does not depend on `image_plug`. Both packages
   share the wire format, not the code.
 
-  ### Examples
+  ### Example
 
       iex> path = "/cdn-cgi/image/width=200/photo.jpg"
       iex> signed = Image.Components.Signing.sign(path, ["secret"])

@@ -30,7 +30,7 @@ end
 
 ## How a request flows
 
-```
+```text
                        ┌─────────────────────────────┐
   HEEx attribute set ─►│ Image.Components.image/1    │
                        │   build_pipeline/1          │
@@ -105,10 +105,13 @@ Behind the scenes, `image_plug`'s `Image.Plug.FaceAware.face_crop/2` invokes `Im
 
 `face_zoom` projects to:
 
-* Cloudflare: `face-zoom=<float>`
-* Cloudinary: `z_<float>`
-* ImageKit: `z-<float>`
-* imgix: silently dropped (no equivalent in imgix's URL grammar)
+* **Cloudflare** — `face-zoom=<float>`.
+
+* **Cloudinary** — `z_<float>`.
+
+* **ImageKit** — `z-<float>`.
+
+* **imgix** — silently dropped (no equivalent in imgix's URL grammar).
 
 ## Adjust effects: per-CDN encoding
 
@@ -136,6 +139,7 @@ ImageKit's URL grammar has no parameterised contrast — only an unparameterised
 These two are honest single-CDN features:
 
 * `vignette={0.6}` projects to Cloudinary's `e_vignette:60`. The other three providers drop it.
+
 * `tint="#80a0c0"` projects to imgix's `monochrome=80a0c0`. The other three providers drop it.
 
 ```heex
@@ -168,17 +172,15 @@ The full transform set (width, height, blur, contrast, etc.) is shared across al
 If you need the URL or pipeline without going through HEEx — for example, in a JSON API response or a job that pre-warms a CDN — call the URL builders directly:
 
 ```elixir
-alias Image.Components.URL
-alias Image.Plug.Pipeline
-alias Image.Plug.Pipeline.Ops
-
-pipeline = %Pipeline{
-  ops: [%Ops.Resize{width: 600, fit: :cover, gravity: :face, face_zoom: 0.6}],
-  output: %Ops.Format{type: :webp, quality: 80}
-}
-
-URL.cloudflare(pipeline, source_path: "/cat.jpg", host: "/img")
-# => "/img/cdn-cgi/image/width=600,fit=cover,gravity=face,face-zoom=0.6,format=webp,quality=80/cat.jpg"
+iex> alias Image.Components.URL
+iex> alias Image.Plug.Pipeline
+iex> alias Image.Plug.Pipeline.Ops
+iex> pipeline = %Pipeline{
+...>   ops: [%Ops.Resize{width: 600, fit: :cover, gravity: :face, face_zoom: 0.6}],
+...>   output: %Ops.Format{type: :webp, quality: 80}
+...> }
+iex> URL.cloudflare(pipeline, source_path: "/cat.jpg", host: "/img")
+"/img/cdn-cgi/image/width=600,fit=cover,gravity=face,face-zoom=0.6,format=webp,quality=80/cat.jpg"
 ```
 
 Or build the same pipeline from a flat attribute map via the `@doc false` `Image.Components.build_pipeline` helper:
@@ -214,7 +216,11 @@ Both components also take attributes that shape the HTML around the URL rather t
 ## See also
 
 * The README's feature gap table — what each CDN's URL grammar can carry.
+
 * `Image.Components.URL` — module docs for the four URL builders, including provider semantic differences.
+
 * [`image_plug`'s usage guide](https://hexdocs.pm/image_plug/usage.html) — how to mount the four providers in a Phoenix endpoint or Plug.Router.
+
 * [`image_plug`'s face-aware guide](https://hexdocs.pm/image_plug/face_aware.html) — the seam between `image_plug` and `image_vision` and what happens when `image_vision` is absent.
+
 * [`image_playground`](https://github.com/elixir-image/image_playground) — exercises every transform in this guide live, with sliders.

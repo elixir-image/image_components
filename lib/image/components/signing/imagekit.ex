@@ -34,7 +34,7 @@ defmodule Image.Components.Signing.ImageKit do
 
   * The path with `?ik-s=<hex>` (and optional `?ik-t=…`) appended.
 
-  ### Examples
+  ### Example
 
       iex> Image.Components.Signing.ImageKit.sign("/demo/tr:w-200/cat.jpg", ["k"])
       ...> |> String.contains?("?ik-s=")

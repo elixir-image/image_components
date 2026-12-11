@@ -5,8 +5,11 @@ Modern responsive images solve four distinct problems, and a single `<picture>` 
 The four problems:
 
 * **Format negotiation** — serve AVIF to browsers that decode it, WebP to those that don't, JPEG/PNG as the universal fallback.
+
 * **Density selection** — serve a 1×, 2×, or 3× pixel-density variant based on the device's display resolution.
+
 * **Width selection** — serve an image whose pixel width matches the layout slot the image occupies, so a 320 px-wide `<img>` slot doesn't download a 1200 px image.
+
 * **Art direction** — show a different *crop* (not just a different size) at different viewport sizes — e.g. a tight portrait crop on phones, a wide landscape crop on desktop.
 
 Format and density are about the same image at different bitrates. Width is about the same image at different pixel sizes. Art direction is about *different images*. The HTML element you reach for differs by case.
@@ -379,6 +382,9 @@ For art-directed `<picture>` cases where the crop's aspect ratio differs across 
 ## Related
 
 * [Usage](https://hexdocs.pm/image_components/usage.html) — the basics of `<.image>` and `<.picture>`.
+
 * [Local server in dev, native CDN in prod](https://hexdocs.pm/image_components/environments.html) — the `host=` knob the recipes here all assume.
+
 * [`image_plug`'s CDN-origin guide](https://hexdocs.pm/image_plug/cdn_origin.html) — caching the URLs your `srcset` rows produce.
+
 * `Image.Components.URL` — the four URL builders the wrappers above call.

@@ -180,6 +180,20 @@ defmodule Image.Components.IIIF do
     with viewer-mount data attributes plus a fallback `<img>`
     (viewer).
 
+  ### Examples
+
+      <.iiif src="/cat.jpg" host="https://iiif.example.org" width={400} />
+
+      <.iiif
+        src="/atlas.jpg"
+        host="https://iiif.example.org"
+        mode={:tiles}
+        source_width={4096}
+        source_height={4096}
+        tile_width={512}
+        scale_factor={2}
+      />
+
   """
   attr(:src, :string, required: true)
   attr(:host, :string, default: "")

@@ -215,5 +215,7 @@ The provider you pick in dev should usually be the provider you pay for in prod,
 ## Related
 
 * [`image_plug`'s sources guide](https://hexdocs.pm/image_plug/sources.html) — how source resolution actually works, the default file resolver, the HTTP resolver, and how to add a custom one (S3 example).
+
 * [`image_plug`'s usage guide](https://hexdocs.pm/image_plug/usage.html) — the full mount story.
+
 * `Image.Components.URL` — the four URL builders this guide configures around.

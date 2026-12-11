@@ -33,7 +33,7 @@ defmodule Image.Components.Signing.Imgix do
 
   * The path with `?s=<hex>` (and optional `?expires=…`) appended.
 
-  ### Examples
+  ### Example
 
       iex> Image.Components.Signing.Imgix.sign("/cat.jpg?w=200", ["secret"])
       ...> =~ "?w=200&s="

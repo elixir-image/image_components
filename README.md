@@ -2,11 +2,15 @@
 
 Phoenix.Component wrappers (`<.image>` and `<.picture>`) that emit URLs in the documented URL grammars of four major image CDNs plus the [IIIF Image API 3.0](https://iiif.io/api/image/3.0/) standard:
 
-* **Cloudflare Images** (`/cdn-cgi/image/<options>/<source>`)
-* **Cloudinary** (`/<account>/image/upload/<options>/<source>`)
-* **imgix** (`/<source>?<options>`)
-* **ImageKit** (`/<endpoint>/tr:<options>/<source>`)
-* **IIIF** (`/iiif/3/<id>/<region>/<size>/<rotation>/<quality>.<format>`)
+* **Cloudflare Images** — `/cdn-cgi/image/<options>/<source>`.
+
+* **Cloudinary** — `/<account>/image/upload/<options>/<source>`.
+
+* **imgix** — `/<source>?<options>`.
+
+* **ImageKit** — `/<endpoint>/tr:<options>/<source>`.
+
+* **IIIF** — `/iiif/3/<id>/<region>/<size>/<rotation>/<quality>.<format>`.
 
 Point the `host=` attribute at your real Cloudflare / Cloudinary / imgix / ImageKit account and the URLs `<.image>` produces hit those services directly. There is no Elixir-side image processing in the request path, no proxy server you have to run, and no operational dependency on the rest of the `elixir-image` libraries — just URL string construction in your render template, exactly like every other Phoenix.Component.
 
@@ -98,7 +102,7 @@ That's it — the rendered `<img src="…">` URL is the one Cloudflare Images it
 Each CDN needs a `provider=` and a `host=`. Two providers also need an account/endpoint segment in the URL path; the components default both to `"demo"` (a public test account on each service) so the quick-start examples Just Work, but you'll override them once you point at your own account.
 
 | Provider | `provider=` | `host=` (your CDN's edge) | Account segment attribute |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | **Cloudflare Images** | `:cloudflare` | `"https://imagedelivery.net/<account-hash>"` (hosted form) or `"https://your-zone.example.com"` (zone form) | n/a — the account hash is in the host |
 | **Cloudinary** | `:cloudinary` | `"https://res.cloudinary.com"` | `cloudinary_account="<your-cloud-name>"` |
 | **imgix** | `:imgix` | `"https://<your-source>.imgix.net"` | n/a — the source is in the host |
@@ -181,9 +185,17 @@ The signature covers everything after the origin, so a path `host` such as `/img
 `placeholder` shows a tiny blurred version of the image behind the `<img>` while it loads. Build it once, when the image is uploaded, and store it with the image's other metadata:
 
 ```elixir
-{:ok, placeholder} = Image.Components.Placeholder.from_image("priv/static/uploads/cat.jpg")
-# or, from a stored BlurHash
-{:ok, placeholder} = Image.Components.Placeholder.from_blurhash(blurhash, width: 32, height: 20)
+iex> {:ok, placeholder} = Image.Components.Placeholder.from_image("priv/static/uploads/cat.jpg")
+iex> String.starts_with?(placeholder, "data:image/webp;base64,")
+true
+```
+
+Or from a stored [BlurHash](https://blurha.sh):
+
+```elixir
+iex> {:ok, placeholder} = Image.Components.Placeholder.from_blurhash("LSFO}q_3V@M{%%%NWAaxxvf5n}t8", width: 32, height: 20)
+iex> String.starts_with?(placeholder, "data:image/webp;base64,")
+true
 ```
 
 Then pass it, with the page's Content-Security-Policy nonce if it has one:
@@ -199,17 +211,15 @@ With a `nonce`, the component emits a `<style nonce="…">` element that sets th
 If you only need URLs, skip the components and call the projector directly:
 
 ```elixir
-alias Image.Components.URL
-alias Image.Plug.Pipeline
-alias Image.Plug.Pipeline.Ops
-
-pipeline = %Pipeline{
-  ops: [%Ops.Resize{width: 600, fit: :cover, gravity: :face}],
-  output: %Ops.Format{type: :webp, quality: 80}
-}
-
-URL.cloudflare(pipeline, source_path: "/cat.jpg", host: "/img")
-# => "/img/cdn-cgi/image/width=600,fit=cover,gravity=face,format=webp,quality=80/cat.jpg"
+iex> alias Image.Components.URL
+iex> alias Image.Plug.Pipeline
+iex> alias Image.Plug.Pipeline.Ops
+iex> pipeline = %Pipeline{
+...>   ops: [%Ops.Resize{width: 600, fit: :cover, gravity: :face}],
+...>   output: %Ops.Format{type: :webp, quality: 80}
+...> }
+iex> URL.cloudflare(pipeline, source_path: "/cat.jpg", host: "/img")
+"/img/cdn-cgi/image/width=600,fit=cover,gravity=face,format=webp,quality=80/cat.jpg"
 ```
 
 ## Provider semantic differences
@@ -222,25 +232,30 @@ Adjust effects (`brightness`, `contrast`, `saturation`, `gamma`) have one IR —
 
 * **ImageKit** has no parameterised brightness/contrast/saturation/gamma in its URL grammar — only an unparameterised `e-contrast` toggle. The IR multiplier cannot be faithfully expressed and is silently dropped. No approximation is performed; the resulting URL is what ImageKit can carry.
 
+Gravity differs too. Cloudflare has no corner names, so the corner gravities become positions (`gravity=1x0` for `:north_east`). A relative `{:xy, x, y}` gravity reaches Cloudflare and imgix, and a `{:pixel, x, y}` focal point in source pixels reaches Cloudinary alone; ImageKit's URL coordinates are in the resized image, so it takes neither. A provider that cannot express a gravity centres the crop.
+
 Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` survives only into imgix (`monochrome=<hex>`). The other CDNs drop these silently.
 
 ## Provider feature gaps
 
-| IR op           | Cloudflare    | Cloudinary  | imgix         | ImageKit      | IIIF                  |
-| --------------- | ------------- | ----------- | ------------- | ------------- | --------------------- |
-| `Resize`        | ✓             | ✓           | ✓             | ✓             | ✓ (`fit: :cover` —)   |
-| `Format`        | ✓             | ✓           | ✓             | ✓             | ✓ (`:auto` →fallback) |
-| `Adjust`        | ✓ (raw mult.) | ✓ (centred) | ✓ (centred)   | —             | gray only             |
-| `Blur`          | ✓             | ✓           | ✓             | ✓             | —                     |
-| `Sharpen`       | ✓             | ✓           | ✓             | ✓             | —                     |
-| `Vignette`      | —             | ✓           | —             | —             | —                     |
-| `Tint`          | —             | —           | ✓ (mono only) | —             | —                     |
-| `Rotate`        | ✓             | —           | ✓             | ✓             | ✓ (any 0..360)        |
-| `Trim`          | ✓             | —           | ✓             | —             | —                     |
-| `Background`    | ✓             | —           | ✓             | ✓             | —                     |
-| `face_zoom`     | ✓             | ✓           | —             | ✓             | —                     |
-| `Crop`          | —             | —           | —             | —             | ✓                     |
-| `Posterize{2}`  | —             | —           | —             | —             | ✓ (→ bitonal)         |
+| IR op | Cloudflare | Cloudinary | imgix | ImageKit | IIIF |
+|---|---|---|---|---|---|
+| `Resize` | ✓ | ✓ | ✓ | ✓ | ✓ (no `:cover`) |
+| `Format` | ✓ | ✓ | ✓ | ✓ | ✓ (`:auto` falls back) |
+| Compass `gravity` | ✓ | ✓ | ✓ | ✓ | — |
+| `{:xy, x, y}` gravity | ✓ | — | ✓ | — | — |
+| `{:pixel, x, y}` gravity | — | ✓ | — | — | — |
+| `Adjust` | ✓ (raw mult.) | ✓ (centred) | ✓ (centred) | — | gray only |
+| `Blur` | ✓ | ✓ | ✓ | ✓ | — |
+| `Sharpen` | ✓ | ✓ | ✓ | ✓ | — |
+| `Vignette` | — | ✓ | — | — | — |
+| `Tint` | — | — | ✓ (mono only) | — | — |
+| `Rotate` | ✓ | — | ✓ | ✓ | ✓ (any 0..360) |
+| `Trim` | ✓ | — | ✓ | — | — |
+| `Background` | ✓ | — | ✓ | ✓ | — |
+| `face_zoom` | ✓ | ✓ | — | ✓ | — |
+| `Crop` | — | — | — | — | ✓ |
+| `Posterize{2}` | — | — | — | — | ✓ (→ bitonal) |
 
 Empty cells = no equivalent in that grammar. **IIIF** is the only entry that actually expresses sub-region cropping in URL form (`region` segment); CDN providers express crop indirectly via fit modes.
 
@@ -304,7 +319,11 @@ defmodule MyApp.URL do
     source = Keyword.get(options, :source_path, "/sample.jpg")
     host = Keyword.get(options, :host, "")
 
-    if query == "", do: "#{host}#{source}", else: "#{host}#{source}?#{query}"
+    if query == "" do
+      "#{host}#{source}"
+    else
+      "#{host}#{source}?#{query}"
+    end
   end
 
   defp bunny_options(pipeline) do
@@ -319,19 +338,34 @@ defmodule MyApp.URL do
     # …add per-op tokens as you support them.
   end
 
-  defp opt(acc, _key, nil), do: acc
-  defp opt(acc, key, value), do: acc ++ [{key, to_string(value)}]
+  defp opt(acc, _key, nil) do
+    acc
+  end
 
-  defp bunny_fit(:cover), do: "1:1"
-  defp bunny_fit(_), do: nil
+  defp opt(acc, key, value) do
+    acc ++ [{key, to_string(value)}]
+  end
+
+  defp bunny_fit(:cover) do
+    "1:1"
+  end
+
+  defp bunny_fit(_fit) do
+    nil
+  end
 end
 ```
 
 Then expose it through your own component, or extend the `<.image>` you wrap in your app:
 
 ```elixir
-defp build_url(:bunny, pipeline, options), do: MyApp.URL.bunny(pipeline, options)
-defp build_url(other, pipeline, options), do: apply(Image.Components.URL, other, [pipeline, options])
+defp build_url(:bunny, pipeline, options) do
+  MyApp.URL.bunny(pipeline, options)
+end
+
+defp build_url(provider, pipeline, options) do
+  apply(Image.Components.URL, provider, [pipeline, options])
+end
 ```
 
 The provider behaviour is *informal* — there is no `@behaviour` to implement. Each builder takes `(pipeline, options)` and returns a string; the components dispatch on the `provider=` atom. Keep your builder in your app's namespace if it's app-specific, or release it as a small companion package that depends on `image_components` for the IR types and adds `<provider>/2` to the surface.

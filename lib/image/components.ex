@@ -41,8 +41,9 @@ defmodule Image.Components do
 
   Not every transform is expressible in every CDN's URL grammar.
   Operations that don't have a faithful equivalent are silently
-  dropped from the URL projection — see
-  `Image.Components.URL` for the per-provider coverage table.
+  dropped from the URL projection — see the "Coverage" and
+  "Provider semantic differences" sections of
+  `Image.Components.URL` for what each provider carries.
 
   """
 

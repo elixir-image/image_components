@@ -4,7 +4,7 @@
 
 ## URL shape
 
-```
+```text
 {host}{prefix}/{identifier}/{region}/{size}/{rotation}/{quality}.{format}
 ```
 
@@ -44,8 +44,11 @@ The `iiif_prefix` here is `"/image"` because Wellcome's server publishes under t
 Concepts that have no IIIF equivalent and are silently dropped:
 
 * **Effects** — `blur`, `sharpen`, `vignette`, `tint`. IIIF's spec deliberately scopes to geometric transforms and a small fixed quality vocabulary. Effects are out of scope.
+
 * **`fit: :cover`** — IIIF cannot express "scale-to-fill plus centred crop" in one URL. Use `:contain` or `:squeeze`, or supply an explicit `region={...}` for the sub-rectangle you want.
+
 * **`Adjust` (non-grayscale)** — brightness/contrast/saturation/gamma have no IIIF parameter. Only `Adjust{saturation: 0.0}` round-trips, via the `gray` quality token.
+
 * **`face_zoom`, `gravity`** — IIIF has no face-aware crop concept.
 
 A pipeline that uses any of the dropped ops still produces a valid IIIF URL — the dropped ops just don't appear in it. If your app needs effects, render against a CDN provider; if your app needs IIIF compatibility, scope the IR to what IIIF can carry.
@@ -81,6 +84,7 @@ IIIF has four named quality values: `default`, `color`, `gray`, `bitonal`. Most 
 Behind the scenes:
 
 * `iiif_quality={:gray}` injects an `Ops.Adjust{saturation: 0.0}` op into the pipeline.
+
 * `iiif_quality={:bitonal}` injects an `Ops.Posterize{levels: 2}` op.
 
 Both are detected by the projector when emitting the URL's quality segment. The same trick lets you achieve the same IIIF URL output by setting saturation or posterize directly on the IR — useful when your code already builds pipelines for one of the CDN providers and you want to render the same data via IIIF.
@@ -121,24 +125,22 @@ Always check the server's `info.json` document — its `id` field reveals the pr
 As with the CDN providers, you can call the URL builder directly when you don't need to render HTML:
 
 ```elixir
-alias Image.Components.URL
-alias Image.Plug.Pipeline
-alias Image.Plug.Pipeline.Ops
-
-pipeline = %Pipeline{
-  ops: [
-    %Ops.Resize{width: 400, upscale?: false},
-    %Ops.Rotate{angle: 90}
-  ],
-  output: %Ops.Format{type: :jpeg, quality: 80}
-}
-
-URL.iiif(pipeline,
-  source_path: "/V0007727.jpg",
-  host: "https://iiif.wellcomecollection.org",
-  iiif_prefix: "/image"
-)
-# => "https://iiif.wellcomecollection.org/image/V0007727.jpg/full/400,/90/default.jpg"
+iex> alias Image.Components.URL
+iex> alias Image.Plug.Pipeline
+iex> alias Image.Plug.Pipeline.Ops
+iex> pipeline = %Pipeline{
+...>   ops: [
+...>     %Ops.Resize{width: 400, upscale?: false},
+...>     %Ops.Rotate{angle: 90}
+...>   ],
+...>   output: %Ops.Format{type: :jpeg, quality: 80}
+...> }
+iex> URL.iiif(pipeline,
+...>   source_path: "/V0007727.jpg",
+...>   host: "https://iiif.wellcomecollection.org",
+...>   iiif_prefix: "/image"
+...> )
+"https://iiif.wellcomecollection.org/image/V0007727.jpg/full/400,/90/default.jpg"
 ```
 
 `URL.iiif/2`'s docstring lists the full options surface; the same builder powers `<.image>` and `<.picture>` internally.
@@ -258,10 +260,8 @@ The component does not bundle the viewer JS — that's your application's choice
 Use `Image.Components.URL.iiif_info_url/1` when you need the URL of the `info.json` document — e.g. for a `<link rel="alternate">` in your page head, for a JS viewer config, or for fetching the document server-side to discover source dimensions:
 
 ```elixir
-alias Image.Components.URL
-
-URL.iiif_info_url(source_path: "/cat.jpg", host: "https://iiif.example.org")
-# => "https://iiif.example.org/iiif/3/cat.jpg/info.json"
+iex> Image.Components.URL.iiif_info_url(source_path: "/cat.jpg", host: "https://iiif.example.org")
+"https://iiif.example.org/iiif/3/cat.jpg/info.json"
 ```
 
 Same identifier-encoding rules as the regular IIIF builder: leading `/` stripped, embedded `/` percent-encoded.
@@ -269,8 +269,13 @@ Same identifier-encoding rules as the regular IIIF builder: leading `/` stripped
 ## Related
 
 * `Image.Components.URL.iiif/2` — the URL builder.
+
 * `Image.Components.URL.iiif_info_url/1` — info.json URL builder.
+
 * `Image.Components.IIIF.iiif/1` — the dedicated component (`:static` / `:tiles` / `:viewer`).
+
 * [IIIF Image API 3.0 specification](https://iiif.io/api/image/3.0/) — the source of truth.
+
 * [IIIF Cookbook](https://iiif.io/api/cookbook/) — recipes and reference URLs.
+
 * [`environments.md`](environments.md) — how to wire `host=` and `iiif_prefix=` per environment via `Application` config.

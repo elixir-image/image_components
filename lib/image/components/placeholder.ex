@@ -18,7 +18,7 @@ defmodule Image.Components.Placeholder do
   * `from_blurhash/2` builds one from a stored
     [BlurHash](https://blurha.sh) string, through `Image.Blurhash`.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, image} = Image.new(400, 200, color: :red)
       iex> {:ok, placeholder} = Image.Components.Placeholder.from_image(image)

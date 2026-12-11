@@ -35,7 +35,7 @@ defmodule Image.Components.Signing.Cloudinary do
   * The path with `s--<sig>--/` inserted between the delivery type
     and the transforms.
 
-  ### Examples
+  ### Example
 
       iex> Image.Components.Signing.Cloudinary.sign(
       ...>   "/demo/image/upload/w_200/cat.jpg",

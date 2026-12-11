@@ -12,7 +12,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.cloudflare/2` writes the corner gravities as focal points (`gravity=1x0`) rather than names Cloudflare lacks, and no longer raises on an integer focal coordinate.
 
-* `URL.imgix/2` writes the `{:xy, x, y}` focal point's `fp-x`/`fp-y`, which were missing. `URL.cloudinary/2` and `URL.imagekit/2` drop it and centre the crop, since those CDNs take a focal point only in source pixels.
+* `URL.imgix/2` writes the `{:xy, x, y}` focal point's `fp-x`/`fp-y`, which were missing. `URL.cloudinary/2` and `URL.imagekit/2` drop it and centre the crop, since neither CDN takes a relative focal point.
 
 ## [v0.3.0] — 2026-12-11
 
@@ -22,7 +22,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ## [v0.2.0] — 2026-11-28
 
-### Features
+### Added
 
 * `<.image>` and `<.picture>` emit the `<img>`'s `width` and `height`, deriving a missing one from the new `aspect_ratio` attribute.
 
@@ -38,7 +38,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * Requires `image ~> 0.74`, whose `Image.Blurhash.decode/3` returns an `%Image.Error{}` for every invalid hash.
 
-### Bug Fixes
+### Fixed
 
 * A transform attribute outside its domain (`width={0}`, `quality={101}`, `blur="5"`, an unknown `fit` or `iiif_quality`) is left out of the URL instead of being emitted or raising.
 
@@ -52,7 +52,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ## [v0.1.1] — 2026-05-23
 
-### Bug Fixes
+### Fixed
 
 * The Cloudinary URL builder emits the `z_<n>` face-zoom token only when the gravity is `:face`; elsewhere Cloudinary read the rest of the path as the source and answered `source_not_found`.
 
@@ -60,7 +60,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 Phoenix.Component wrappers and per-CDN URL builders for the [`elixir-image`](https://github.com/elixir-image) ecosystem. Same canonical `Image.Plug.Pipeline` IR drives every URL grammar, so a single attribute set yields equivalent URLs across providers — modulo each CDN's grammar gaps.
 
-### Features
+### Highlights
 
 * `<.image>` — renders an `<img>` whose `src` is projected from the per-transform attribute set onto the chosen CDN's URL grammar.
 

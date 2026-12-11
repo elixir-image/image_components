@@ -62,7 +62,9 @@ defmodule Image.Components.URL do
   gravity is carried by **Cloudflare** (`gravity=0.25x0.75`) and
   **imgix** (`crop=focalpoint&fp-x=0.25&fp-y=0.75`). A
   `{:pixel, x, y}` focal point in source pixels is carried by
-  **Cloudinary** alone (`g_xy_center,x_216,y_432`). Every other
+  **Cloudinary** alone (`g_xy_center,x_216,y_432`); ImageKit's URL
+  coordinates are in the resized image, so it takes neither form.
+  Every other
   provider drops a gravity it cannot express and centres the crop:
   Cloudinary and ImageKit drop `{:xy, x, y}`, Cloudflare, imgix and
   ImageKit drop `{:pixel, x, y}`, and **IIIF** drops gravity
@@ -167,7 +169,7 @@ defmodule Image.Components.URL do
 
   * The projected URL as a string. Cloudflare requires at least one option; when the pipeline projects to nothing, `format=auto` (a no-op) is emitted.
 
-  ### Examples
+  ### Example
 
       iex> alias Image.Plug.Pipeline
       iex> alias Image.Plug.Pipeline.Ops
@@ -217,7 +219,7 @@ defmodule Image.Components.URL do
 
   * The projected URL as a string. When the pipeline projects to no options, the `tr:` segment is omitted and the URL collapses to `<host>/<account>/image/upload/<source>`.
 
-  ### Examples
+  ### Example
 
       iex> alias Image.Plug.Pipeline
       iex> alias Image.Plug.Pipeline.Ops
@@ -263,7 +265,7 @@ defmodule Image.Components.URL do
 
   * The projected URL as a string. When the pipeline projects to no options, the `?…` query string is omitted and only `<host><source>` remains.
 
-  ### Examples
+  ### Example
 
       iex> alias Image.Plug.Pipeline
       iex> alias Image.Plug.Pipeline.Ops
@@ -310,7 +312,7 @@ defmodule Image.Components.URL do
 
   * The projected URL as a string. When the pipeline projects to no options, the `tr:` segment is omitted and the URL collapses to `<host>/<endpoint>/<source>`.
 
-  ### Examples
+  ### Example
 
       iex> alias Image.Plug.Pipeline
       iex> alias Image.Plug.Pipeline.Ops
@@ -365,6 +367,7 @@ defmodule Image.Components.URL do
   IIIF's URL grammar is narrower than the IR. The following ops project to `default` / `max` / `full` rather than the requested transform — see `guides/iiif.md` (in `image_plug`) for the per-op detail:
 
     * `Resize{fit: :cover}` — IIIF cannot express "scale-to-fill plus centred crop" in one URL. Drop and use `:contain` or `:squeeze` instead, or supply an explicit `Crop` op for the region you want.
+
     * `Blur`, `Sharpen`, `Vignette`, `Tint`, `Background`, non-grayscale `Adjust`, `face_zoom`, `gravity` — silently dropped. The IIIF spec scopes to a small set of geometric and quality transforms; effects are out of scope.
 
   ### Examples
