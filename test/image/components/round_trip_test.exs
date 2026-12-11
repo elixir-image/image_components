@@ -71,7 +71,8 @@ defmodule Image.Components.RoundTripTest do
           height <- one_of([constant(nil), integer(50..2000)]),
           fit <- non_default_fit(provider),
           gravity <- non_default_gravity(provider),
-          dpr <- integer(1..3)
+          dpr <- integer(1..3),
+          background <- pad_background_generator()
         ) do
       %Ops.Resize{
         width: width,
@@ -80,9 +81,19 @@ defmodule Image.Components.RoundTripTest do
         gravity: gravity,
         upscale?: true,
         dpr: dpr,
-        face_zoom: 0.0
+        face_zoom: 0.0,
+        background: background
       }
     end
+  end
+
+  # The padding colour: white, transparent, or an opaque hex colour.
+  defp pad_background_generator do
+    one_of([
+      constant(nil),
+      constant(:transparent),
+      map(integer(0..0xFFFFFF), &("#" <> String.pad_leading(Integer.to_string(&1, 16), 6, "0")))
+    ])
   end
 
   # Per-provider safe fit set — only values that round-trip
@@ -627,6 +638,36 @@ defmodule Image.Components.RoundTripTest do
 
     unless Keyword.get(options, :drop_face_zoom, false) do
       assert parsed.face_zoom == original.face_zoom
+    end
+
+    if Ops.Resize.pad?(original) do
+      assert pad_color(parsed.background) == pad_color(original.background)
+    else
+      assert is_nil(parsed.background)
+    end
+  end
+
+  # A padding colour in one form, whichever way a provider spells it:
+  # `:white`, `:transparent`, or six lowercase hex digits.
+  defp pad_color(nil) do
+    :white
+  end
+
+  defp pad_color(:transparent) do
+    :transparent
+  end
+
+  defp pad_color(color) when is_binary(color) do
+    digits =
+      color
+      |> String.trim_leading("#")
+      |> String.downcase()
+
+    cond do
+      digits in ["white", "ffffff", "fff"] -> :white
+      digits == "transparent" -> :transparent
+      byte_size(digits) == 8 and String.ends_with?(digits, "00") -> :transparent
+      true -> digits
     end
   end
 end

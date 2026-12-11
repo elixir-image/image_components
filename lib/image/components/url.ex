@@ -117,6 +117,16 @@ defmodule Image.Components.URL do
   every fit but `:contain` and `:squeeze` fits the whole image within
   the box (`!w,h`).
 
+  A pad's colour is the resize's `:background` (`nil` for white,
+  `:transparent`, or a colour), else the `Background` op's colour. imgix
+  pads only when given a colour, so it is written
+  `fill=solid&fill-color=`, white by default; Cloudinary pads with
+  transparency by default, so a pad with no colour is written
+  `b_white`. Cloudflare (`background=`) and ImageKit (`bg-`) pad in
+  white without one. A colour with alpha is written in each provider's
+  form: `#RRGGBBAA` for Cloudflare and Cloudinary, `AARRGGBB` for
+  imgix, and `RRGGBBnn` for ImageKit, where `nn` is a percentage.
+
   ## Examples
 
       iex> alias Image.Plug.Pipeline
@@ -197,6 +207,9 @@ defmodule Image.Components.URL do
   # with the image.
   @compass [:north, :north_east, :east, :south_east, :south, :south_west, :west, :north_west]
   @compass_turn Map.new(@compass, &{&1, true})
+
+  # The fits that pad the image to its box, so its padding colour is drawn.
+  @pad_fits [:pad, :pad_scale_down, :pad_unscaled, :pad_extract]
 
   defguardp is_pixel(value) when is_integer(value) and value >= 0
 
@@ -797,7 +810,7 @@ defmodule Image.Components.URL do
       cloudflare_blur_sharpen(pipeline),
       cloudflare_rotate(find_op(pipeline, Ops.Rotate)),
       cloudflare_trim(find_op(pipeline, Ops.Trim)),
-      cloudflare_background(find_op(pipeline, Ops.Background))
+      cloudflare_background(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize))
     ]
     |> Enum.concat()
   end
@@ -921,14 +934,35 @@ defmodule Image.Components.URL do
     []
   end
 
-  # The `#` is encoded: a bare one would end the URL's path.
-  defp cloudflare_background(%Ops.Background{color: color}) do
-    hex = hex_color(color)
-    opt([], "background", hex && "%23" <> hex)
+  # `background` is also the padding colour of `fit=pad`, white without
+  # it. The `#` is encoded: a bare one would end the URL's path.
+  defp cloudflare_background(background, resize) do
+    color =
+      background
+      |> background_color(resize)
+      |> color_form()
+
+    opt([], "background", cloudflare_color(color))
   end
 
-  defp cloudflare_background(_background) do
-    []
+  defp cloudflare_color(:transparent) do
+    "transparent"
+  end
+
+  defp cloudflare_color({:hex, rgb, 255}) do
+    "%23" <> rgb
+  end
+
+  defp cloudflare_color({:hex, rgb, alpha}) do
+    "%23" <> rgb <> two_hex_digits(alpha)
+  end
+
+  defp cloudflare_color({:name, name}) do
+    name
+  end
+
+  defp cloudflare_color(nil) do
+    nil
   end
 
   # ─── generic opt helpers ──────────────────────────────────────────
@@ -956,6 +990,65 @@ defmodule Image.Components.URL do
 
   defp expand_hex(digits) do
     digits
+  end
+
+  # Whether a resize pads the image to its box.
+  defp pads?(%Ops.Resize{fit: fit}) do
+    fit in @pad_fits
+  end
+
+  defp pads?(_resize) do
+    false
+  end
+
+  # The background colour a builder writes: the padding colour of a resize
+  # that pads and has one, else the Background op's colour, else `nil`.
+  defp background_color(background, resize) do
+    if pads?(resize) and not is_nil(resize.background) do
+      resize.background
+    else
+      op_color(background)
+    end
+  end
+
+  defp op_color(%Ops.Background{color: color}) do
+    color
+  end
+
+  defp op_color(_background) do
+    nil
+  end
+
+  # A colour as `{:hex, rrggbb, alpha}` with `alpha` in `0..255`, as
+  # `{:name, name}` for a colour name, as `:transparent`, or `nil` for
+  # anything a provider cannot read.
+  defp color_form(color) when color in [:transparent, "transparent"] do
+    :transparent
+  end
+
+  defp color_form("#" <> _digits = color) do
+    case hex_color(color) do
+      <<rgb::binary-size(6)>> -> {:hex, rgb, 255}
+      <<rgb::binary-size(6), alpha::binary-size(2)>> -> {:hex, rgb, String.to_integer(alpha, 16)}
+      nil -> nil
+    end
+  end
+
+  defp color_form(color) when is_binary(color) do
+    if String.match?(color, ~r/\A[a-zA-Z]+\z/) do
+      {:name, String.downcase(color)}
+    end
+  end
+
+  defp color_form(_color) do
+    nil
+  end
+
+  defp two_hex_digits(value) do
+    value
+    |> Integer.to_string(16)
+    |> String.pad_leading(2, "0")
+    |> String.downcase()
   end
 
   # An `[r, g, b]` colour as six lowercase hex digits; `nil` for anything
@@ -1081,7 +1174,7 @@ defmodule Image.Components.URL do
       cloudinary_blur_sharpen(pipeline),
       cloudinary_vignette(find_op(pipeline, Ops.Vignette)),
       cloudinary_rotate(find_op(pipeline, Ops.Rotate)),
-      cloudinary_background(find_op(pipeline, Ops.Background)),
+      cloudinary_background(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize)),
       cloudinary_trim(find_op(pipeline, Ops.Trim))
     ]
     |> Enum.concat()
@@ -1114,13 +1207,35 @@ defmodule Image.Components.URL do
     ""
   end
 
-  defp cloudinary_background(%Ops.Background{color: color}) do
-    hex = hex_color(color)
-    cl_opt([], "b", hex && "rgb:" <> hex)
+  # `b_` is also the padding colour of `c_pad`, `c_lpad` and `c_mpad`.
+  # Without it Cloudinary pads with transparency, so a pad with no colour
+  # is written `b_white`, the padding every other provider draws.
+  defp cloudinary_background(background, resize) do
+    color = background_color(background, resize)
+
+    if pads?(resize) and is_nil(color) do
+      ["b_white"]
+    else
+      cl_opt([], "b", cloudinary_color(color_form(color)))
+    end
   end
 
-  defp cloudinary_background(_background) do
-    []
+  # Cloudinary pads with transparency by default, so `:transparent` is
+  # written as no colour.
+  defp cloudinary_color({:hex, rgb, 255}) do
+    "rgb:" <> rgb
+  end
+
+  defp cloudinary_color({:hex, rgb, alpha}) do
+    "rgb:" <> rgb <> two_hex_digits(alpha)
+  end
+
+  defp cloudinary_color({:name, name}) do
+    name
+  end
+
+  defp cloudinary_color(_transparent) do
+    nil
   end
 
   # Cloudinary's `e_trim` takes a tolerance in `0..100`, a trim threshold
@@ -1278,6 +1393,7 @@ defmodule Image.Components.URL do
       imgix_rotate(find_op(pipeline, Ops.Rotate)),
       imgix_trim(find_op(pipeline, Ops.Trim)),
       imgix_background(find_op(pipeline, Ops.Background)),
+      imgix_fill(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize)),
       imgix_tint(find_op(pipeline, Ops.Tint))
     ]
     |> Enum.concat()
@@ -1425,12 +1541,61 @@ defmodule Image.Components.URL do
     []
   end
 
-  defp imgix_background(%Ops.Background{color: color}) do
-    qs([], "bg", hex_color(color))
+  defp imgix_background(background) do
+    color =
+      background
+      |> op_color()
+      |> color_form()
+
+    qs([], "bg", imgix_color(color))
   end
 
-  defp imgix_background(_background) do
+  # imgix pads `fit=fill` and `fit=fillmax` with `fill-color`, else with
+  # `bg`, else, given `fill=solid`, with transparency. With none of them
+  # it does not pad at all, so a pad with no colour is written in white.
+  defp imgix_fill(background, resize) do
+    if pads?(resize) and imgix_fit(resize.fit) in ["fill", "fillmax"] do
+      imgix_fill_color(color_form(resize.background), color_form(op_color(background)))
+    else
+      []
+    end
+  end
+
+  defp imgix_fill_color(nil, nil) do
+    [{"fill", "solid"}, {"fill-color", "FFFFFF"}]
+  end
+
+  defp imgix_fill_color(nil, _background) do
     []
+  end
+
+  defp imgix_fill_color(:transparent, nil) do
+    [{"fill", "solid"}]
+  end
+
+  defp imgix_fill_color(:transparent, _background) do
+    [{"fill", "solid"}, {"fill-color", "00000000"}]
+  end
+
+  defp imgix_fill_color(color, _background) do
+    [{"fill", "solid"}, {"fill-color", imgix_color(color)}]
+  end
+
+  # imgix hex puts the alpha first: `AARRGGBB`.
+  defp imgix_color({:hex, rgb, 255}) do
+    rgb
+  end
+
+  defp imgix_color({:hex, rgb, alpha}) do
+    two_hex_digits(alpha) <> rgb
+  end
+
+  defp imgix_color({:name, name}) do
+    name
+  end
+
+  defp imgix_color(_transparent) do
+    nil
   end
 
   defp qs(acc, _key, nil), do: acc
@@ -1447,7 +1612,7 @@ defmodule Image.Components.URL do
       imagekit_format(pipeline.output),
       imagekit_blur_sharpen(pipeline),
       imagekit_rotate(find_op(pipeline, Ops.Rotate)),
-      imagekit_background(find_op(pipeline, Ops.Background)),
+      imagekit_background(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize)),
       imagekit_trim(find_op(pipeline, Ops.Trim))
     ]
     |> Enum.concat()
@@ -1596,14 +1761,44 @@ defmodule Image.Components.URL do
     []
   end
 
-  # ImageKit takes six or eight hex digits, upper case in its docs.
-  defp imagekit_background(%Ops.Background{color: color}) do
-    hex = hex_color(color)
-    ik_opt([], "bg", hex && String.upcase(hex))
+  # `bg-` is also the padding colour of `cm-pad_resize` and
+  # `cm-pad_extract`, white without it.
+  defp imagekit_background(background, resize) do
+    color =
+      background
+      |> background_color(resize)
+      |> color_form()
+
+    ik_opt([], "bg", imagekit_color(color))
   end
 
-  defp imagekit_background(_background) do
-    []
+  # ImageKit takes `RRGGBB`, upper case in its docs, or `RRGGBBnn` where
+  # `nn` is the opacity as a decimal percentage, `00` to `99`.
+  defp imagekit_color(:transparent) do
+    "FFFFFF00"
+  end
+
+  defp imagekit_color({:hex, rgb, 255}) do
+    String.upcase(rgb)
+  end
+
+  defp imagekit_color({:hex, rgb, alpha}) do
+    percent =
+      (alpha * 100 / 255)
+      |> round()
+      |> min(99)
+      |> Integer.to_string()
+      |> String.pad_leading(2, "0")
+
+    String.upcase(rgb) <> percent
+  end
+
+  defp imagekit_color({:name, name}) do
+    name
+  end
+
+  defp imagekit_color(nil) do
+    nil
   end
 
   defp ik_opt(acc, _key, nil), do: acc

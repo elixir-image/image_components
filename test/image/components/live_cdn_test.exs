@@ -281,6 +281,38 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "padding colour" do
+    for provider <- [:cloudinary, :imgix, :imagekit] do
+      test "#{provider} pads in white when no colour is given" do
+        pipeline =
+          Image.Components.build_pipeline(%{width: 300, height: 60, fit: :pad, format: :png})
+
+        {:ok, image, _content_type} = fetch_image(demo_url(unquote(provider), pipeline))
+
+        assert_dimensions(image, expected_width: 300, expected_height: 60)
+        assert {:ok, [red, green, blue | alpha]} = Image.get_pixel(image, 0, 0)
+        assert red > 240 and green > 240 and blue > 240
+        assert alpha in [[], [255]]
+      end
+    end
+
+    for provider <- [:cloudinary, :imgix, :imagekit] do
+      test "#{provider} pads with a half-transparent colour" do
+        pipeline = %Pipeline{
+          ops: [%Ops.Resize{width: 300, height: 60, fit: :pad, background: "#ff000080"}],
+          output: %Ops.Format{type: :png}
+        }
+
+        {:ok, image, _content_type} = fetch_image(demo_url(unquote(provider), pipeline))
+
+        assert_dimensions(image, expected_width: 300, expected_height: 60)
+        assert {:ok, [red, green, blue, alpha]} = Image.get_pixel(image, 0, 0)
+        assert red > 200 and green < 60 and blue < 60
+        assert alpha in 100..160
+      end
+    end
+  end
+
   # The ImageKit demo source is 600x600.
   describe "ImageKit fit" do
     test "outside covers a 300x60 box without cropping" do

@@ -492,4 +492,57 @@ defmodule Image.Components.URLTest do
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/max/0/"
     end
   end
+
+  describe "padding colour" do
+    defp pad(background, ops \\ []) do
+      %Pipeline{
+        ops: [%Ops.Resize{width: 400, height: 400, fit: :pad, background: background} | ops]
+      }
+    end
+
+    test "is white by default, written where a provider would not pad in white" do
+      assert URL.imgix(pad(nil), source_path: "/x.jpg") =~ "fill=solid&fill-color=FFFFFF"
+      assert URL.cloudinary(pad(nil), source_path: "/x.jpg") =~ "c_pad,b_white/"
+      refute URL.cloudflare(pad(nil), source_path: "/x.jpg") =~ "background"
+      refute URL.imagekit(pad(nil), source_path: "/x.jpg") =~ "bg-"
+    end
+
+    test "is each provider's form of a colour with alpha" do
+      pipeline = pad("#ff000080")
+
+      assert URL.imgix(pipeline, source_path: "/x.jpg") =~ "fill=solid&fill-color=80ff0000"
+      assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "b_rgb:ff000080"
+      assert URL.cloudflare(pipeline, source_path: "/x.jpg") =~ "background=%23ff000080"
+      assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "bg-FF000050"
+    end
+
+    test "is transparent in each provider's form" do
+      assert URL.imgix(pad(:transparent), source_path: "/x.jpg") =~ ~r/fill=solid(&|$)/
+      refute URL.imgix(pad(:transparent), source_path: "/x.jpg") =~ "fill-color"
+      refute URL.cloudinary(pad(:transparent), source_path: "/x.jpg") =~ "b_"
+      assert URL.cloudflare(pad(:transparent), source_path: "/x.jpg") =~ "background=transparent"
+      assert URL.imagekit(pad(:transparent), source_path: "/x.jpg") =~ "bg-FFFFFF00"
+    end
+
+    test "is the background colour when the resize has none" do
+      pipeline = pad(nil, [%Ops.Background{color: "#00ff00"}])
+
+      assert URL.imgix(pipeline, source_path: "/x.jpg") =~ "bg=00ff00"
+      refute URL.imgix(pipeline, source_path: "/x.jpg") =~ "fill="
+      assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "b_rgb:00ff00"
+      refute URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "b_white"
+      assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "bg-00FF00"
+    end
+
+    test "is not written for a resize that does not pad" do
+      pipeline = %Pipeline{
+        ops: [%Ops.Resize{width: 400, height: 400, fit: :cover, background: "#ff0000"}]
+      }
+
+      for builder <- [:imgix, :cloudinary, :cloudflare, :imagekit] do
+        refute apply(URL, builder, [pipeline, [source_path: "/x.jpg"]]) =~
+                 ~r/ff0000|fill=solid|fill-color/i
+      end
+    end
+  end
 end

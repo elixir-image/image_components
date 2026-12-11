@@ -211,7 +211,7 @@ defmodule Image.Components do
 
   * `trim` — `true` trims a uniform border, by the colour the CDN detects: Cloudflare `trim=border`, Cloudinary `e_trim:4`, imgix `trim=auto` and ImageKit `t-true`, each at the same tolerance. IIIF drops it. Optional.
 
-  * `background` — a hex colour, `"#rgb"`, `"#rrggbb"` or `"#rrggbbaa"`, that fills transparency and the padding of `fit={:pad}`. Each provider gets it in its own form; IIIF drops it. Optional.
+  * `background` — a hex colour, `"#rgb"`, `"#rrggbb"` or `"#rrggbbaa"`, that fills transparency and the padding of the pad fits, which is white without it. Each provider gets it in its own form; IIIF drops it. Optional.
 
   * `cloudinary_account` — the Cloudinary `<cloud-name>` segment. Defaults to `"demo"`.
 

@@ -238,6 +238,8 @@ Each fit keeps Cloudflare's meaning wherever the provider can express it: `:cont
 
 Three fits separate the ways a provider scales: `:scale_up` enlarges only an image smaller than the box (Cloudflare `fit=scale-up`, Cloudinary `c_mfit`); `:pad_scale_down` fits without enlarging and pads (Cloudflare `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled` pads without scaling (Cloudinary `c_mpad`); and `:pad_extract` never scales and keeps the box, padding where the image is smaller and cutting a centred section where it is larger (ImageKit `cm-pad_extract`; the other CDNs write their nearest pad, which pads a smaller image the same way). `:pad` enlarges before padding, which Cloudflare cannot do, so its `:pad` is `fit=pad` too. ImageKit has no enlarge-only fit or pad that never enlarges: its `:scale_up` is a contain, its `:pad_scale_down` a `:pad`, and its `:pad_unscaled` is `cm-pad_extract`, which cuts a larger image rather than grow the canvas.
 
+A pad is white unless a colour is given, by `background` or the resize's own `:background`. imgix pads only when given a colour, so its pads carry `fill=solid&fill-color=FFFFFF`, and Cloudinary's carry `b_white`, since it otherwise pads with transparency.
+
 ImageKit has two more: `:outside` scales to cover the box without cropping (`c-at_least`) and `:extract` cuts the box from the original without resizing (`cm-extract`).
 
 Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` survives only into imgix (`monochrome=<hex>`). The other CDNs drop these silently.
