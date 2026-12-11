@@ -39,7 +39,7 @@ Point the `host=` attribute at your real Cloudflare / Cloudinary / imgix / Image
 ```elixir
 def deps do
   [
-    {:image_components, "~> 0.3"}
+    {:image_components, "~> 0.5"}
   ]
 end
 ```
@@ -437,4 +437,4 @@ The shape of this library — the multi-CDN URL projector, the `<.image>` / `<.p
 
 ## License
 
-Apache-2.0; see [LICENSE.md](https://github.com/elixir-image/image_components/blob/v0.3.1/LICENSE.md).
+Apache-2.0; see [LICENSE.md](https://github.com/elixir-image/image_components/blob/v0.5.0/LICENSE.md).
