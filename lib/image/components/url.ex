@@ -116,9 +116,10 @@ defmodule Image.Components.URL do
   `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled`
   pads without scaling (Cloudinary `c_mpad`). `:pad_extract` never
   scales and keeps the box: it pads where the image is smaller and cuts
-  a centred section where it is larger (ImageKit `cm-pad_extract`);
-  elsewhere it is the nearest pad, which pads a smaller image the same
-  way. Cloudflare has no pad that enlarges, so its `:pad` is `fit=pad`
+  a centred section where it is larger (ImageKit `cm-pad_extract`, and
+  on Cloudinary a centred `c_crop` to the box followed by `c_mpad` in a
+  later stage); elsewhere it is the nearest pad, which pads a smaller
+  image the same way. Cloudflare has no pad that enlarges, so its `:pad` is `fit=pad`
   too. **ImageKit** has no cover that never enlarges, so
   its `:crop` and `:aspect_crop` are a `:cover`; its `:outside`
   (`c-at_least`) and `:extract` (`cm-extract`) are its own. A fit
@@ -313,7 +314,7 @@ defmodule Image.Components.URL do
     options_segment =
       [
         cloudinary_orientation(find_op(pipeline, Ops.Orientation)),
-        chained_segment(pipeline, &cloudinary_options/1, "/")
+        chained_segment(cloudinary_pad_extract(pipeline), &cloudinary_options/1, "/")
       ]
       |> Enum.reject(&(&1 == ""))
       |> Enum.join("/")
@@ -1264,6 +1265,47 @@ defmodule Image.Components.URL do
 
   defp cloudinary_rotate(_rotate) do
     []
+  end
+
+  # Cloudinary has no fit that never scales and keeps the box, so a
+  # `:pad_extract` is written as two stages that do: a centred `c_crop` to
+  # the box, which cuts where the image is larger, then `c_mpad`, which
+  # pads where it is smaller. The crop's stage keeps the stage's other
+  # ops; a rotation after the resize follows the pad.
+  defp cloudinary_pad_extract(pipeline) do
+    background = find_op(pipeline, Ops.Background)
+
+    ops =
+      pipeline.ops
+      |> split_stages()
+      |> Enum.flat_map(&pad_extract_stages(&1, background))
+      |> Enum.intersperse([%Ops.Stage{}])
+      |> Enum.concat()
+
+    %{pipeline | ops: ops}
+  end
+
+  defp pad_extract_stages(stage, background) do
+    case Enum.find(stage, &match?(%Ops.Resize{fit: :pad_extract}, &1)) do
+      %Ops.Resize{width: width, height: height} = resize
+      when not is_nil(width) or not is_nil(height) ->
+        rotate = rotation_after_resize(%Pipeline{ops: stage})
+        crop = %{resize | fit: :extract, gravity: :center, background: nil}
+
+        pad = %{
+          resize
+          | fit: :pad_unscaled,
+            gravity: :center,
+            background: background_color(background, resize)
+        }
+
+        rest = stage -- [resize, rotate]
+
+        Enum.reject([[crop | rest], [pad], List.wrap(rotate)], &(&1 == []))
+
+      _other ->
+        [stage]
+    end
   end
 
   # Cloudinary turns an image upright from its EXIF orientation unless

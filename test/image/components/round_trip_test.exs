@@ -424,6 +424,22 @@ defmodule Image.Components.RoundTripTest do
       end
     end
 
+    test "Cloudinary :pad_extract comes back as a centred crop, then a pad that never scales" do
+      resize = %Ops.Resize{width: 1200, height: 300, fit: :pad_extract, background: "#ff0000"}
+
+      assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{ops: [resize]})
+
+      assert [
+               %Ops.Resize{width: 1200, height: 300, fit: :extract, gravity: :center},
+               %Ops.Stage{},
+               %Ops.Resize{width: 1200, height: 300, fit: :pad_unscaled, background: "#ff0000"}
+             ] =
+               Enum.filter(
+                 parsed.ops,
+                 &match?(%struct{} when struct in [Ops.Resize, Ops.Stage], &1)
+               )
+    end
+
     # Cloudflare rotates only before resizing, so a turn after the resize
     # comes back as the same turn before a resize to the turned box, with
     # the gravity turned too.

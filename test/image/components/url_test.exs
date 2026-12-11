@@ -89,7 +89,7 @@ defmodule Image.Components.URLTest do
       scale_up: "c_mfit",
       pad_scale_down: "c_lpad",
       pad_unscaled: "c_mpad",
-      pad_extract: "c_mpad"
+      pad_extract: "c_crop/w_300,h_300,c_mpad"
     },
     imgix: %{
       contain: nil,
@@ -577,6 +577,30 @@ defmodule Image.Components.URLTest do
         assert apply(URL, builder, [staged, [source_path: "/x.jpg"]]) ==
                  apply(URL, builder, [flat, [source_path: "/x.jpg"]])
       end
+    end
+  end
+
+  describe "Cloudinary :pad_extract" do
+    defp pad_extract(ops \\ []) do
+      URL.cloudinary(
+        %Pipeline{ops: [%Ops.Resize{width: 1200, height: 300, fit: :pad_extract} | ops]},
+        source_path: "/x.jpg"
+      )
+    end
+
+    test "is a centred crop to the box, then a pad that never scales" do
+      assert pad_extract() ==
+               "/demo/image/upload/w_1200,h_300,c_crop/w_1200,h_300,c_mpad,b_white/x.jpg"
+    end
+
+    test "pads with the background colour" do
+      assert pad_extract([%Ops.Background{color: "#ff0000"}]) =~
+               "/w_1200,h_300,c_mpad,b_rgb:ff0000/"
+    end
+
+    test "keeps the stage's other ops with the crop and a later rotation after the pad" do
+      assert pad_extract([%Ops.Rotate{angle: 90, before_resize: false}, %Ops.Blur{sigma: 2.0}]) ==
+               "/demo/image/upload/w_1200,h_300,c_crop,e_blur:200/w_1200,h_300,c_mpad,b_white/a_90/x.jpg"
     end
   end
 end

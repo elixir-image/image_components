@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`), background (`b_rgb:`) and trim (`e_trim`), and `URL.imagekit/2` trim (`t-`).
 
+* `URL.cloudinary/2` writes `:pad_extract` exactly, as a centred `c_crop` to the box and then `c_mpad` in a later stage.
+
 * Pipelines divided by `Ops.Stage` (image_plug's chained transformations) are written stage by stage by `URL.cloudinary/2` (`/`) and `URL.imagekit/2` (`:`); the single-stage providers join the stages.
 
 * `URL.imgix/2` writes `Ops.Orientation` as `orient=N`, and `URL.cloudinary/2` writes orientation `1` as `a_ignore`.

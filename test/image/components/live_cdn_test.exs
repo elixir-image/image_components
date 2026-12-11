@@ -450,26 +450,29 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
-  # ImageKit's demo source is 600x600: a 1200x300 box pads the width and
-  # cuts a centred 300 from the height.
-  test "ImageKit :pad_extract keeps the box without scaling" do
-    pipeline =
-      Image.Components.build_pipeline(%{
-        width: 1200,
-        height: 300,
-        fit: :pad_extract,
-        background: "#ff0000",
-        format: :png
-      })
+  # A 1200x300 box pads the width and cuts a centred 300 from the height
+  # of ImageKit's 600x600 source and Cloudinary's 864x576 one.
+  for {provider, source_width} <- [imagekit: 600, cloudinary: 864] do
+    test "#{provider} :pad_extract keeps the box without scaling" do
+      pipeline =
+        Image.Components.build_pipeline(%{
+          width: 1200,
+          height: 300,
+          fit: :pad_extract,
+          background: "#ff0000",
+          format: :png
+        })
 
-    {:ok, image, _} = fetch_image(demo_url(:imagekit, pipeline))
-    assert_dimensions(image, expected_width: 1200, expected_height: 300)
+      {:ok, image, _} = fetch_image(demo_url(unquote(provider), pipeline))
+      assert_dimensions(image, expected_width: 1200, expected_height: 300)
 
-    {:ok, {_left, _top, content_width, content_height}} =
-      Image.find_trim(Image.flatten!(image), background: [255, 0, 0], threshold: 40)
+      {:ok, {left, _top, content_width, content_height}} =
+        Image.find_trim(Image.flatten!(image), background: [255, 0, 0], threshold: 40)
 
-    assert abs(content_width - 600) <= 4
-    assert content_height == 300
+      assert abs(content_width - unquote(source_width)) <= 4
+      assert abs(left - div(1200 - unquote(source_width), 2)) <= 4
+      assert content_height == 300
+    end
   end
 
   describe "fits that never enlarge" do
