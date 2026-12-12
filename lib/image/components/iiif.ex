@@ -165,8 +165,9 @@ defmodule Image.Components.IIIF do
     family. Defaults to `:openseadragon`. Other common values:
     `:mirador`, `:leaflet`.
 
-  * `fallback_size` — width passed to the static fallback `<img>`
-    inside the viewer div. Shown before JS mounts. Defaults to
+  * `fallback_size` — the width of the box, in the viewer's
+    proportions, that the static fallback `<img>` inside the viewer
+    div is fitted in. Shown before JS mounts. Defaults to
     `800`; a value that is not a positive integer is replaced by
     the viewer `width`.
 
@@ -473,8 +474,16 @@ defmodule Image.Components.IIIF do
     height = positive_integer_or(assigns.height, @default_viewer_height)
     fallback_size = positive_integer_or(assigns.fallback_size, width)
 
+    # The box the viewer shows it in, at this width. A bare width would be an
+    # error for an image narrower than it.
+    fallback_box = %Ops.Resize{
+      width: fallback_size,
+      height: max(div(fallback_size * height, width), 1),
+      fit: :scale_down
+    }
+
     fallback_pipeline = %Pipeline{
-      ops: [%Ops.Resize{width: fallback_size, upscale?: false}],
+      ops: [fallback_box],
       output: %Ops.Format{}
     }
 

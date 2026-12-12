@@ -503,6 +503,8 @@ defmodule Image.Components.URL do
 
     * `Resize{fit: :cover}` — IIIF cannot express "scale-to-fill plus centred crop" in one URL. Drop and use `:contain` or `:squeeze` instead, or supply an explicit `Crop` op for the region you want.
 
+    * A fit that never enlarges (`:scale_down`, `:crop`, `:pad`) with one dimension — written `w,` or `,h`, which is an error when the image is smaller. Use `:contain` where it may be.
+
     * `Blur`, `Sharpen`, `Vignette`, `Tint`, `Background`, non-grayscale `Adjust`, `face_zoom`, `gravity` — silently dropped. The IIIF spec scopes to a small set of geometric and quality transforms; effects are out of scope.
 
   ### Examples
@@ -2318,6 +2320,12 @@ defmodule Image.Components.URL do
   # image at its own size.
   defp iiif_size(%Ops.Resize{fit: fit}) when fit in [:pad_unscaled, :pad_extract], do: "max"
 
+  # With no size there is nothing to scale to, and `^max` would ask for the
+  # largest enlargement the server allows.
+  defp iiif_size(%Ops.Resize{width: nil, height: nil, size_pct: nil}) do
+    "max"
+  end
+
   defp iiif_size(%Ops.Resize{} = r) do
     upscale_prefix = if iiif_upscale?(r), do: "^", else: ""
     body = iiif_size_body(r)
@@ -2344,6 +2352,9 @@ defmodule Image.Components.URL do
     end
   end
 
+  # A `w,` or `,h` larger than the image is an error in IIIF. A box with one
+  # very long side (`!w,99999`) should avoid that, but servers in use answer
+  # it with the full-size image or an error, so the plain form is written.
   defp iiif_size_body(%Ops.Resize{width: w, height: nil}), do: "#{w},"
   defp iiif_size_body(%Ops.Resize{width: nil, height: h}), do: ",#{h}"
 

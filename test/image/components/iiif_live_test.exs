@@ -136,6 +136,34 @@ defmodule Image.Components.IIIFLiveTest do
     end
   end
 
+  describe "Internet Archive (production IIIF 3.0)" do
+    @host "https://iiif.archive.org"
+    @prefix "/image/iiif/3"
+    @identifier "/img-8664_202009/IMG_8664.jpg"
+
+    test "a width with a fit that may enlarge, and with one that never does" do
+      for fit <- [:contain, :scale_down] do
+        pipeline = %Pipeline{ops: [%Ops.Resize{width: 200, fit: fit}], output: nil}
+        url = URL.iiif(pipeline, source_path: @identifier, host: @host, iiif_prefix: @prefix)
+
+        # A browser sends the `^` as it is or escaped. Req's HTTP client
+        # takes it only escaped.
+        assert {:ok, image, "image/jpeg" <> _} = fetch_image(String.replace(url, "^", "%5E"))
+        assert {Image.width(image), Image.height(image)} == {200, 150}
+      end
+    end
+
+    test "a viewer's fallback box" do
+      resize = %Ops.Resize{width: 200, height: 100, fit: :scale_down}
+      pipeline = %Pipeline{ops: [resize], output: nil}
+      url = URL.iiif(pipeline, source_path: @identifier, host: @host, iiif_prefix: @prefix)
+
+      assert {:ok, image, _content_type} = fetch_image(url)
+      assert_in_delta Image.width(image), 133, 1
+      assert Image.height(image) == 100
+    end
+  end
+
   describe "Wellcome Collection (production IIIF)" do
     @host "https://iiif.wellcomecollection.org"
     @prefix "/image"

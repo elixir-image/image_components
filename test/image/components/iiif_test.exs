@@ -95,6 +95,13 @@ defmodule Image.Components.IIIFTest do
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/^600,/0/"
     end
 
+    test "a Resize with no size → max" do
+      for fit <- [:contain, :cover, :squeeze, :scale_down, :pad_extract] do
+        pipeline = %Pipeline{ops: [%Ops.Resize{fit: fit, gravity: :face}], output: nil}
+        assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/max/0/"
+      end
+    end
+
     test "no Resize → max" do
       assert URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/x.jpg") =~ "/full/max/0/"
     end

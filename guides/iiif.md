@@ -14,10 +14,10 @@ The five positional segments after the identifier are always present — IIIF se
 
 ```heex
 <.image
-  src="/V0007727.jpg"
+  src="/img-8664_202009/IMG_8664.jpg"
   provider={:iiif}
-  host="https://iiif.wellcomecollection.org"
-  iiif_prefix="/image"
+  host="https://iiif.archive.org"
+  iiif_prefix="/image/iiif/3"
   width={400}
 />
 ```
@@ -25,10 +25,12 @@ The five positional segments after the identifier are always present — IIIF se
 Renders to:
 
 ```html
-<img src="https://iiif.wellcomecollection.org/image/V0007727.jpg/full/^400,/0/default.jpg" width="400" />
+<img src="https://iiif.archive.org/image/iiif/3/img-8664_202009%2FIMG_8664.jpg/full/^400,/0/default.jpg" width="400" />
 ```
 
-The `iiif_prefix` here is `"/image"` because Wellcome's server publishes under that prefix; for a vanilla Image API 3.0 server the prefix is typically `"/iiif/3"` (the default).
+The `iiif_prefix` here is `"/image/iiif/3"` because the Internet Archive's server publishes under that prefix; for a vanilla Image API 3.0 server the prefix is typically `"/iiif/3"` (the default).
+
+The URLs are Image API 3.0. A server that has only version 2, which its `info.json` names in `@context`, rejects the `^` of a size that may be enlarged, so `:contain` (the default), `:cover` and `:squeeze` fail there.
 
 ## What maps and what doesn't
 
@@ -46,6 +48,8 @@ Concepts that have no IIIF equivalent and are silently dropped:
 * **Effects** — `blur`, `sharpen`, `vignette`, `tint`. IIIF's spec deliberately scopes to geometric transforms and a small fixed quality vocabulary. Effects are out of scope.
 
 * **`fit: :cover`, `:crop` and `:pad`** — IIIF's size can only fit the whole image within a box or stretch it to one; it cannot crop or pad. These fits are written as `!w,h`, the whole image within the box (`^!w,h` for `:cover`, which may enlarge), so the result can be smaller than the box. Supply an explicit `region={...}` for the sub-rectangle you want.
+
+* **`:scale_down`, `:crop` and `:pad` on a smaller image** — these never enlarge, so they are written without `^`, and IIIF makes a `w,` or `,h` larger than the image an error (400). Some servers refuse a `!w,h` box larger than the image as well. Use `:contain` (the default), which may enlarge, or a `width` no larger than the image.
 
 * **`Adjust` (non-grayscale)** — brightness/contrast/saturation/gamma have no IIIF parameter. Only `Adjust{saturation: 0.0}` round-trips, via the `gray` quality token.
 

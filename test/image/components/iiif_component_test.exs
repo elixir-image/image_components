@@ -296,7 +296,7 @@ defmodule Image.Components.IIIFComponentTest do
           fallback_size: 400
         )
 
-      assert html =~ "/full/400,/0/default.jpg"
+      assert html =~ "/full/!400,300/0/default.jpg"
     end
 
     test "phx-hook + id pass through for LiveView hooking" do
@@ -465,7 +465,7 @@ defmodule Image.Components.IIIFComponentTest do
           )
 
         assert html =~ ~s(style="width:800px;height:600px")
-        assert html =~ "/full/800,/0/default.jpg"
+        assert html =~ "/full/!800,600/0/default.jpg"
         refute html =~ "background"
       end
     end
