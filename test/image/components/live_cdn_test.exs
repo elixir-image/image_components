@@ -598,7 +598,7 @@ defmodule Image.Components.LiveCdnTest do
       assert bright > level + 10
     end
 
-    test "a saturation of 0 is the grey of the same luminance" do
+    test "a saturation of 0 weights the channels by how bright they look" do
       [red, green, blue] = mean_of(%{width: 200})
       [grey, grey, grey] = mean_of(%{width: 200, saturation: 0.0})
 

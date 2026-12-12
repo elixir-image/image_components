@@ -96,8 +96,8 @@ defmodule Image.Components.URL do
       past the end of the provider's range is written as the end:
       `e_brightness` starts at `-99`, and `e_gamma` runs from `-50`
       to `150`. A saturation of `0.0` is Cloudinary's `e_grayscale`,
-      the grey the other providers give, which its
-      `e_saturation:-100` is not.
+      which is close to the grey the other providers give, where its
+      `e_saturation:-100` is far from it.
 
       An `Ops.Adjust` that `image_plug` read from a Cloudinary or
       imgix URL (its `:method` is `:hsl` or `:display_p3`) has that
@@ -1963,9 +1963,10 @@ defmodule Image.Components.URL do
     |> Kernel.++(cloudinary_effect("gamma", centered_percent(positive(a.gamma), -50..150)))
   end
 
-  # Measured on Cloudinary's demo image: `e_grayscale` is the grey of the same
-  # luminance, as on the other CDNs, where `e_saturation:-100` is the one
-  # halfway between the largest and the smallest channel.
+  # Measured on the live CDNs: `e_grayscale` weights the channels by how bright
+  # they look, as the other CDNs do, though it weights the stored values where
+  # Cloudflare weights linear light. `e_saturation:-100` is the grey halfway
+  # between the largest and the smallest channel, far from all of them.
   defp cloudinary_saturation(saturation) when is_number(saturation) and saturation <= 0 do
     ["e_grayscale"]
   end

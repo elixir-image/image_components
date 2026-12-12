@@ -44,7 +44,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * An imgix or Cloudinary `brightness`, `contrast`, `saturation` or `gamma` that image_plug read from a URL is written back unchanged, where `bri=20` became `bri=10`, and is converted for another CDN.
 
-* `saturation={0}` on Cloudinary is `e_grayscale`, the grey the other CDNs give, where it was `e_saturation:-100`, which makes a grey of another brightness.
+* `saturation={0}` on Cloudinary is `e_grayscale`, close to the grey the other CDNs give, where it was `e_saturation:-100`, which is far from it.
 
 * `URL.iiif/2` writes `dpr`, as the size in device pixels (`width={400} dpr={2}` is `^800,`), where it was ignored.
 

@@ -345,7 +345,7 @@ defmodule Image.Components.URLTest do
       end
     end
 
-    test "Cloudinary's grey of the same luminance" do
+    test "Cloudinary's grey, by how bright each channel looks" do
       for saturation <- [0, 0.0, -1] do
         assert effect_url(:cloudinary, %Ops.Adjust{saturation: saturation}) ==
                  "/demo/image/upload/e_grayscale/x.jpg"
