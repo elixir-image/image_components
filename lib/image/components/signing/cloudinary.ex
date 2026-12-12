@@ -9,7 +9,8 @@ defmodule Image.Components.Signing.Cloudinary do
   SHA-256 over `<transforms>/<source><api-secret>`. Signature is
   inserted as a path segment `s--<base64url-truncated-32>--`
   between the delivery type (`upload`) and the first transform
-  stage.
+  stage. A query is not part of what Cloudinary signs, and follows
+  the signed path unchanged.
   """
 
   @digest_length 32
@@ -48,9 +49,17 @@ defmodule Image.Components.Signing.Cloudinary do
   @spec sign(String.t(), [String.t(), ...], keyword()) :: String.t()
   def sign(path, [primary_key | _] = _keys, _options \\ [])
       when is_binary(path) and is_binary(primary_key) do
-    {prefix, transforms_and_source} = split_at_delivery(path)
+    {signed_path, query} = split_query(path)
+    {prefix, transforms_and_source} = split_at_delivery(signed_path)
     signature = compute_signature(transforms_and_source, primary_key)
-    "#{prefix}/s--#{signature}--/#{transforms_and_source}"
+    "#{prefix}/s--#{signature}--/#{transforms_and_source}#{query}"
+  end
+
+  defp split_query(path) do
+    case String.split(path, "?", parts: 2) do
+      [signed_path, query] -> {signed_path, "?" <> query}
+      [signed_path] -> {signed_path, ""}
+    end
   end
 
   defp split_at_delivery(path) do

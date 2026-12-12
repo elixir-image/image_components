@@ -104,7 +104,10 @@ defmodule Image.Components do
   ### Attributes
 
   * `src` — the canonical, *untransformed* source path or URL
-    (e.g. `/uploads/cat.jpg`). Required.
+    (e.g. `/uploads/cat.jpg`). Characters a URL cannot hold are
+    percent-encoded, escapes it already has are kept, and its query
+    (`~p"/images/cat.jpg"` gains `?vsn=d` in production) stays the
+    URL's query. Required.
 
   * `provider` — `:cloudflare`, `:cloudinary`, `:imgix`, or
     `:imagekit`. Required.

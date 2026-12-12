@@ -34,7 +34,7 @@ The `iiif_prefix` here is `"/image"` because Wellcome's server publishes under t
 
 | Component attribute | IIIF segment | Notes |
 | --- | --- | --- |
-| `src=`              | `{identifier}` | Leading `/` stripped; embedded `/` percent-encoded as `%2F` |
+| `src=`              | `{identifier}` | Leading `/` stripped; embedded `/` percent-encoded as `%2F`; a query (`?vsn=d`) follows the whole URL |
 | `width`, `height`, `fit`, `dpr` | `{size}` | `fit: :squeeze` → `w,h` (distort); every other fit → `!w,h`; width-only → `w,`; height-only → `,h`; the `^` upscale prefix for `:contain`, `:cover` and `:squeeze` |
 | `region={...}`      | `{region}` | `:full`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}` |
 | `Rotate{angle: …}`  | `{rotation}` | Any 0..360 (3.0 allows arbitrary angles) |
@@ -264,7 +264,7 @@ iex> Image.Components.URL.iiif_info_url(source_path: "/cat.jpg", host: "https://
 "https://iiif.example.org/iiif/3/cat.jpg/info.json"
 ```
 
-Same identifier-encoding rules as the regular IIIF builder: leading `/` stripped, embedded `/` percent-encoded.
+Same identifier-encoding rules as the regular IIIF builder: leading `/` stripped, embedded `/` percent-encoded. The source's query is left out, since a viewer builds its tile URLs from this one.
 
 ## Related
 

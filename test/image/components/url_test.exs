@@ -362,6 +362,130 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe ":source_path" do
+    @resize %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
+
+    defp source_urls(source, options \\ []) do
+      options = [source_path: source] ++ options
+
+      %{
+        cloudflare: URL.cloudflare(@resize, options),
+        cloudinary: URL.cloudinary(@resize, options),
+        imgix: URL.imgix(@resize, options),
+        imagekit: URL.imagekit(@resize, options),
+        iiif: URL.iiif(@resize, options)
+      }
+    end
+
+    defp expected_urls(path, identifier) do
+      %{
+        cloudflare: "/cdn-cgi/image/width=200,fit=contain/#{path}",
+        cloudinary: "/demo/image/upload/w_200/#{path}",
+        imgix: "/#{path}?w=200",
+        imagekit: "/demo/tr:w-200/#{path}",
+        iiif: "/iiif/3/#{identifier}/full/^200,/0/default.jpg"
+      }
+    end
+
+    test "a query on the source stays the URL's query" do
+      assert source_urls("/cat.jpg?vsn=d") == %{
+               cloudflare: "/cdn-cgi/image/width=200,fit=contain/cat.jpg?vsn=d",
+               cloudinary: "/demo/image/upload/w_200/cat.jpg?vsn=d",
+               imgix: "/cat.jpg?vsn=d&w=200",
+               imagekit: "/demo/tr:w-200/cat.jpg?vsn=d",
+               iiif: "/iiif/3/cat.jpg/full/^200,/0/default.jpg?vsn=d"
+             }
+
+      assert URL.iiif_info_url(source_path: "/cat.jpg?vsn=d") == "/iiif/3/cat.jpg/info.json"
+    end
+
+    test "an empty query is dropped" do
+      assert source_urls("/cat.jpg?") == expected_urls("cat.jpg", "cat.jpg")
+    end
+
+    test "the transform wins over the source's own imgix parameter" do
+      assert URL.imgix(@resize, source_path: "/cat.jpg?w=50&vsn=d&%77=9") ==
+               "/cat.jpg?vsn=d&w=200"
+
+      empty = %Pipeline{ops: [], output: nil}
+      assert URL.imgix(empty, source_path: "/cat.jpg?w=50") == "/cat.jpg?w=50"
+    end
+
+    test "characters a URL cannot hold are percent-encoded" do
+      for {source, path, identifier} <- [
+            {"/my cat.png", "my%20cat.png", "my%20cat.png"},
+            {"/ü.png", "%C3%BC.png", "%C3%BC.png"},
+            {"/cat#1.png", "cat%231.png", "cat%231.png"},
+            {"/100%.png", "100%25.png", "100%25.png"},
+            {"/a,b.png", "a%2Cb.png", "a%2Cb.png"},
+            {"/a\"<b>\\.png", "a%22%3Cb%3E%5C.png", "a%22%3Cb%3E%5C.png"},
+            {"/a/b.png", "a/b.png", "a%2Fb.png"},
+            {<<"/", 255, ".png">>, "%FF.png", "%FF.png"}
+          ] do
+        assert source_urls(source) == expected_urls(path, identifier)
+      end
+    end
+
+    test "an escape the source already has is not escaped again" do
+      assert source_urls("/my%20cat.png") == expected_urls("my%20cat.png", "my%20cat.png")
+      assert source_urls("/a%3Fb.png") == expected_urls("a%3Fb.png", "a%3Fb.png")
+    end
+
+    test "a source with no leading slash never joins the host" do
+      host = "https://my-source.imgix.net"
+
+      for {source, path} <- [
+            {"cat.jpg", "cat.jpg"},
+            {"@evil.example/x.jpg", "@evil.example/x.jpg"}
+          ] do
+        assert URL.imgix(@resize, source_path: source, host: host) == "#{host}/#{path}?w=200"
+      end
+    end
+
+    test "an absolute source is one escaped segment on imgix and IIIF" do
+      source = "http://avatars.com/john smith.png?v=1"
+      escaped = "http%3A%2F%2Favatars.com%2Fjohn%2520smith.png%3Fv%3D1"
+      urls = source_urls(source)
+
+      assert urls.imgix == "/#{escaped}?w=200"
+      assert urls.iiif == "/iiif/3/#{escaped}/full/^200,/0/default.jpg"
+
+      assert urls.cloudflare ==
+               "/cdn-cgi/image/width=200,fit=contain/http://avatars.com/john%20smith.png?v=1"
+
+      assert urls.imagekit == "/demo/tr:w-200/http://avatars.com/john%20smith.png?v=1"
+    end
+
+    test "the prefix matches whether or not either side is escaped" do
+      for source <- ["/my files/cat.jpg?vsn=d", "/my%20files/cat.jpg?vsn=d"],
+          prefix <- ["/my files", "/my%20files/"] do
+        assert URL.imgix(@resize, source_path: source, source_prefix: prefix) ==
+                 "/cat.jpg?vsn=d&w=200"
+      end
+    end
+
+    test "a source that is not a string does not raise" do
+      for source <- [nil, :cat, 42, %{}, {:a, :b}, ["/cat.jpg"]] do
+        assert source_urls(source) == expected_urls("", "")
+      end
+    end
+
+    test "a signed URL is signed as it is written" do
+      for source <- ["/my cat.png", "/ü.png?vsn=d", "/cat.jpg?vsn=d"] do
+        urls = source_urls(source, sign: ["k"])
+
+        assert Signing.verify(urls.cloudflare, ["k"], required?: true) == :ok
+        assert Signing.verify(urls.iiif, ["k"], required?: true) == :ok
+        refute String.match?(urls.imgix, ~r/[^\x21-\x7e]/)
+      end
+
+      unsigned = URL.cloudinary(@resize, source_path: "/cat.jpg", sign: ["k"])
+
+      assert URL.cloudinary(@resize, source_path: "/cat.jpg?vsn=d", sign: ["k"]) ==
+               unsigned <> "?vsn=d"
+    end
+  end
+
   describe ":source_prefix" do
     @resize %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
     @source "/uploads/site-1/media/cat.jpg"

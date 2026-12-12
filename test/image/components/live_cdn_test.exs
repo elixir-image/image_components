@@ -303,6 +303,23 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "a query on the source" do
+    @resize %Pipeline{ops: [%Ops.Resize{width: 100}], output: nil}
+
+    for provider <- [:cloudinary, :imgix, :imagekit] do
+      test "#{provider} resizes a source with a query" do
+        [url, query] =
+          unquote(provider)
+          |> demo_url(@resize, "?vsn=d")
+          |> String.split("?")
+
+        assert query =~ "vsn=d"
+        {:ok, image, _content_type} = fetch_image("#{url}?#{query}")
+        assert Image.width(image) == 100
+      end
+    end
+  end
+
   describe "padding colour" do
     for provider <- [:cloudinary, :imgix, :imagekit] do
       test "#{provider} pads in white when no colour is given" do
@@ -549,21 +566,23 @@ defmodule Image.Components.LiveCdnTest do
     mean
   end
 
-  defp demo_url(:cloudinary, pipeline) do
+  defp demo_url(provider, pipeline, query \\ "")
+
+  defp demo_url(:cloudinary, pipeline, query) do
     URL.cloudinary(pipeline,
-      source_path: "/sample.jpg",
+      source_path: "/sample.jpg" <> query,
       host: "https://res.cloudinary.com",
       cloudinary_account: "demo"
     )
   end
 
-  defp demo_url(:imgix, pipeline) do
-    URL.imgix(pipeline, source_path: "/frog.jpg", host: "https://assets.imgix.net")
+  defp demo_url(:imgix, pipeline, query) do
+    URL.imgix(pipeline, source_path: "/frog.jpg" <> query, host: "https://assets.imgix.net")
   end
 
-  defp demo_url(:imagekit, pipeline) do
+  defp demo_url(:imagekit, pipeline, query) do
     URL.imagekit(pipeline,
-      source_path: "/medium_cafe_B1iTdD0C.jpg",
+      source_path: "/medium_cafe_B1iTdD0C.jpg" <> query,
       host: "https://ik.imagekit.io",
       imagekit_endpoint: "demo"
     )

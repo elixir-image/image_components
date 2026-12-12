@@ -156,10 +156,14 @@ defmodule Image.Components.URL do
   @typedoc """
   Per-builder options, shared across the four projectors.
 
-    * `:source_path` — the URL-relative source path. Cloudflare,
-      Cloudinary, and ImageKit append this after the options
-      segment; imgix prepends it before the query string.
-      Defaults to `\"/sample.jpg\"`.
+    * `:source_path` — the source's URL path, with or without a
+      leading slash, or an absolute URL. Cloudflare, Cloudinary, and
+      ImageKit append this after the options segment; imgix prepends
+      it before the query string. Characters a URL cannot hold are
+      percent-encoded, and escapes it already has are kept. A query,
+      such as the `?vsn=d` Phoenix adds to a digested static path,
+      stays the URL's query on every provider. Defaults to
+      `\"/sample.jpg\"`.
 
     * `:host` — when supplied, prepended verbatim (e.g.
       `\"https://playground.example.com\"` or just
@@ -226,6 +230,10 @@ defmodule Image.Components.URL do
   # and is a plain pad on the providers that write it as their nearest.
   @pad_fits [:pad, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend]
 
+  # The reserved characters a source's path or query carries as they are,
+  # and the `%` of an escape. See `percent_encode/1`.
+  @source_delimiters ~c"/:@?!$&'()*+;=%"
+
   defguardp is_pixel(value) when is_integer(value) and value >= 0
 
   @doc """
@@ -266,7 +274,7 @@ defmodule Image.Components.URL do
       |> cloudflare_options()
       |> Enum.join(",")
 
-    source = source_path(options)
+    source = relative_source(options)
     host = Keyword.get(options, :host, "")
 
     # Cloudflare requires a non-empty options segment; emit
@@ -274,8 +282,8 @@ defmodule Image.Components.URL do
     # produce nothing.
     url =
       case options_segment do
-        "" -> "#{host}/cdn-cgi/image/format=auto/#{trim_leading_slash(source)}"
-        seg -> "#{host}/cdn-cgi/image/#{seg}/#{trim_leading_slash(source)}"
+        "" -> "#{host}/cdn-cgi/image/format=auto/#{source}"
+        seg -> "#{host}/cdn-cgi/image/#{seg}/#{source}"
       end
 
     maybe_sign(url, options, :cloudflare)
@@ -323,7 +331,7 @@ defmodule Image.Components.URL do
       |> Enum.reject(&(&1 == ""))
       |> Enum.join("/")
 
-    source = source_path(options) |> trim_leading_slash()
+    source = relative_source(options)
     account = Keyword.get(options, :cloudinary_account, "demo")
     host = Keyword.get(options, :host, "")
 
@@ -368,19 +376,19 @@ defmodule Image.Components.URL do
   """
   @spec imgix(Pipeline.t(), options()) :: String.t()
   def imgix(%Pipeline{} = pipeline, options \\ []) do
+    {path, source_query} = imgix_source(encoded_source(options))
+    host = Keyword.get(options, :host, "")
+
     query =
       pipeline
       |> single_stage()
       |> imgix_options()
-      |> URI.encode_query()
-
-    source = source_path(options)
-    host = Keyword.get(options, :host, "")
+      |> imgix_query(source_query)
 
     url =
       case query do
-        "" -> "#{host}#{source}"
-        q -> "#{host}#{source}?#{q}"
+        "" -> "#{host}/#{path}"
+        q -> "#{host}/#{path}?#{q}"
       end
 
     maybe_sign(url, options, :imgix)
@@ -421,7 +429,7 @@ defmodule Image.Components.URL do
   @spec imagekit(Pipeline.t(), options()) :: String.t()
   def imagekit(%Pipeline{} = pipeline, options \\ []) do
     options_segment = chained_segment(pipeline, &imagekit_options/1, ":")
-    source = source_path(options) |> trim_leading_slash()
+    source = relative_source(options)
     endpoint = Keyword.get(options, :imagekit_endpoint, "demo")
     host = Keyword.get(options, :host, "")
 
@@ -445,7 +453,7 @@ defmodule Image.Components.URL do
 
   ### Options
 
-  * `:source_path` is the URL-relative source path used as the IIIF identifier. Leading `/` is stripped; embedded `/` characters are percent-encoded as `%2F` per the spec. Defaults to `\"/sample.jpg\"`.
+  * `:source_path` is the URL-relative source path used as the IIIF identifier. Leading `/` is stripped; embedded `/` characters are percent-encoded as `%2F` per the spec, and the path's own query follows the whole URL. Defaults to `\"/sample.jpg\"`.
 
   * `:source_prefix` is a leading path removed from `:source_path` before it is placed in the URL, such as `\"/uploads\"`. See the `t:options/0` type. Defaults to `nil`.
 
@@ -483,7 +491,7 @@ defmodule Image.Components.URL do
   @spec iiif(Pipeline.t(), options()) :: String.t()
   def iiif(%Pipeline{} = pipeline, options \\ []) do
     pipeline = single_stage(pipeline)
-    identifier = source_path(options) |> trim_leading_slash() |> iiif_encode_identifier()
+    {identifier, source_query} = iiif_source(encoded_source(options))
     host = Keyword.get(options, :host, "")
     prefix = Keyword.get(options, :iiif_prefix, "/iiif/3")
     fmt_default = Keyword.get(options, :iiif_format, :jpeg)
@@ -495,7 +503,10 @@ defmodule Image.Components.URL do
     format = iiif_format_extension(pipeline.output, fmt_default)
 
     url = "#{host}#{prefix}/#{identifier}/#{region}/#{size}/#{rotation}/#{quality}.#{format}"
-    maybe_sign(url, options, :iiif)
+
+    url
+    |> append_query(source_query)
+    |> maybe_sign(options, :iiif)
   end
 
   @doc """
@@ -539,7 +550,7 @@ defmodule Image.Components.URL do
   """
   @spec iiif_info_url(options()) :: String.t()
   def iiif_info_url(options \\ []) do
-    identifier = source_path(options) |> trim_leading_slash() |> iiif_encode_identifier()
+    {identifier, _source_query} = iiif_source(encoded_source(options))
     host = Keyword.get(options, :host, "")
     prefix = Keyword.get(options, :iiif_prefix, "/iiif/3")
     "#{host}#{prefix}/#{identifier}/info.json"
@@ -547,10 +558,87 @@ defmodule Image.Components.URL do
 
   # ─── shared helpers ──────────────────────────────────────────────
 
-  defp source_path(options) do
-    options
-    |> Keyword.get(:source_path, "/sample.jpg")
-    |> strip_source_prefix(Keyword.get(options, :source_prefix))
+  # The source as every provider but imgix and IIIF carries it: the path,
+  # relative to what comes before it, and the source's own query.
+  defp relative_source(options) do
+    {path, query} = encoded_source(options)
+    append_query(path, query)
+  end
+
+  # `:source_path` as `{path, query}`, percent-encoded, with
+  # `:source_prefix` and the leading slash removed from the path. The
+  # query is `""` when there is none. The source is a URL or a URL's
+  # path, so its first `?` starts a query (`?vsn=d` on a digested
+  # static path) and an escape it already has is kept; every other
+  # character a URL cannot hold is escaped.
+  defp encoded_source(options) do
+    source = Keyword.get(options, :source_path, "/sample.jpg")
+    encode_source(source, Keyword.get(options, :source_prefix))
+  end
+
+  defp encode_source(source, prefix) when is_binary(source) do
+    {path, query} = split_query(source)
+
+    path =
+      path
+      |> percent_encode()
+      |> strip_source_prefix(encode_prefix(prefix))
+      |> trim_leading_slash()
+
+    {path, percent_encode(query)}
+  end
+
+  defp encode_source(_source, _prefix) do
+    {"", ""}
+  end
+
+  defp encode_prefix(prefix) when is_binary(prefix) do
+    percent_encode(prefix)
+  end
+
+  defp encode_prefix(_prefix) do
+    nil
+  end
+
+  defp split_query(url) do
+    case String.split(url, "?", parts: 2) do
+      [path, query] -> {path, query}
+      [path] -> {path, ""}
+    end
+  end
+
+  defp append_query(url, "") do
+    url
+  end
+
+  defp append_query(url, query) do
+    "#{url}?#{query}"
+  end
+
+  # Escapes what a URL's path or query cannot hold, and a `%` that
+  # starts no escape. A `#` is part of a file name, since a fragment
+  # means nothing to a CDN, and a `,` is escaped because one at the end
+  # of a URL ends its `srcset` row.
+  defp percent_encode(text) do
+    ~r/%(?![0-9A-Fa-f]{2})/
+    |> Regex.replace(text, "%25")
+    |> URI.encode(&source_character?/1)
+  end
+
+  defp source_character?(character) do
+    URI.char_unreserved?(character) or character in @source_delimiters
+  end
+
+  # An absolute source (imgix's Web Proxy, or an IIIF identifier that is
+  # a URL) is one escaped path segment, its own query included.
+  defp escape_absolute(path, query) do
+    path
+    |> append_query(query)
+    |> URI.encode(&URI.char_unreserved?/1)
+  end
+
+  defp absolute?(path) do
+    String.match?(path, ~r/\Ahttps?:\/\//i)
   end
 
   # Removes `prefix` from the front of `source` when it matches
@@ -1502,6 +1590,42 @@ defmodule Image.Components.URL do
 
   # ─── imgix projection ─────────────────────────────────────────────
 
+  # An absolute source is an imgix Web Proxy path.
+  defp imgix_source({path, query}) do
+    if absolute?(path) do
+      {escape_absolute(path, query), ""}
+    else
+      {path, query}
+    end
+  end
+
+  # The source's own query followed by the transform, which wins where
+  # both have a parameter.
+  defp imgix_query(params, source_query) do
+    written = Enum.map(params, fn {key, _value} -> to_string(key) end)
+
+    source_query
+    |> String.split("&", trim: true)
+    |> Enum.reject(&(query_key(&1) in written))
+    |> Enum.concat(encoded_params(params))
+    |> Enum.join("&")
+  end
+
+  defp query_key(param) do
+    param
+    |> String.split("=", parts: 2)
+    |> hd()
+    |> URI.decode_www_form()
+  end
+
+  defp encoded_params([]) do
+    []
+  end
+
+  defp encoded_params(params) do
+    [URI.encode_query(params)]
+  end
+
   defp imgix_options(pipeline) do
     [
       imgix_resize(find_op(pipeline, Ops.Resize)),
@@ -1940,12 +2064,21 @@ defmodule Image.Components.URL do
   # spec's "no-op" sentinel: `full` for region, `max` for size,
   # `0` for rotation, `default` for quality.
 
-  # Identifier — strip leading `/`, percent-encode any embedded
-  # `/` (so `subdir/cat.jpg` becomes `subdir%2Fcat.jpg`). Other
-  # reserved chars left to URI.encode.
-  defp iiif_encode_identifier(path) do
-    path
-    |> URI.encode(&URI.char_unreserved?/1)
+  # The identifier is one path segment, so every reserved character in
+  # it is escaped (`subdir/cat.jpg` becomes `subdir%2Fcat.jpg`), and an
+  # escape the source already has is not escaped again. The grammar has
+  # no query: a path's own query follows the whole URL.
+  defp iiif_source({path, query}) do
+    if absolute?(path) do
+      {escape_absolute(path, query), ""}
+    else
+      identifier =
+        path
+        |> URI.decode()
+        |> URI.encode(&URI.char_unreserved?/1)
+
+      {identifier, query}
+    end
   end
 
   # Region — `Ops.Crop` projects to the IIIF region segment.

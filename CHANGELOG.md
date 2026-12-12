@@ -32,6 +32,12 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* A query on the source, such as the `?vsn=d` Phoenix adds to a digested path, stays the URL's query: imgix read `?vsn=d?w=100` as no transform and returned the original, and IIIF put it in the identifier.
+
+* The source is percent-encoded on every provider (spaces, non-ASCII, `#`, `,`) before signing, escapes it already has are kept, and one with no leading slash no longer joins onto the imgix host.
+
+* `URL.imgix/2` writes an absolute source as an escaped Web Proxy path, and `Image.Components.Signing.Cloudinary` leaves a query out of what it signs, as Cloudinary does.
+
 * `URL.imgix/2` writes a pad with `fill=solid&fill-color=` (white by default), without which imgix does not pad, and `URL.cloudinary/2` writes `b_white` for a pad with no colour, where Cloudinary pads with transparency.
 
 * The resize's own padding colour (`Ops.Resize` `:background`) is written on each CDN, and a colour with alpha is written as imgix `AARRGGBB` and ImageKit `RRGGBBnn` (an opacity percentage).
