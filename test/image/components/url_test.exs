@@ -52,6 +52,49 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "an :auto format" do
+    test "is written as each provider's negotiation" do
+      for {quality, cloudflare, cloudinary, imgix, imagekit} <- [
+            {85, "format=auto", "f_auto", "auto=format%2Ccompress&q=85", "f-auto,q-85"},
+            {60, "format=auto,quality=60", "f_auto,q_60", "auto=format%2Ccompress&q=60",
+             "f-auto,q-60"}
+          ] do
+        pipeline = %Pipeline{
+          ops: [%Ops.Resize{width: 200}],
+          output: %Ops.Format{type: :auto, quality: quality}
+        }
+
+        options = [source_path: "/x.jpg"]
+
+        assert URL.cloudflare(pipeline, options) ==
+                 "/cdn-cgi/image/width=200,fit=contain,#{cloudflare}/x.jpg"
+
+        assert URL.cloudinary(pipeline, options) == "/demo/image/upload/w_200,#{cloudinary}/x.jpg"
+        assert URL.imgix(pipeline, options) == "/x.jpg?w=200&#{imgix}"
+        assert URL.imagekit(pipeline, options) == "/demo/tr:w-200,#{imagekit}/x.jpg"
+      end
+    end
+
+    test "is not written without an output" do
+      pipeline = Image.Components.build_pipeline(%{width: 200})
+
+      for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
+        refute apply(URL, provider, [pipeline, [source_path: "/x.jpg"]]) =~ "auto"
+      end
+    end
+
+    test "is what a quality with no format asks for" do
+      pipeline = Image.Components.build_pipeline(%{width: 200, quality: 60})
+      explicit = Image.Components.build_pipeline(%{width: 200, quality: 60, format: :auto})
+
+      for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
+        url = apply(URL, provider, [pipeline, [source_path: "/x.jpg"]])
+        assert url =~ "auto"
+        assert url == apply(URL, provider, [explicit, [source_path: "/x.jpg"]])
+      end
+    end
+  end
+
   # The fit each provider writes, checked against the live CDNs and
   # Cloudflare's documentation. Each maps Cloudflare's meaning of the
   # fit: `:contain` may enlarge, `:scale_down` and `:crop` never do, and
@@ -149,7 +192,12 @@ defmodule Image.Components.URLTest do
     for {provider, fits} <- @fit_table, {fit, token} <- fits, not is_nil(token) do
       test "#{provider} writes #{inspect(fit)} as #{token}" do
         resize = %Ops.Resize{width: 300, height: 300, fit: unquote(fit)}
-        url = apply(URL, unquote(provider), [%Pipeline{ops: [resize]}, [source_path: "/x.jpg"]])
+
+        url =
+          apply(URL, unquote(provider), [
+            %Pipeline{ops: [resize], output: nil},
+            [source_path: "/x.jpg"]
+          ])
 
         assert url =~ unquote(token)
       end
@@ -158,7 +206,12 @@ defmodule Image.Components.URLTest do
     for {provider, fits} <- @fit_table, {fit, nil} <- fits do
       test "#{provider} writes no fit for #{inspect(fit)}, its default" do
         resize = %Ops.Resize{width: 300, height: 300, fit: unquote(fit)}
-        url = apply(URL, unquote(provider), [%Pipeline{ops: [resize]}, [source_path: "/x.jpg"]])
+
+        url =
+          apply(URL, unquote(provider), [
+            %Pipeline{ops: [resize], output: nil},
+            [source_path: "/x.jpg"]
+          ])
 
         refute url =~ @fit_tokens
       end
@@ -166,7 +219,7 @@ defmodule Image.Components.URLTest do
 
     test "with one dimension, :contain is the default everywhere but Cloudflare" do
       resize = %Ops.Resize{width: 300, fit: :contain}
-      pipeline = %Pipeline{ops: [resize]}
+      pipeline = %Pipeline{ops: [resize], output: nil}
 
       assert URL.cloudflare(pipeline, source_path: "/x.jpg") ==
                "/cdn-cgi/image/width=300,fit=contain/x.jpg"
@@ -179,14 +232,14 @@ defmodule Image.Components.URLTest do
     test "Cloudinary places an extract by its top-left corner" do
       resize = %Ops.Resize{width: 300, height: 60, fit: :extract, gravity: {:crop_offset, 10, 20}}
 
-      assert URL.cloudinary(%Pipeline{ops: [resize]}, source_path: "/x.jpg") ==
+      assert URL.cloudinary(%Pipeline{ops: [resize], output: nil}, source_path: "/x.jpg") ==
                "/demo/image/upload/w_300,h_60,c_crop,x_10,y_20/x.jpg"
     end
 
     test "IIIF never enlarges a :scale_down, :crop or :pad" do
       for fit <- [:scale_down, :crop, :pad] do
         resize = %Ops.Resize{width: 300, fit: fit}
-        assert URL.iiif(%Pipeline{ops: [resize]}, source_path: "/x.jpg") =~ "/300,/"
+        assert URL.iiif(%Pipeline{ops: [resize], output: nil}, source_path: "/x.jpg") =~ "/300,/"
       end
     end
   end
@@ -602,8 +655,8 @@ defmodule Image.Components.URLTest do
       resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
 
       %{
-        after: %Pipeline{ops: [resize, %Ops.Rotate{angle: 90}]},
-        before: %Pipeline{ops: [resize, %Ops.Rotate{angle: 90, before_resize: true}]}
+        after: %Pipeline{ops: [resize, %Ops.Rotate{angle: 90}], output: nil},
+        before: %Pipeline{ops: [resize, %Ops.Rotate{angle: 90, before_resize: true}], output: nil}
       }
     end
 
@@ -618,10 +671,10 @@ defmodule Image.Components.URLTest do
                "/w_400,h_300,c_fill,g_west,a_90/"
 
       assert URL.imagekit(after_resize, source_path: "/x.jpg") =~
-               "/tr:w-400,h-300,fo-left,q-85:rt-90/"
+               "/tr:w-400,h-300,fo-left:rt-90/"
 
       assert URL.imagekit(before_resize, source_path: "/x.jpg") =~
-               "/tr:w-400,h-300,fo-left,q-85,rt-90/"
+               "/tr:w-400,h-300,fo-left,rt-90/"
     end
 
     test "turns the box and gravity on Cloudflare", %{after: after_resize, before: before_resize} do
@@ -633,10 +686,10 @@ defmodule Image.Components.URLTest do
     end
 
     test "needs no later stage without a resize" do
-      pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 30}]}
+      pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 30}], output: nil}
 
       assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "/upload/a_30/x.jpg"
-      assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "/tr:q-85,rt-30/x.jpg"
+      assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "/tr:rt-30/x.jpg"
     end
   end
 
@@ -662,7 +715,8 @@ defmodule Image.Components.URLTest do
   describe "padding colour" do
     defp pad(background, ops \\ []) do
       %Pipeline{
-        ops: [%Ops.Resize{width: 400, height: 400, fit: :pad, background: background} | ops]
+        ops: [%Ops.Resize{width: 400, height: 400, fit: :pad, background: background} | ops],
+        output: nil
       }
     end
 
@@ -813,7 +867,8 @@ defmodule Image.Components.URLTest do
           %Ops.Resize{width: 100},
           %Ops.Blur{sigma: 1.0},
           %Ops.Sharpen{sigma: 1.0}
-        ]
+        ],
+        output: nil
       }
 
       assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
@@ -841,7 +896,10 @@ defmodule Image.Components.URLTest do
   describe "Cloudinary :pad_extract" do
     defp pad_extract(ops \\ []) do
       URL.cloudinary(
-        %Pipeline{ops: [%Ops.Resize{width: 1200, height: 300, fit: :pad_extract} | ops]},
+        %Pipeline{
+          ops: [%Ops.Resize{width: 1200, height: 300, fit: :pad_extract} | ops],
+          output: nil
+        },
         source_path: "/x.jpg"
       )
     end

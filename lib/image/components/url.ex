@@ -89,6 +89,14 @@ defmodule Image.Components.URL do
       silently dropped. See `guides/iiif_conformance.md` in
       `image_plug`.
 
+  An output format of `:auto`, the default of
+  `Image.Plug.Pipeline.Ops.Format`, is each provider's content
+  negotiation, by which it answers with AVIF or WebP where the browser's
+  `Accept` header allows: Cloudflare `format=auto`, Cloudinary `f_auto`,
+  imgix `auto=format,compress` and ImageKit `f-auto`. A pipeline with no
+  output writes no format. IIIF has no negotiation and writes
+  `:iiif_format`.
+
   A blur or sharpen is a sigma, written on each provider's own scale so
   that it is about as strong on each: `blur: 5.0` and `sharpen: 1.5` are
   Cloudflare's `blur=10` and `sharpen=1.5`, Cloudinary's `e_blur:500` and
@@ -269,7 +277,7 @@ defmodule Image.Components.URL do
 
   ### Returns
 
-  * The projected URL as a string. Cloudflare requires at least one option; when the pipeline projects to nothing, `format=auto` (a no-op) is emitted.
+  * The projected URL as a string. Cloudflare requires at least one option; when the pipeline projects to nothing, `format=auto` is emitted, which lets Cloudflare choose the format.
 
   ### Example
 
@@ -292,7 +300,7 @@ defmodule Image.Components.URL do
     host = Keyword.get(options, :host, "")
 
     # Cloudflare requires a non-empty options segment; emit
-    # `format=auto` (the default and a no-op) when we'd otherwise
+    # `format=auto`, which leaves the image's size alone, when we'd otherwise
     # produce nothing.
     url =
       case options_segment do
@@ -1034,11 +1042,14 @@ defmodule Image.Components.URL do
     Map.get(@cloudflare_gravities, gravity)
   end
 
+  # `:auto` is written: without `format=auto`, Cloudflare and Cloudinary
+  # (`f_auto`) keep the source's format rather than choose one from the
+  # `Accept` header, and ImageKit (`f-auto`) does as its account is set.
   defp cloudflare_format(nil), do: []
 
   defp cloudflare_format(%Ops.Format{} = f) do
     []
-    |> opt_unless_default("format", cloudflare_format_atom(f.type), "auto")
+    |> opt("format", cloudflare_format_atom(f.type))
     |> opt_unless_default("quality", f.quality, 85)
     |> opt_unless_default("metadata", f.metadata, :copyright)
   end
@@ -1617,7 +1628,7 @@ defmodule Image.Components.URL do
 
   defp cloudinary_format(%Ops.Format{} = f) do
     []
-    |> cl_opt_unless_default("f", cloudinary_format_atom(f.type), "auto")
+    |> cl_opt("f", cloudinary_format_atom(f.type))
     |> cl_opt_unless_default("q", f.quality, 85)
   end
 
@@ -2040,7 +2051,7 @@ defmodule Image.Components.URL do
 
   defp imagekit_format(%Ops.Format{} = f) do
     []
-    |> ik_opt_unless_default("f", imagekit_format_atom(f.type), "auto")
+    |> ik_opt("f", imagekit_format_atom(f.type))
     |> ik_opt_unless_default("q", f.quality, 80)
   end
 

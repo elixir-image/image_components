@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * Requires Image 1.1 and image_plug 0.5 (`{:image, "~> 1.1"}`, `{:image_plug, "~> 0.5"}`).
 
+* A `quality` with no `format`, and a pipeline with the default output, is written with each CDN's automatic format, so Cloudflare and Cloudinary may answer with AVIF or WebP; pass a `format`, or `output: nil`, to avoid that.
+
 ### Added
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`), background (`b_rgb:`) and trim (`e_trim`), and `URL.imagekit/2` trim (`t-`).
@@ -31,6 +33,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 * A `{:pixel, x, y}` gravity, image_plug's focal point in source pixels, is accepted by the components and written by `URL.cloudinary/2` as `g_xy_center,x_,y_`; the other providers drop it.
 
 ### Fixed
+
+* `format={:auto}` is written as Cloudflare `format=auto`, Cloudinary `f_auto` and ImageKit `f-auto`; it was left out, so Cloudflare and Cloudinary never negotiated AVIF or WebP.
 
 * `blur` and `sharpen` are about as strong on every CDN: sharpen was 10 times too strong on Cloudflare (above `1.0` an error) and weaker on Cloudinary, imgix's blur was 10 times too strong, and ImageKit's sharpen weakened above `1.0`.
 

@@ -201,7 +201,10 @@ defmodule Image.Components do
 
   * `face_zoom` — float in `[0.0, 1.0]` controlling how tightly a face-aware crop hugs the detected face. `0.0` is a loose crop with lots of context, `1.0` hugs the bounding box. Only meaningful with `gravity={:face}`. Optional.
 
-  * `format` — `:auto`, `:jpeg`, `:png`, `:webp`, `:avif`. Optional.
+  * `format` — `:auto`, `:jpeg`, `:png`, `:webp`, `:avif`. `:auto`
+    lets the CDN choose from the browser's `Accept` header, as does a
+    `quality` with no `format`. Without either, no format is asked for.
+    Optional.
 
   * `quality` — `1..100`. Optional.
 

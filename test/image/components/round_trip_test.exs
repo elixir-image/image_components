@@ -294,7 +294,8 @@ defmodule Image.Components.RoundTripTest do
     test "Cloudinary and ImageKit leave a relative gravity out of the URL" do
       for gravity <- [@slack_point, @focal_point] do
         pipeline = %Pipeline{
-          ops: [%Ops.Resize{width: 300, height: 60, fit: :cover, gravity: gravity}]
+          ops: [%Ops.Resize{width: 300, height: 60, fit: :cover, gravity: gravity}],
+          output: nil
         }
 
         assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==

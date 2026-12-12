@@ -294,6 +294,25 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "format" do
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
+      test "#{provider} negotiates an :auto format from the Accept header" do
+        pipeline = Image.Components.build_pipeline(%{width: 300, format: :auto})
+        url = demo_url(unquote(provider), pipeline)
+
+        assert accepted_type(url, "image/avif,image/webp,image/*") =~ ~r{image/(avif|webp)}
+        assert accepted_type(url, "image/jpeg,image/png") =~ ~r{image/(jpeg|png)}
+      end
+    end
+
+    defp accepted_type(url, accept) do
+      {:ok, %{status: 200, headers: headers}} =
+        Req.get(url, headers: [accept: accept], retry: false)
+
+      content_type(headers)
+    end
+  end
+
   # Each CDN's blur is nearer a Gaussian blur of the same image by the
   # requested sigma than one by half or twice that, and its sharpen changes
   # the image as much as `Image.sharpen/2` by a sigma nearer the requested
