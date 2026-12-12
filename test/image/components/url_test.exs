@@ -514,6 +514,34 @@ defmodule Image.Components.URLTest do
       end
     end
 
+    test "a sigma or amount too large for a float is each provider's limit" do
+      huge = 10 ** 400
+
+      for blur <- [
+            %Ops.Blur{sigma: huge},
+            %Ops.Blur{sigma: huge, mask: :full},
+            %Ops.Blur{sigma: huge, mask: :full, light: :linear, edges: :mirror}
+          ] do
+        assert effect_url(:cloudflare, blur) == "/cdn-cgi/image/blur=250/x.jpg"
+        assert effect_url(:cloudinary, blur) == "/demo/image/upload/e_blur:2000/x.jpg"
+        assert effect_url(:imgix, blur) == "/x.jpg?blur=2000"
+        assert effect_url(:imagekit, blur) == "/demo/tr:bl-100/x.jpg"
+      end
+
+      for sharpen <- [
+            %Ops.Sharpen{sigma: huge},
+            %Ops.Sharpen{method: :unsharp_mask, average: :box, amount: huge},
+            %Ops.Sharpen{method: :unsharp_mask, sigma: huge, amount: huge, radius: huge}
+          ] do
+        assert effect_url(:cloudflare, sharpen) == "/cdn-cgi/image/sharpen=10/x.jpg"
+        assert effect_url(:cloudinary, sharpen) == "/demo/image/upload/e_sharpen:2000/x.jpg"
+        assert effect_url(:imgix, sharpen) == "/x.jpg?sharp=100"
+
+        assert effect_url(:imagekit, sharpen) =~
+                 ~r"^/demo/tr:e-(sharpen-10|usm-4000-1000-1000-0)/"
+      end
+    end
+
     test "a sigma or amount of 0, or one that is not a number, writes nothing" do
       for op <- [
             %Ops.Blur{sigma: 0},

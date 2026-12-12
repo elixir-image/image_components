@@ -2114,7 +2114,8 @@ defmodule Image.Components.URL do
   # as the sigma it spreads by. The level is the one nearest to that.
   defp imgix_blur(%Ops.Blur{mask: :full, light: :linear, sigma: sigma})
        when is_number(sigma) and sigma > 50 do
-    Enum.min_by(500..2000, &abs(imgix_spread(&1 / 10) - sigma))
+    spread = strength(sigma)
+    Enum.min_by(500..2000, &abs(imgix_spread(&1 / 10) - spread))
   end
 
   defp imgix_blur(blur) do
