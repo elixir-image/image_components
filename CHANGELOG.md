@@ -34,6 +34,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `URL.cloudinary/2` writes a contrast on Cloudinary's own curve, `contrast={1.4}` as `e_contrast:63`, where `e_contrast:40` gave a contrast of about 1.2.
+
 * `URL.imgix/2` writes a brightness at half the percentage, `brightness={1.4}` as `bri=20`, since imgix adds to each value where the other CDNs multiply.
 
 * The README no longer gives `imagedelivery.net` as a `host` for `:cloudflare`: `/cdn-cgi/image/` URLs are served only from your own zone.

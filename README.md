@@ -230,7 +230,7 @@ Adjust effects (`brightness`, `contrast`, `saturation`, `gamma`) have one IR —
 
 * **Cloudflare** takes the raw multiplier directly: `contrast=1.4`.
 
-* **Cloudinary** and **imgix** take centred percentages in `-100..100`: `e_contrast:40` / `con=40` (both equivalent to `1.4`). Cloudinary applies one effect per component, so each further one is chained: `w_300,e_brightness:40/e_contrast:50`. imgix's brightness adds to each value rather than multiplying it, so it is written at half the percentage, which is the same at mid-grey: `brightness={1.4}` is `bri=20`. Its gamma runs the other way on a scale of its own, so `gamma={1.4}`, which lightens, is `gam=-17`.
+* **Cloudinary** and **imgix** take centred percentages in `-100..100`: `e_saturation:40` / `sat=40` (both equivalent to `1.4`). Cloudinary applies one effect per component, so each further one is chained: `w_300,e_brightness:40/e_saturation:50`. Its contrast is a curve between 0.5 and 2, so `contrast={1.4}` is `e_contrast:63`, where imgix's is `con=40`. imgix's brightness adds to each value rather than multiplying it, so it is written at half the percentage, which is the same at mid-grey: `brightness={1.4}` is `bri=20`. Its gamma runs the other way on a scale of its own, so `gamma={1.4}`, which lightens, is `gam=-17`.
 
 * **ImageKit** has no parameterised brightness/contrast/saturation/gamma in its URL grammar — only an unparameterised `e-contrast` toggle. The IR multiplier cannot be faithfully expressed and is silently dropped. No approximation is performed; the resulting URL is what ImageKit can carry.
 

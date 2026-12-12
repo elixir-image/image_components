@@ -259,8 +259,8 @@ defmodule Image.Components.URLTest do
       refute URL.cloudflare(pipeline, source_path: "/x.jpg") =~ "contrast=40"
     end
 
-    test "Cloudinary emits centred percentage as e_contrast:N", %{pipeline: pipeline} do
-      assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "e_contrast:40"
+    test "Cloudinary emits its own curve as e_contrast:N", %{pipeline: pipeline} do
+      assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "e_contrast:63"
     end
 
     test "imgix emits centred percentage as con=N", %{pipeline: pipeline} do
@@ -277,6 +277,35 @@ defmodule Image.Components.URLTest do
 
   # The levels measured on each CDN to be as strong as `Image.blur/2` and
   # `Image.sharpen/2` by the same sigma.
+  describe "contrast per provider" do
+    test "is the multiplier on Cloudflare, a curve on Cloudinary and a percentage on imgix" do
+      for {contrast, cloudflare, cloudinary, imgix} <- [
+            {0.5, "0.5", -100, -50},
+            {0.7, "0.7", -65, -30},
+            {1.4, "1.4", 63, 40},
+            {2.0, "2", 100, 100}
+          ] do
+        adjust = %Ops.Adjust{contrast: contrast}
+
+        assert effect_url(:cloudflare, adjust) == "/cdn-cgi/image/contrast=#{cloudflare}/x.jpg"
+
+        assert effect_url(:cloudinary, adjust) ==
+                 "/demo/image/upload/e_contrast:#{cloudinary}/x.jpg"
+
+        assert effect_url(:imgix, adjust) == "/x.jpg?con=#{imgix}"
+      end
+    end
+
+    test "stays in Cloudinary's range and leaves out no change" do
+      for {contrast, level} <- [{1.0e308, 100}, {3, 100}, {1.0e-308, -100}, {0, -100}] do
+        assert effect_url(:cloudinary, %Ops.Adjust{contrast: contrast}) ==
+                 "/demo/image/upload/e_contrast:#{level}/x.jpg"
+      end
+
+      assert effect_url(:cloudinary, %Ops.Adjust{contrast: 1}) == "/demo/image/upload/x.jpg"
+    end
+  end
+
   describe "brightness per provider" do
     test "is the multiplier on Cloudflare, a percentage on Cloudinary and half of it on imgix" do
       for {brightness, cloudflare, cloudinary, imgix} <- [
@@ -884,7 +913,7 @@ defmodule Image.Components.URLTest do
 
     test "each after the first is in a component of its own" do
       assert effects_url(%{width: 300, brightness: 1.4, contrast: 1.5}) ==
-               "/demo/image/upload/w_300,e_brightness:40/e_contrast:50/x.jpg"
+               "/demo/image/upload/w_300,e_brightness:40/e_contrast:71/x.jpg"
 
       assert effects_url(%{
                width: 300,
@@ -899,7 +928,7 @@ defmodule Image.Components.URLTest do
                sharpen: 1.0,
                vignette: 0.5
              }) ==
-               "/demo/image/upload/w_300,e_brightness:40,a_90,f_webp,q_50/e_contrast:50" <>
+               "/demo/image/upload/w_300,e_brightness:40,a_90,f_webp,q_50/e_contrast:71" <>
                  "/e_saturation:-50/e_gamma:20/e_blur:170/e_sharpen:100/e_vignette:50/x.jpg"
     end
 
@@ -927,7 +956,7 @@ defmodule Image.Components.URLTest do
       }
 
       assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
-               "/demo/image/upload/w_300,e_brightness:40/e_contrast:50" <>
+               "/demo/image/upload/w_300,e_brightness:40/e_contrast:71" <>
                  "/w_100,e_blur:85/e_sharpen:100/x.jpg"
     end
 

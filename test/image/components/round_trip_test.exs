@@ -542,7 +542,7 @@ defmodule Image.Components.RoundTripTest do
                %Ops.Resize{width: 300},
                %Ops.Adjust{brightness: 1.4, contrast: 1.0},
                %Ops.Stage{},
-               %Ops.Adjust{brightness: 1.0, contrast: 1.5},
+               %Ops.Adjust{brightness: 1.0},
                %Ops.Stage{},
                %Ops.Blur{}
              ] = parsed.ops

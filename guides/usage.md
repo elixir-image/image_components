@@ -123,7 +123,7 @@ Behind the scenes, `image_plug`'s `Image.Plug.FaceAware.face_crop/2` invokes `Im
 <%!-- → /cdn-cgi/image/contrast=1.4/cat.jpg                      (raw multiplier) --%>
 
 <.image src="/cat.jpg" provider={:cloudinary} contrast={1.4} />
-<%!-- → /demo/image/upload/e_contrast:40/cat.jpg                 (centred percentage) --%>
+<%!-- → /demo/image/upload/e_contrast:63/cat.jpg                 (a curve from 0.5 to 2) --%>
 
 <.image src="/cat.jpg" provider={:imgix} contrast={1.4} />
 <%!-- → /cat.jpg?con=40                                          (centred percentage) --%>

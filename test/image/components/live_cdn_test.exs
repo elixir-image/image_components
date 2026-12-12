@@ -370,6 +370,21 @@ defmodule Image.Components.LiveCdnTest do
       end
     end
 
+    for provider <- [:cloudflare, :cloudinary, :imgix], contrast <- [0.6, 1.7] do
+      test "#{provider} spreads values from mid-grey by about #{contrast}" do
+        plain = with_effects(unquote(provider), [])
+        adjusted = with_effects(unquote(provider), [%Ops.Adjust{contrast: unquote(contrast)}])
+        half = 1 + (unquote(contrast) - 1) / 2
+
+        [weak, about, strong] =
+          for multiplier <- [half, unquote(contrast), unquote(contrast) ** 2] do
+            difference(adjusted, scaled(plain, multiplier, 128 * (1 - multiplier)))
+          end
+
+        assert about < weak and about < strong
+      end
+    end
+
     for brightness <- [0.7, 1.4] do
       test "imgix moves mid-grey as a multiplier of #{brightness} does" do
         plain = with_effects(:imgix, [])
@@ -378,12 +393,17 @@ defmodule Image.Components.LiveCdnTest do
         [none, exact, double] =
           for strength <- [0, 1, 2] do
             added = strength * (unquote(brightness) - 1) * 127.5
-            {:ok, shifted} = Operation.linear(plain, [1.0], [added])
-            difference(adjusted, shifted)
+            difference(adjusted, scaled(plain, 1.0, added))
           end
 
         assert exact < none / 5 and exact < double / 5
       end
+    end
+
+    # Clipped to 0..255, as a CDN's output is.
+    defp scaled(image, multiplier, added) do
+      {:ok, scaled} = Operation.linear(image, [multiplier], [added], uchar: true)
+      scaled
     end
 
     defp raised(image, exponent) do

@@ -70,15 +70,16 @@ defmodule Image.Components.URL do
 
     * **Cloudinary** and **imgix** take centred percentages in
       `-100..100`, where `0` = no change. The builders below
-      convert: an IR value of `1.4` becomes `e_contrast:40` for
-      Cloudinary and `con=40` for imgix. Cloudinary applies one
+      convert: an IR value of `1.4` becomes `e_saturation:40` for
+      Cloudinary and `sat=40` for imgix. Cloudinary applies one
       `e_` effect per component, so each further one is chained:
-      `w_300,e_brightness:40/e_contrast:50`. imgix's brightness
-      adds to each value rather than multiplying it, so it is
-      written at half the percentage, which is the same at
-      mid-grey: `1.4` is `bri=20`. Its gamma is neither centred
-      nor the same way round, so `1.4`, which lightens, is
-      `gam=-17`.
+      `w_300,e_brightness:40/e_saturation:50`. Its contrast is a
+      curve between 0.5 and 2, so `1.4` is `e_contrast:63`, where
+      imgix's is `con=40`. imgix's brightness adds to each value
+      rather than multiplying it, so it is written at half the
+      percentage, which is the same at mid-grey: `1.4` is
+      `bri=20`. Its gamma is neither centred nor the same way
+      round, so `1.4`, which lightens, is `gam=-17`.
 
     * **ImageKit** has only an unparameterised `e-contrast`
       toggle (auto-contrast). Brightness/contrast/saturation/
@@ -1648,7 +1649,7 @@ defmodule Image.Components.URL do
   defp cloudinary_adjust_effects(%Ops.Adjust{} = a) do
     []
     |> cloudinary_centered_effect("brightness", a.brightness)
-    |> cloudinary_centered_effect("contrast", a.contrast)
+    |> Kernel.++(cloudinary_effect("contrast", cloudinary_contrast(a.contrast)))
     |> cloudinary_centered_effect("saturation", a.saturation)
     |> cloudinary_centered_effect("gamma", a.gamma)
   end
@@ -1658,6 +1659,22 @@ defmodule Image.Components.URL do
   defp cloudinary_centered_effect(acc, name, value) do
     pct = round((value - 1.0) * 100)
     acc ++ ["e_#{name}:#{pct}"]
+  end
+
+  # Cloudinary's `e_contrast` is a curve and no percentage: measured on its
+  # demo images, `e_contrast:N` is about a contrast of `1 + (N / 100) ** 2`
+  # above zero and of `1 / (1 + (N / 100) ** 2)` below, so it stops at 2 and
+  # at 0.5.
+  defp cloudinary_contrast(contrast) when is_number(contrast) and contrast > 1 do
+    round(:math.sqrt(min(contrast, 2) - 1) * 100)
+  end
+
+  defp cloudinary_contrast(contrast) when is_number(contrast) and contrast < 1 do
+    round(:math.sqrt(1 / max(contrast, 0.5) - 1) * -100)
+  end
+
+  defp cloudinary_contrast(_contrast) do
+    nil
   end
 
   defp cloudinary_blur_sharpen(pipeline) do
