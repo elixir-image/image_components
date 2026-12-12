@@ -2038,7 +2038,8 @@ defmodule Image.Components.URL do
 
   defp imagekit_resize(nil), do: []
 
-  defp imagekit_resize(%Ops.Resize{} = r) do
+  defp imagekit_resize(%Ops.Resize{} = resize) do
+    r = %{resize | gravity: imagekit_placement(resize)}
     {crop_key, crop_value} = imagekit_crop(r)
 
     []
@@ -2055,6 +2056,24 @@ defmodule Image.Components.URL do
     # meaningful with `fo-face`; emitted regardless to match the
     # IR.
     |> ik_opt_unless_default("z", imagekit_face_zoom(r.face_zoom), nil)
+  end
+
+  # A crop placed in pixels needs a box to crop to. With one dimension
+  # nothing is cropped, and ImageKit ignores the resize when given a place
+  # for it, so the place is left out. An extract cuts with either.
+  defp imagekit_placement(%Ops.Resize{
+         fit: fit,
+         width: width,
+         height: height,
+         gravity: {form, _, _}
+       })
+       when form in [:crop_offset, :crop_center] and fit != :extract and
+              (is_nil(width) or is_nil(height)) do
+    :center
+  end
+
+  defp imagekit_placement(%Ops.Resize{gravity: gravity}) do
+    gravity
   end
 
   # ImageKit's crop strategies are `c-` and its crop modes `cm-`; it

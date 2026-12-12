@@ -153,6 +153,8 @@ The browser combines `sizes` (which tells it the image's slot width at the curre
      sizes="(max-width: 768px) 100vw, 50vw" alt="A cat" />
 ```
 
+Every row shows what `src` shows. `:extract`, `:pad_unscaled` and `:pad_extract` cut or pad without scaling, so on Cloudinary and ImageKit each of their rows is the `src` image scaled to the row's width in a second step (`w_800,h_400,c_crop/w_400`). A row wider than `width` is then an enlargement, so with these fits give the widest size as `width`. With a fit that never enlarges (`:crop`, `:scale_down`, `:aspect_crop`, `:pad_scale_down`), leave out widths larger than the source, whose rows could not fill them.
+
 `width` is the URL of `src`, for browsers that ignore `srcset`, and the layout width. When `sizes` is not given it defaults to `(min-width: <width>px) <width>px, 100vw` — the image fills narrow viewports and stops at `width` on wide ones — or to `100vw` without a `width`. An explicit `srcset` replaces the generated one.
 
 `<.picture>` takes the same `widths` and `sizes`: each `<source>` gets width-descriptor rows in its own format, and so does the fallback `<img>`.

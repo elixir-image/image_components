@@ -34,6 +34,10 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* Every `widths` row shows what `src` shows with the `:extract`, `:pad_unscaled` and `:pad_extract` fits and a gravity in pixels, and a `:scale_up` row has its stated width.
+
+* `URL.imagekit/2` leaves out a `{:crop_offset, x, y}` or `{:crop_center, x, y}` with a single dimension, where ImageKit answered with the image unresized.
+
 * `URL.cloudinary/2` leaves out an `:auto`, `:face` or `{:pixel, x, y}` gravity where the fit does not crop, since Cloudinary answers 400 to it.
 
 * `URL.cloudinary/2` writes a contrast on Cloudinary's own curve, `contrast={1.4}` as `e_contrast:63`, where `e_contrast:40` gave a contrast of about 1.2.

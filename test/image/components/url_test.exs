@@ -977,6 +977,24 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "an ImageKit crop placed in pixels" do
+    test "is left out with a single dimension, except of an extract" do
+      for {form, written} <- [crop_offset: "x-10,y-20", crop_center: "xc-10,yc-20"] do
+        resize = %Ops.Resize{width: 300, fit: :cover, gravity: {form, 10, 20}}
+
+        for {changes, path} <- [
+              {%{}, "w-300"},
+              {%{height: 200}, "w-300,h-200,#{written}"},
+              {%{width: nil, height: 200}, "h-200"},
+              {%{fit: :extract}, "w-300,cm-extract,#{written}"}
+            ] do
+          pipeline = %Pipeline{ops: [struct!(resize, changes)], output: nil}
+          assert URL.imagekit(pipeline, source_path: "/x.jpg") == "/demo/tr:#{path}/x.jpg"
+        end
+      end
+    end
+  end
+
   describe "Cloudinary gravity" do
     @crops [cover: "fill", crop: "lfill", aspect_crop: "lfill", extract: "crop"]
     @whole [:contain, :scale_down, :squeeze, :outside, :scale_up] ++

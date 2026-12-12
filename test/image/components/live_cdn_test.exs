@@ -32,6 +32,8 @@ defmodule Image.Components.LiveCdnTest do
 
   use ExUnit.Case, async: true
 
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+
   alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
@@ -255,6 +257,60 @@ defmodule Image.Components.LiveCdnTest do
           pipeline = %Pipeline{ops: [struct!(resize, size)], output: nil}
           assert {:ok, _image, "image/" <> _} = fetch_image(demo_url(:cloudinary, pipeline))
         end
+      end
+    end
+  end
+
+  describe "a srcset row" do
+    @sources [
+      cloudflare: {"https://developers.cloudflare.com", "/core-services-preview.png"},
+      cloudinary: {"https://res.cloudinary.com", "/couple.jpg"},
+      imagekit: {"https://ik.imagekit.io", "/medium_cafe_B1iTdD0C.jpg"}
+    ]
+
+    for {provider, fit, gravity} <- [
+          {:cloudflare, :scale_up, nil},
+          {:cloudinary, :scale_up, nil},
+          {:cloudinary, :extract, {:crop_offset, 10, 60}},
+          {:cloudinary, :pad_unscaled, nil},
+          {:cloudinary, :pad_extract, nil},
+          {:imagekit, :extract, {:crop_offset, 10, 60}},
+          {:imagekit, :pad_unscaled, nil},
+          {:imagekit, :pad_extract, nil},
+          {:imagekit, :cover, {:crop_offset, 0, 60}},
+          {:imagekit, :cover, {:crop_center, 150, 200}}
+        ] do
+      test "shows what src shows, at its width: #{provider} #{fit} #{inspect(gravity)}" do
+        {host, source} = @sources[unquote(provider)]
+
+        html =
+          render_component(&Image.Components.image/1,
+            src: source,
+            host: host,
+            provider: unquote(provider),
+            fit: unquote(fit),
+            gravity: unquote(Macro.escape(gravity)),
+            width: 300,
+            height: 160,
+            widths: [150],
+            format: :jpeg,
+            quality: 95
+          )
+
+        [_, src] = Regex.run(~r/ src="([^"]+)"/, html)
+        [_, row] = Regex.run(~r/srcset="([^"]+) 150w"/, html)
+        {:ok, whole, _type} = fetch_image(src)
+        {:ok, narrow, _type} = fetch_image(row)
+
+        assert Image.width(narrow) == 150
+
+        {:ok, scaled} =
+          Operation.thumbnail_image(whole, 150,
+            height: Image.height(narrow),
+            size: :VIPS_SIZE_FORCE
+          )
+
+        assert difference(narrow, scaled) < 8
       end
     end
   end

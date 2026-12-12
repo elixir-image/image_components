@@ -94,6 +94,15 @@ defmodule Image.Components do
     :south_east,
     :south_west
   ]
+
+  # The fits that cut or pad without scaling, and the providers that have
+  # them and can scale the result in a later stage. The other providers
+  # write each as a fit that scales.
+  @unscaled_fits [:extract, :pad_unscaled, :pad_extract]
+  @unscaled_providers [:cloudinary, :imagekit]
+
+  # The providers whose `:scale_up` never shrinks an image to its box.
+  @unshrinking_providers [:cloudflare, :cloudinary]
   @formats [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2, :pdf, :json]
   @iiif_qualities [:default, :color, :gray, :bitonal]
 
@@ -138,7 +147,10 @@ defmodule Image.Components do
   * `widths` — a list of pixel widths. Each becomes one
     `<url> <w>w` row of a generated `srcset`, keeping the
     `width`:`height` ratio when both are given and leaving out
-    `dpr`. Invalid entries are dropped. Optional.
+    `dpr`. Every row shows what `src` shows: with a fit that cuts
+    or pads without scaling (`:extract`, `:pad_unscaled`,
+    `:pad_extract`), Cloudinary and ImageKit scale the `src` image
+    to each width. Invalid entries are dropped. Optional.
 
   * `sizes` — the `sizes` attribute. When `widths` generates the
     `srcset` and no `sizes` is given it defaults to
@@ -843,15 +855,46 @@ defmodule Image.Components do
   defp valid_widths(_widths), do: []
 
   defp srcset_row_url(assigns, row_width, url_options) do
-    row_height =
-      scaled_height(
-        positive_integer(assigns[:width]),
-        positive_integer(assigns[:height]),
-        row_width
-      )
+    build_url(assigns.provider, srcset_row_pipeline(assigns, row_width), url_options)
+  end
 
-    row = Map.merge(assigns, %{width: row_width, height: row_height, dpr: nil})
-    build_url(assigns.provider, build_pipeline(row), url_options)
+  # A fit that does not scale would show more or less of the image in each
+  # row's box, so the row is the `src` image scaled to its width.
+  defp srcset_row_pipeline(%{fit: fit, provider: provider} = assigns, row_width)
+       when fit in @unscaled_fits and provider in @unscaled_providers do
+    pipeline = build_pipeline(Map.put(assigns, :dpr, nil))
+    %{pipeline | ops: pipeline.ops ++ [%Ops.Stage{}, %Ops.Resize{width: row_width}]}
+  end
+
+  # An image larger than the box would keep its size in every row. This fit
+  # shows the whole image, so a resize to the row's width is the same one.
+  defp srcset_row_pipeline(%{fit: :scale_up, provider: provider} = assigns, row_width)
+       when provider in @unshrinking_providers do
+    assigns
+    |> Map.merge(%{width: row_width, height: nil, fit: :contain, dpr: nil})
+    |> build_pipeline()
+  end
+
+  defp srcset_row_pipeline(assigns, row_width) do
+    base_width = positive_integer(assigns[:width])
+    row_height = scaled_height(base_width, positive_integer(assigns[:height]), row_width)
+    row_gravity = scaled_gravity(base_width, valid(:gravity, assigns[:gravity]), row_width)
+
+    assigns
+    |> Map.merge(%{width: row_width, height: row_height, gravity: row_gravity, dpr: nil})
+    |> build_pipeline()
+  end
+
+  # These two place a crop in the pixels of the resized image, so they
+  # scale with it. The other gravities are relative, or in the source's
+  # pixels.
+  defp scaled_gravity(base_width, {form, x, y}, row_width)
+       when is_integer(base_width) and form in [:crop_offset, :crop_center] do
+    {form, div(x * row_width, base_width), div(y * row_width, base_width)}
+  end
+
+  defp scaled_gravity(_base_width, gravity, _row_width) do
+    gravity
   end
 
   defp scaled_height(base_width, base_height, row_width)

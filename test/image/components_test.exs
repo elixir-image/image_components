@@ -337,6 +337,48 @@ defmodule Image.ComponentsTest do
       assert html =~ ~s(srcset="/cdn-cgi/image/width=400,height=200,fit=cover/cat.jpg 400w")
     end
 
+    test "rows of a fit that does not scale are the src image scaled" do
+      attributes = [width: 800, height: 400, dpr: 2, widths: [400]]
+
+      for {provider, fit, row} <- [
+            {:cloudinary, :extract, "/demo/image/upload/w_800,h_400,c_crop/w_400/cat.jpg"},
+            {:cloudinary, :pad_unscaled,
+             "/demo/image/upload/w_800,h_400,c_mpad,b_white/w_400/cat.jpg"},
+            {:cloudinary, :pad_extract,
+             "/demo/image/upload/w_800,h_400,c_crop/w_800,h_400,c_mpad,b_white/w_400/cat.jpg"},
+            {:imagekit, :extract, "/demo/tr:w-800,h-400,cm-extract:w-400/cat.jpg"},
+            {:imagekit, :pad_unscaled, "/demo/tr:w-800,h-400,cm-pad_extract:w-400/cat.jpg"},
+            {:imagekit, :pad_extract, "/demo/tr:w-800,h-400,cm-pad_extract:w-400/cat.jpg"}
+          ] do
+        assert image_html([provider: provider, fit: fit] ++ attributes) =~
+                 ~s(srcset="#{row} 400w")
+      end
+    end
+
+    test "rows of :scale_up are resized where it would never shrink them" do
+      attributes = [fit: :scale_up, width: 800, height: 400, widths: [400]]
+
+      assert image_html(attributes) =~
+               ~s(srcset="/cdn-cgi/image/width=400,fit=contain/cat.jpg 400w")
+
+      assert image_html([provider: :cloudinary] ++ attributes) =~
+               ~s(srcset="/demo/image/upload/w_400/cat.jpg 400w")
+    end
+
+    test "rows scale a gravity in the pixels of the resized image, and no other" do
+      attributes = [width: 800, height: 400, fit: :cover, widths: [300]]
+
+      for {provider, gravity, row} <- [
+            {:imagekit, {:crop_offset, 101, 50}, "/demo/tr:w-300,h-150,x-37,y-18/cat.jpg"},
+            {:imagekit, {:crop_center, 400, 200}, "/demo/tr:w-300,h-150,xc-150,yc-75/cat.jpg"},
+            {:cloudinary, {:pixel, 100, 50},
+             "/demo/image/upload/w_300,h_150,c_fill,g_xy_center,x_100,y_50/cat.jpg"}
+          ] do
+        assert image_html([provider: provider, gravity: gravity] ++ attributes) =~
+                 ~s(srcset="#{row} 300w")
+      end
+    end
+
     test "defaults sizes to the layout width" do
       html = image_html(width: 800, widths: [400, 800])
       assert html =~ ~s[sizes="(min-width: 800px) 800px, 100vw"]
