@@ -10,6 +10,12 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * A `quality` with no `format`, and a pipeline with the default output, is written with each CDN's automatic format, so Cloudflare and Cloudinary may answer with AVIF or WebP; pass a `format`, or `output: nil`, to avoid that.
 
+* With no `fit`, or `:contain`, a `width` and `height` show the whole image within the box on every CDN, where ImageKit cropped it to the box and Cloudinary stretched it; pass `fit={:cover}` for an image that fills the box.
+
+* With no `fit`, or `:contain`, Cloudflare enlarges an image smaller than `width` or `height`, as the other CDNs do; pass `fit={:scale_down}` to leave it at its own size.
+
+* A `blur` or `sharpen`, an imgix `brightness` or `gamma`, and a Cloudinary `contrast` change in strength, to be alike on every CDN; a value chosen by eye on one needs choosing again.
+
 ### Added
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`), background (`b_rgb:`) and trim (`e_trim`), and `URL.imagekit/2` trim (`t-`).
@@ -90,9 +96,9 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `:crop` never enlarges on Cloudinary (`c_lfill`, not `c_crop`, which cuts from the original) or imgix (`fit=min`, not `fit=crop`), and a fit Cloudinary lacks is `c_fit` rather than the stretching default.
 
-* `URL.cloudflare/2` writes each fit under its own name (`:contain` was `scale-down`, `:squeeze` was `contain`), `URL.cloudinary/2` writes `:contain` as `c_fit` rather than the stretching default, and `URL.iiif/2` writes `:scale_down`, `:cover`, `:crop` and `:pad` as `!w,h` instead of stretching.
+* `URL.cloudflare/2` writes `:squeeze` as `fit=squeeze`, where `fit=contain` did not stretch, and `URL.iiif/2` writes `:scale_down`, `:cover`, `:crop` and `:pad` as `!w,h` instead of stretching.
 
-* `URL.imagekit/2` writes crop modes as `cm-extract` and `cm-pad_resize`, which ImageKit ignored under `c-`, so `:pad` now pads; `:cover` is ImageKit's default and `:contain` is `c-at_max_enlarge`.
+* `URL.imagekit/2` writes crop modes as `cm-extract` and `cm-pad_resize`, which ImageKit ignored under `c-`, so `:pad` now pads.
 
 * Background colours are written in each provider's form (`%23rrggbb`, `bg=rrggbb`, `bg-RRGGBB`) instead of a raw `#`, which ended Cloudflare and ImageKit URLs; rotation is normalised to `0...360`, and Cloudflare drops angles other than quarter turns.
 

@@ -217,7 +217,9 @@ defmodule Image.Components do
     scaling, cutting a larger image to the box) or `:pad_extend` (fit
     and fill the rest of the box by repeating the edge pixels, imgix
     `fit=clamp`). Each provider writes the nearest fit
-    it has; see the URL module's documentation. Optional.
+    it has; see the URL module's documentation. Defaults to
+    `:contain`, the whole image within `width` and `height`, which
+    enlarges a smaller image. Optional.
 
   * `gravity` — `:center`, `:auto`, `:face`, `:north`, `:south`,
     `:east`, `:west`, `:north_east`, `:north_west`,
