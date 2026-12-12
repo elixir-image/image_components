@@ -355,6 +355,32 @@ defmodule Image.ComponentsTest do
       end
     end
 
+    test "rows scale blur and sharpen from width" do
+      attributes = [widths: [400, 800, 1600], blur: 4, sharpen: 2.0]
+
+      assert blurs_and_sharpens([width: 800] ++ attributes) ==
+               [{"4", "1"}, {"8", "2"}, {"16", "4"}]
+
+      assert blurs_and_sharpens([width: 800, fit: :scale_up] ++ attributes) ==
+               [{"4", "1"}, {"8", "2"}, {"16", "4"}]
+
+      assert blurs_and_sharpens(attributes) == [{"8", "2"}, {"8", "2"}, {"8", "2"}]
+    end
+
+    test "rows of a fit that does not scale keep the blur of src" do
+      html =
+        image_html(provider: :imagekit, fit: :extract, width: 800, widths: [400], blur: 4.0)
+
+      assert html =~ ~s(srcset="/demo/tr:w-800,cm-extract,bl-4:w-400/cat.jpg 400w")
+    end
+
+    test "rows do not raise on a huge or invalid blur" do
+      assert image_html(width: 100, widths: [1600], blur: 1.0e308) =~
+               "width=1600,fit=contain,blur=250/cat.jpg 1600w"
+
+      refute image_html(width: 100, widths: [1600], blur: "4") =~ "blur"
+    end
+
     test "rows of :scale_up are resized where it would never shrink them" do
       attributes = [fit: :scale_up, width: 800, height: 400, widths: [400]]
 
@@ -629,6 +655,15 @@ defmodule Image.ComponentsTest do
   defp provider_url(provider, assigns) do
     pipeline = Components.build_pipeline(assigns)
     apply(Image.Components.URL, provider, [pipeline, [source_path: "/cat.jpg"]])
+  end
+
+  # The Cloudflare blur and sharpen of each `srcset` row.
+  defp blurs_and_sharpens(attributes) do
+    [_, srcset] = Regex.run(~r/srcset="([^"]+)"/, image_html(attributes))
+
+    ~r/blur=([^,]+),sharpen=([^,\/]+)/
+    |> Regex.scan(srcset, capture: :all_but_first)
+    |> Enum.map(&List.to_tuple/1)
   end
 
   defp image_html(attributes) do

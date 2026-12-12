@@ -101,6 +101,10 @@ defmodule Image.Components do
   @unscaled_fits [:extract, :pad_unscaled, :pad_extract]
   @unscaled_providers [:cloudinary, :imagekit]
 
+  # Far above the sigma at which any provider stops, so that scaling one
+  # cannot overflow a float.
+  @max_sigma 1.0e6
+
   # The providers whose `:scale_up` never shrinks an image to its box.
   @unshrinking_providers [:cloudflare, :cloudinary]
   @formats [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2, :pdf, :json]
@@ -150,7 +154,8 @@ defmodule Image.Components do
     `dpr`. Every row shows what `src` shows: with a fit that cuts
     or pads without scaling (`:extract`, `:pad_unscaled`,
     `:pad_extract`), Cloudinary and ImageKit scale the `src` image
-    to each width. Invalid entries are dropped. Optional.
+    to each width. `blur` and `sharpen` scale with the row, from
+    `width`. Invalid entries are dropped. Optional.
 
   * `sizes` — the `sizes` attribute. When `widths` generates the
     `srcset` and no `sizes` is given it defaults to
@@ -872,6 +877,7 @@ defmodule Image.Components do
        when provider in @unshrinking_providers do
     assigns
     |> Map.merge(%{width: row_width, height: nil, fit: :contain, dpr: nil})
+    |> Map.merge(scaled_effects(assigns, row_width))
     |> build_pipeline()
   end
 
@@ -882,7 +888,27 @@ defmodule Image.Components do
 
     assigns
     |> Map.merge(%{width: row_width, height: row_height, gravity: row_gravity, dpr: nil})
+    |> Map.merge(scaled_effects(assigns, row_width))
     |> build_pipeline()
+  end
+
+  # A blur and a sharpen are a sigma in the pixels of the resized image, so
+  # they scale with it to look as they do in `src`.
+  defp scaled_effects(assigns, row_width) do
+    base_width = positive_integer(assigns[:width])
+
+    Map.new([:blur, :sharpen], fn key ->
+      {key, scaled_sigma(base_width, valid(key, assigns[key]), row_width)}
+    end)
+  end
+
+  defp scaled_sigma(base_width, sigma, row_width)
+       when is_integer(base_width) and is_number(sigma) do
+    min(sigma, @max_sigma) * row_width / base_width
+  end
+
+  defp scaled_sigma(_base_width, sigma, _row_width) do
+    sigma
   end
 
   # These two place a crop in the pixels of the resized image, so they

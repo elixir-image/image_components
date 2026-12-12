@@ -36,6 +36,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * Every `widths` row shows what `src` shows with the `:extract`, `:pad_unscaled` and `:pad_extract` fits and a gravity in pixels, and a `:scale_up` row has its stated width.
 
+* A `blur` or `sharpen` scales with each `widths` row, from `width`, so that a narrow row no longer looks more blurred than `src`.
+
 * `URL.imagekit/2` leaves out a `{:crop_offset, x, y}` or `{:crop_center, x, y}` with a single dimension, where ImageKit answered with the image unresized.
 
 * `URL.cloudinary/2` leaves out an `:auto`, `:face` or `{:pixel, x, y}` gravity where the fit does not crop, since Cloudinary answers 400 to it.

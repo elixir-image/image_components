@@ -265,6 +265,7 @@ defmodule Image.Components.LiveCdnTest do
     @sources [
       cloudflare: {"https://developers.cloudflare.com", "/core-services-preview.png"},
       cloudinary: {"https://res.cloudinary.com", "/couple.jpg"},
+      imgix: {"https://assets.imgix.net", "/frog.jpg"},
       imagekit: {"https://ik.imagekit.io", "/medium_cafe_B1iTdD0C.jpg"}
     ]
 
@@ -281,37 +282,52 @@ defmodule Image.Components.LiveCdnTest do
           {:imagekit, :cover, {:crop_center, 150, 200}}
         ] do
       test "shows what src shows, at its width: #{provider} #{fit} #{inspect(gravity)}" do
-        {host, source} = @sources[unquote(provider)]
-
-        html =
-          render_component(&Image.Components.image/1,
-            src: source,
-            host: host,
-            provider: unquote(provider),
+        {src, row} =
+          src_and_row(unquote(provider),
             fit: unquote(fit),
-            gravity: unquote(Macro.escape(gravity)),
-            width: 300,
-            height: 160,
-            widths: [150],
-            format: :jpeg,
-            quality: 95
+            gravity: unquote(Macro.escape(gravity))
           )
 
-        [_, src] = Regex.run(~r/ src="([^"]+)"/, html)
-        [_, row] = Regex.run(~r/srcset="([^"]+) 150w"/, html)
-        {:ok, whole, _type} = fetch_image(src)
-        {:ok, narrow, _type} = fetch_image(row)
-
-        assert Image.width(narrow) == 150
-
-        {:ok, scaled} =
-          Operation.thumbnail_image(whole, 150,
-            height: Image.height(narrow),
-            size: :VIPS_SIZE_FORCE
-          )
-
-        assert difference(narrow, scaled) < 8
+        assert Image.width(row) == 150
+        assert difference(row, resized_to(src, row)) < 8
       end
+    end
+
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
+      test "is as blurred as src: #{provider}" do
+        {src, row} = src_and_row(unquote(provider), fit: :cover, blur: 8.0)
+        {_src, unscaled} = src_and_row(unquote(provider), fit: :cover, blur: 16.0)
+
+        scaled = resized_to(src, row)
+        assert difference(row, scaled) < difference(unscaled, scaled) / 2
+      end
+    end
+
+    defp src_and_row(provider, attributes) do
+      {host, source} = @sources[provider]
+
+      html =
+        render_component(
+          &Image.Components.image/1,
+          [src: source, host: host, provider: provider] ++
+            [width: 300, height: 160, widths: [150], format: :jpeg, quality: 95] ++ attributes
+        )
+
+      [_, src] = Regex.run(~r/ src="([^"]+)"/, html)
+      [_, row] = Regex.run(~r/srcset="([^"]+) 150w"/, html)
+      {:ok, src_image, _type} = fetch_image(String.replace(src, "&amp;", "&"))
+      {:ok, row_image, _type} = fetch_image(String.replace(row, "&amp;", "&"))
+      {src_image, row_image}
+    end
+
+    defp resized_to(image, other) do
+      {:ok, resized} =
+        Operation.thumbnail_image(image, Image.width(other),
+          height: Image.height(other),
+          size: :VIPS_SIZE_FORCE
+        )
+
+      resized
     end
   end
 
