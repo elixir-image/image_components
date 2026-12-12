@@ -108,6 +108,18 @@ defmodule Image.Components do
   # The providers whose `:scale_up` never shrinks an image to its box.
   @unshrinking_providers [:cloudflare, :cloudinary]
   @formats [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2, :pdf, :json]
+
+  # The image formats each provider's URL can ask for. A `<source>` in any
+  # other would promise a type its URL does not answer with. AVIF is not an
+  # IIIF format.
+  @source_formats %{
+    cloudflare: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
+    cloudinary: [:auto, :avif, :webp, :jpeg, :png],
+    imgix: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
+    imagekit: [:auto, :avif, :webp, :jpeg, :png],
+    iiif: [:auto, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2]
+  }
+
   @iiif_qualities [:default, :color, :gray, :bitonal]
 
   @doc """
@@ -369,8 +381,11 @@ defmodule Image.Components do
   Same as `image/1`, with one extra:
 
   * `formats` — list of formats to emit as `<source>` rows.
-    Defaults to `[:avif, :webp]`. The fallback `<img>` uses
-    `format` if given, otherwise the original format.
+    Defaults to `[:avif, :webp]`, or to none with
+    `provider={:iiif}`, whose servers need not have either. A
+    format the provider has no URL for gets no row: `:avif` on
+    IIIF, for example. The fallback `<img>` uses `format` if given,
+    otherwise the original format.
 
   `width`, `height` and `aspect_ratio` set the fallback `<img>`'s
   `width` and `height` attributes. With `widths`, each `<source>`
@@ -385,7 +400,7 @@ defmodule Image.Components do
   ### Returns
 
   * Renders a `<picture>` element with one `<source>` per
-    requested format and a single `<img>` fallback.
+    format the provider can write and a single `<img>` fallback.
 
   ### Examples
 
@@ -397,7 +412,7 @@ defmodule Image.Components do
   attr(:src, :string, required: true)
   attr(:provider, :atom, values: @providers, required: true)
   attr(:host, :string, default: "")
-  attr(:formats, :list, default: [:avif, :webp])
+  attr(:formats, :list, default: nil)
   attr(:width, :integer, default: nil)
   attr(:height, :integer, default: nil)
   attr(:fit, :atom, default: nil)
@@ -442,7 +457,9 @@ defmodule Image.Components do
     source_sizes = source_sizes(base, width)
 
     sources =
-      Enum.map(assigns.formats, fn format ->
+      assigns.formats
+      |> source_formats(assigns.provider)
+      |> Enum.map(fn format ->
         row = %{base | format: format}
         %{mime: mime(format), srcset: source_srcset(row, url_options)}
       end)
@@ -525,6 +542,22 @@ defmodule Image.Components do
   defp placeholder_rules(placeholder) do
     "background-image:url(#{placeholder});background-size:cover;" <>
       "background-position:center;background-repeat:no-repeat"
+  end
+
+  # The formats that get a `<source>`. WebP is optional in IIIF and a server
+  # without it answers with an error, which a browser that has chosen the
+  # `<source>` does not recover from, so IIIF has none unless asked.
+  defp source_formats(formats, provider) when is_list(formats) do
+    written = Map.get(@source_formats, provider, [])
+    Enum.filter(formats, &(&1 in written))
+  end
+
+  defp source_formats(_formats, :iiif) do
+    []
+  end
+
+  defp source_formats(_formats, provider) do
+    source_formats([:avif, :webp], provider)
   end
 
   # A `<source>`'s `srcset`: width-descriptor rows when `:widths`
@@ -936,9 +969,16 @@ defmodule Image.Components do
   defp build_url(:imagekit, pipeline, options), do: URL.imagekit(pipeline, options)
   defp build_url(:iiif, pipeline, options), do: URL.iiif(pipeline, options)
 
-  defp mime(:avif), do: "image/avif"
-  defp mime(:webp), do: "image/webp"
-  defp mime(:jpeg), do: "image/jpeg"
-  defp mime(:png), do: "image/png"
-  defp mime(_), do: nil
+  # The `type` of a `<source>`. `:auto` has none, as the provider chooses.
+  defp mime(:auto) do
+    nil
+  end
+
+  defp mime(:baseline_jpeg) do
+    "image/jpeg"
+  end
+
+  defp mime(format) do
+    "image/#{format}"
+  end
 end

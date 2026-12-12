@@ -442,6 +442,62 @@ defmodule Image.ComponentsTest do
     end
   end
 
+  describe "picture/1 formats" do
+    test "are AVIF and WebP by default, and none on IIIF" do
+      for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
+        assert source_types(provider: provider) == ["image/avif", "image/webp"]
+      end
+
+      assert source_types(provider: :iiif) == []
+      assert picture_html(provider: :iiif, width: 200) =~ ~r{<img src="[^"]+/default\.jpg"}
+    end
+
+    test "each have the type their URL asks for" do
+      written = [
+        cloudflare: [avif: "format=avif", webp: "format=webp", jpeg: "format=jpeg"],
+        cloudinary: [avif: "f_avif", webp: "f_webp", jpeg: "f_jpg", png: "f_png"],
+        imgix: [avif: "fm=avif", webp: "fm=webp", jpeg: "fm=jpg", png: "fm=png"],
+        imagekit: [avif: "f-avif", webp: "f-webp", jpeg: "f-jpg", png: "f-png"],
+        iiif: [webp: "default.webp", jpeg: "default.jpg", png: "default.png", gif: "default.gif"]
+      ]
+
+      for {provider, formats} <- written, {format, token} <- formats do
+        html = picture_html(provider: provider, formats: [format])
+
+        assert [_, type, srcset] = Regex.run(~r/<source type="([^"]+)" srcset="([^"]+)"/, html)
+        assert type == "image/#{format}"
+        assert srcset =~ token
+      end
+    end
+
+    test "the provider has no URL for get no row" do
+      assert source_types(provider: :iiif, formats: [:avif, :webp]) == ["image/webp"]
+
+      assert source_types(provider: :cloudinary, formats: [:baseline_jpeg, :gif, :png]) == [
+               "image/png"
+             ]
+
+      assert source_types(provider: :imgix, formats: [:baseline_jpeg]) == ["image/jpeg"]
+
+      for provider <- @providers do
+        assert source_types(provider: provider, formats: [:pdf, :json, :bogus, "avif", nil]) == []
+      end
+    end
+
+    test "are the default when no list is given, and may be empty" do
+      for formats <- [nil, :avif, "avif", %{}] do
+        assert source_types(formats: formats) == ["image/avif", "image/webp"]
+      end
+
+      assert source_types(formats: []) == []
+    end
+
+    test "of :auto have no type, as the provider chooses" do
+      html = picture_html(formats: [:auto])
+      assert html =~ ~s(<source srcset="/cdn-cgi/image/format=auto/cat.jpg">)
+    end
+  end
+
   describe "picture/1 intrinsic size and srcset" do
     test "the fallback <img> carries width and height" do
       html = picture_html(width: 600, aspect_ratio: 1.5, formats: [:avif])
@@ -664,6 +720,12 @@ defmodule Image.ComponentsTest do
     ~r/blur=([^,]+),sharpen=([^,\/]+)/
     |> Regex.scan(srcset, capture: :all_but_first)
     |> Enum.map(&List.to_tuple/1)
+  end
+
+  defp source_types(attributes) do
+    ~r/<source type="([^"]+)"/
+    |> Regex.scan(picture_html(attributes), capture: :all_but_first)
+    |> Enum.concat()
   end
 
   defp image_html(attributes) do

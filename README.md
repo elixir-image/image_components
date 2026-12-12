@@ -311,8 +311,7 @@ See `Image.Components.image/1` for the full attribute reference.
 
 ### `<.picture>`
 
-Renders a `<picture>` with one `<source srcset=>` per format in
-`:formats` (default `[:avif, :webp]`) plus a fallback `<img>`.
+Renders a `<picture>` with one `<source srcset=>` per format in `:formats` (default `[:avif, :webp]`, or none on IIIF) plus a fallback `<img>`.
 
 ```heex
 <.picture

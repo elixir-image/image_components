@@ -331,6 +331,34 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "a <source> of a <picture>" do
+    @formats [:avif, :webp, :jpeg, :baseline_jpeg, :png]
+
+    for {provider, formats} <- [cloudflare: 5, cloudinary: 4, imgix: 5, imagekit: 4] do
+      test "answers with its type: #{provider}" do
+        {host, source} = @sources[unquote(provider)]
+
+        html =
+          render_component(&Image.Components.picture/1,
+            src: source,
+            host: host,
+            provider: unquote(provider),
+            width: 200,
+            formats: @formats
+          )
+
+        rows = Regex.scan(~r/<source type="([^"]+)" srcset="([^"]+)"/, html)
+        assert length(rows) == unquote(formats)
+
+        # A browser that takes a row accepts its type and says so, without
+        # which Cloudflare answers even a `format=avif` with a PNG.
+        for [_, type, srcset] <- rows do
+          assert accepted_type(String.replace(srcset, "&amp;", "&"), type <> ",image/*") == type
+        end
+      end
+    end
+  end
+
   # A 45 degree turn is outside image_plug's parsers but inside every
   # live CDN's grammar. CDNs differ in how they frame a rotated image
   # (imgix zooms to fill the same box), so the check is that it differs

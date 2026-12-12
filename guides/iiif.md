@@ -39,7 +39,7 @@ The `iiif_prefix` here is `"/image"` because Wellcome's server publishes under t
 | `region={...}`      | `{region}` | `:full`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}` |
 | `Rotate{angle: …}`  | `{rotation}` | Any 0..360 (3.0 allows arbitrary angles) |
 | `iiif_quality=`     | `{quality}` | `:default`, `:color`, `:gray`, `:bitonal` |
-| `format`            | `{format}` | `:jpeg`→`jpg`, `:webp`, `:png`, `:gif`, `:tiff`→`tif`, `:jp2`, `:pdf`. `:auto` falls back to `iiif_format=` (default `:jpeg`) |
+| `format`            | `{format}` | `:jpeg`→`jpg`, `:webp`, `:png`, `:gif`, `:tiff`→`tif`, `:jp2`, `:pdf`. IIIF has no AVIF, so `:avif`→`jpg`. `:auto` falls back to `iiif_format=` (default `:jpeg`) |
 
 Concepts that have no IIIF equivalent and are silently dropped:
 
@@ -144,6 +144,8 @@ iex> URL.iiif(pipeline,
 ```
 
 `URL.iiif/2`'s docstring lists the full options surface; the same builder powers `<.image>` and `<.picture>` internally.
+
+`<.picture provider={:iiif}>` writes no `<source>` rows unless `formats` is given, since IIIF has no AVIF and a server need not have WebP. A browser does not fall back to the `<img>` when the `<source>` it chose fails, so pass `formats={[:webp]}` only where the server's `info.json` lists `webp` in `extraFormats`.
 
 ## Conformance level
 
