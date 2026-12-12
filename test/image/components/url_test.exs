@@ -284,12 +284,12 @@ defmodule Image.Components.URLTest do
 
     test "blur is each provider's level for the sigma, within its range" do
       for {sigma, cloudflare, cloudinary, imgix, imagekit} <- [
-            {0.1, 1, 10, 1, 1},
-            {1.0, 2, 100, 10, 1},
-            {2.0, 4, 200, 20, 2},
-            {5.0, 10, 500, 50, 6},
-            {8.5, 17, 850, 85, 10},
-            {85.0, 170, 2000, 850, 100},
+            {0.1, 1, 9, 1, 1},
+            {1.0, 2, 85, 9, 1},
+            {2.0, 4, 170, 17, 2},
+            {5.0, 10, 425, 43, 5},
+            {10.0, 20, 850, 85, 10},
+            {85.0, 170, 2000, 723, 85},
             {1.0e308, 250, 2000, 2000, 100}
           ] do
         blur = %Ops.Blur{sigma: sigma}
@@ -845,7 +845,7 @@ defmodule Image.Components.URLTest do
                vignette: 0.5
              }) ==
                "/demo/image/upload/w_300,e_brightness:40,a_90,f_webp,q_50/e_contrast:50" <>
-                 "/e_saturation:-50/e_gamma:20/e_blur:200/e_sharpen:100/e_vignette:50/x.jpg"
+                 "/e_saturation:-50/e_gamma:20/e_blur:170/e_sharpen:100/e_vignette:50/x.jpg"
     end
 
     test "a trim is a component before the resize" do
@@ -873,7 +873,7 @@ defmodule Image.Components.URLTest do
 
       assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
                "/demo/image/upload/w_300,e_brightness:40/e_contrast:50" <>
-                 "/w_100,e_blur:100/e_sharpen:100/x.jpg"
+                 "/w_100,e_blur:85/e_sharpen:100/x.jpg"
     end
 
     test "never write two e_ options in a component" do
@@ -888,7 +888,7 @@ defmodule Image.Components.URLTest do
         })
 
       assert url ==
-               "/demo/image/upload/e_trim:4/w_300,h_200,c_crop,e_gamma:100/e_blur:100" <>
+               "/demo/image/upload/e_trim:4/w_300,h_200,c_crop,e_gamma:100/e_blur:85" <>
                  "/w_300,h_200,c_mpad,b_white/x.jpg"
     end
   end
@@ -916,7 +916,7 @@ defmodule Image.Components.URLTest do
 
     test "keeps the stage's other ops with the crop and a later rotation after the pad" do
       assert pad_extract([%Ops.Rotate{angle: 90, before_resize: false}, %Ops.Blur{sigma: 2.0}]) ==
-               "/demo/image/upload/w_1200,h_300,c_crop,e_blur:200/w_1200,h_300,c_mpad,b_white/a_90/x.jpg"
+               "/demo/image/upload/w_1200,h_300,c_crop,e_blur:170/w_1200,h_300,c_mpad,b_white/a_90/x.jpg"
     end
   end
 

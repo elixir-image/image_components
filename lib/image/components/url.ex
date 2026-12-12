@@ -99,9 +99,9 @@ defmodule Image.Components.URL do
 
   A blur or sharpen is a sigma, written on each provider's own scale so
   that it is about as strong on each: `blur: 5.0` and `sharpen: 1.5` are
-  Cloudflare's `blur=10` and `sharpen=1.5`, Cloudinary's `e_blur:500` and
-  `e_sharpen:150`, imgix's `blur=50` and `sharp=30`, and ImageKit's
-  `bl-6` and `e-sharpen-2`, whose steps are whole. Each stops at the
+  Cloudflare's `blur=10` and `sharpen=1.5`, Cloudinary's `e_blur:425` and
+  `e_sharpen:150`, imgix's `blur=43` and `sharp=30`, and ImageKit's
+  `bl-5` and `e-sharpen-2`, whose steps are whole. Each stops at the
   provider's limit, a sigma of 5 for imgix's sharpen and 10 for
   Cloudflare's and ImageKit's.
 
@@ -248,9 +248,6 @@ defmodule Image.Components.URL do
   # `:pad_extend` fills the box with the image's edge pixels on imgix,
   # and is a plain pad on the providers that write it as their nearest.
   @pad_fits [:pad, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend]
-
-  # ImageKit's `bl-N` is a Gaussian blur of sigma `0.85 * N`. See `level/3`.
-  @imagekit_blur_scale 1 / 0.85
 
   # The reserved characters a source's path or query carries as they are,
   # and the `%` of an escape. See `percent_encode/1`.
@@ -1177,7 +1174,9 @@ defmodule Image.Components.URL do
   # A blur's or sharpen's sigma on a provider's own scale, an integer from
   # 1 to `maximum`; `nil` for none. The scales were measured on each CDN's
   # public demo images against `Image.blur/2` and `Image.sharpen/2` by the
-  # same sigma, at several strengths.
+  # same sigma, at several strengths. `Image.blur/2` cuts off the tail of
+  # the Gaussian, so it spreads about 0.85 times as far as an uncut blur of
+  # its sigma, which is what Cloudinary's and imgix's are.
   defp level(%{sigma: sigma}, scale, maximum) when is_number(sigma) and sigma > 0 do
     level = round(min(sigma, maximum / scale) * scale)
     max(level, 1)
@@ -1657,7 +1656,7 @@ defmodule Image.Components.URL do
   end
 
   defp cloudinary_blur_sharpen(pipeline) do
-    blur = level(find_op(pipeline, Ops.Blur), 100, 2000)
+    blur = level(find_op(pipeline, Ops.Blur), 85, 2000)
     sharpen = level(find_op(pipeline, Ops.Sharpen), 100, 2000)
 
     cloudinary_effect("blur", blur) ++ cloudinary_effect("sharpen", sharpen)
@@ -1826,7 +1825,7 @@ defmodule Image.Components.URL do
 
   defp imgix_blur_sharpen(pipeline) do
     []
-    |> qs("blur", level(find_op(pipeline, Ops.Blur), 10, 2000))
+    |> qs("blur", level(find_op(pipeline, Ops.Blur), 8.5, 2000))
     |> qs("sharp", level(find_op(pipeline, Ops.Sharpen), 20, 100))
   end
 
@@ -2064,7 +2063,7 @@ defmodule Image.Components.URL do
 
   defp imagekit_blur_sharpen(pipeline) do
     []
-    |> ik_opt("bl", level(find_op(pipeline, Ops.Blur), @imagekit_blur_scale, 100))
+    |> ik_opt("bl", level(find_op(pipeline, Ops.Blur), 1, 100))
     |> ik_opt("e", imagekit_sharpen(find_op(pipeline, Ops.Sharpen)))
   end
 
