@@ -306,6 +306,60 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "adjustments stay in each provider's range" do
+    test "Cloudinary's percentages" do
+      for {field, value, level} <- [
+            {:brightness, 0, -99},
+            {:brightness, 0.01, -99},
+            {:brightness, 0.02, -98},
+            {:brightness, 2.5, 100},
+            {:brightness, 10 ** 400, 100},
+            {:saturation, 0, -100},
+            {:saturation, 2.5, 100},
+            {:gamma, 0.2, -50},
+            {:gamma, 2.2, 120},
+            {:gamma, 3, 150}
+          ] do
+        assert effect_url(:cloudinary, struct!(Ops.Adjust, [{field, value}])) ==
+                 "/demo/image/upload/e_#{field}:#{level}/x.jpg"
+      end
+    end
+
+    test "imgix's percentages" do
+      for {field, value, query} <- [
+            {:contrast, 0, "con=-100"},
+            {:contrast, 2.5, "con=100"},
+            {:saturation, 0, "sat=-100"},
+            {:saturation, 1.0e308, "sat=100"}
+          ] do
+        assert effect_url(:imgix, struct!(Ops.Adjust, [{field, value}])) == "/x.jpg?#{query}"
+      end
+    end
+
+    test "Cloudflare's multipliers, which have an effect at 0 only for saturation" do
+      for {field, value, multiplier} <- [
+            {:brightness, 0, "0.001"},
+            {:brightness, 0.00001, "0.001"},
+            {:contrast, 0.0, "0.001"},
+            {:saturation, 0, "0"},
+            {:gamma, 1.0e-308, "0.001"},
+            {:brightness, 2.5, "2.5"},
+            {:saturation, 10 ** 400, "255"}
+          ] do
+        assert effect_url(:cloudflare, struct!(Ops.Adjust, [{field, value}])) ==
+                 "/cdn-cgi/image/#{field}=#{multiplier}/x.jpg"
+      end
+    end
+
+    test "a gamma that is not above zero is left out" do
+      for gamma <- [0, 0.0, -1] do
+        adjust = %Ops.Adjust{gamma: gamma}
+        assert effect_url(:cloudflare, adjust) == "/cdn-cgi/image/format=auto/x.jpg"
+        assert effect_url(:cloudinary, adjust) == "/demo/image/upload/x.jpg"
+      end
+    end
+  end
+
   describe "brightness per provider" do
     test "is the multiplier on Cloudflare, a percentage on Cloudinary and half of it on imgix" do
       for {brightness, cloudflare, cloudinary, imgix} <- [
@@ -336,7 +390,7 @@ defmodule Image.Components.URLTest do
   describe "gamma per provider" do
     test "is the multiplier on Cloudflare, a percentage on Cloudinary and reversed on imgix" do
       for {gamma, cloudflare, cloudinary, imgix} <- [
-            {0.1, "0.1", -90, 100},
+            {0.1, "0.1", -50, 100},
             {0.5, "0.5", -50, 49},
             {0.7, "0.7", -30, 23},
             {1.4, "1.4", 40, -17},

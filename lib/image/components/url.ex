@@ -66,7 +66,8 @@ defmodule Image.Components.URL do
 
     * **Cloudflare** takes brightness/contrast/saturation/gamma
       as raw multipliers (the same units as the IR; `1.0` = no
-      change).
+      change), up to 255. It ignores a brightness or contrast of
+      `0`, so that is written as `0.001`.
 
     * **Cloudinary** and **imgix** take centred percentages in
       `-100..100`, where `0` = no change. The builders below
@@ -79,7 +80,10 @@ defmodule Image.Components.URL do
       rather than multiplying it, so it is written at half the
       percentage, which is the same at mid-grey: `1.4` is
       `bri=20`. Its gamma is neither centred nor the same way
-      round, so `1.4`, which lightens, is `gam=-17`.
+      round, so `1.4`, which lightens, is `gam=-17`. A multiplier
+      past the end of the provider's range is written as the end:
+      `e_brightness` starts at `-99`, and `e_gamma` runs from `-50`
+      to `150`.
 
     * **ImageKit** has only an unparameterised `e-contrast`
       toggle (auto-contrast). Brightness/contrast/saturation/
@@ -1122,10 +1126,33 @@ defmodule Image.Components.URL do
     # IR). Cloudinary and imgix want centred percentages — handled
     # separately in the per-provider sections below.
     []
-    |> opt_unless_default("brightness", format_multiplier(a.brightness), "1")
-    |> opt_unless_default("contrast", format_multiplier(a.contrast), "1")
-    |> opt_unless_default("saturation", format_multiplier(a.saturation), "1")
-    |> opt_unless_default("gamma", format_multiplier(a.gamma), "1")
+    |> opt_unless_default("brightness", cloudflare_multiplier(a.brightness, 0.001), "1")
+    |> opt_unless_default("contrast", cloudflare_multiplier(a.contrast, 0.001), "1")
+    |> opt_unless_default("saturation", cloudflare_multiplier(a.saturation, 0), "1")
+    |> opt_unless_default("gamma", cloudflare_multiplier(positive(a.gamma), 0.001), "1")
+  end
+
+  # Measured on Cloudflare's site: a multiplier above 255 is an error, and a
+  # brightness, contrast or gamma of 0 changes nothing, where 0.001 gives
+  # the black or the grey that 0 stands for.
+  defp cloudflare_multiplier(value, least) when is_number(value) do
+    value
+    |> max(least)
+    |> min(255)
+    |> format_multiplier()
+  end
+
+  defp cloudflare_multiplier(_value, _least) do
+    nil
+  end
+
+  # A gamma is a power, so one that is not above zero is no gamma.
+  defp positive(value) when is_number(value) and value > 0 do
+    value
+  end
+
+  defp positive(_value) do
+    nil
   end
 
   defp cloudflare_blur_sharpen(pipeline) do
@@ -1723,23 +1750,25 @@ defmodule Image.Components.URL do
 
   defp cloudinary_adjust_effects(%Ops.Adjust{} = a) do
     []
-    |> Kernel.++(cloudinary_effect("brightness", centered_percent(a.brightness)))
+    |> Kernel.++(cloudinary_effect("brightness", centered_percent(a.brightness, -99..100)))
     |> Kernel.++(cloudinary_effect("contrast", cloudinary_contrast(a.contrast)))
-    |> Kernel.++(cloudinary_effect("saturation", centered_percent(a.saturation)))
-    |> Kernel.++(cloudinary_effect("gamma", centered_percent(a.gamma)))
+    |> Kernel.++(cloudinary_effect("saturation", centered_percent(a.saturation, -100..100)))
+    |> Kernel.++(cloudinary_effect("gamma", centered_percent(positive(a.gamma), -50..150)))
   end
 
-  # A multiplier as a percentage either side of `1.0`, which is `nil`.
-  defp centered_percent(value) when is_number(value) and value != 1 do
+  # A multiplier as a percentage either side of `1.0`, which is `nil`, in
+  # the range the provider documents. Cloudinary answers 400 to an
+  # `e_brightness` below its -99.
+  defp centered_percent(value, least..most//_) when is_number(value) and value != 1 do
     in_range =
       value
-      |> max(-@max_multiplier)
-      |> min(@max_multiplier)
+      |> max(1 + least / 100)
+      |> min(1 + most / 100)
 
     round((in_range - 1) * 100)
   end
 
-  defp centered_percent(_value) do
+  defp centered_percent(_value, _range) do
     nil
   end
 
@@ -1919,8 +1948,8 @@ defmodule Image.Components.URL do
   defp imgix_adjust(%Ops.Adjust{} = a) do
     []
     |> qs("bri", imgix_brightness(a.brightness))
-    |> qs("con", centered_percent(a.contrast))
-    |> qs("sat", centered_percent(a.saturation))
+    |> qs("con", centered_percent(a.contrast, -100..100))
+    |> qs("sat", centered_percent(a.saturation, -100..100))
     |> qs("gam", imgix_gamma(a.gamma))
   end
 

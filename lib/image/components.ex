@@ -246,7 +246,7 @@ defmodule Image.Components do
     scale so that it is about as strong on each; `1.0` is the usual sharpen
     for an image scaled down. Optional.
 
-  * `brightness`, `contrast`, `saturation`, `gamma` — multipliers where `1.0` means no change. Optional.
+  * `brightness`, `contrast`, `saturation`, `gamma` — multipliers where `1.0` means no change. Each is written within the CDN's own range, so a `contrast` or `saturation` above `2.0` is `2.0` on Cloudinary and imgix. Optional.
 
   * `vignette` — strength in `[0.0, 1.0]`. Only Cloudinary's URL grammar carries vignette; other providers drop it. Optional.
 

@@ -34,6 +34,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* A `brightness`, `contrast`, `saturation` or `gamma` stays in each CDN's range, where `brightness={0}` was an error on Cloudinary, changed nothing on Cloudflare, and `saturation={2.5}` was `e_saturation:150`.
+
 * `URL.cloudinary/2` writes a rotation in whole degrees, `rotate={22.5}` as `a_23`, since Cloudinary reads `a_22.5` as a turn of 22 degrees and then one of 5.
 
 * The components render any attribute value: a number too large for a float, a list such as `[400 | 800]`, a `host` that is not text and an unknown `provider`, which shows `src` as given, all raised.

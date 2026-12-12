@@ -573,6 +573,31 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "adjustments at the ends of their range" do
+    for provider <- [:cloudflare, :cloudinary] do
+      test "#{provider} turns an image black for a brightness of 0" do
+        pipeline = Image.Components.build_pipeline(%{width: 200, brightness: 0, format: :jpeg})
+        {:ok, image, _content_type} = fetch_image(demo_url(unquote(provider), pipeline))
+
+        assert image |> Image.average!() |> Enum.all?(&(&1 < 5))
+      end
+    end
+
+    for provider <- [:cloudflare, :cloudinary, :imgix], value <- [0, 1000] do
+      test "#{provider} accepts every adjustment of #{value}" do
+        for field <- [:brightness, :contrast, :saturation, :gamma] do
+          pipeline = %Pipeline{
+            ops: [%Ops.Resize{width: 100}, struct!(Ops.Adjust, [{field, unquote(value)}])],
+            output: nil
+          }
+
+          assert {:ok, _image, _content_type} =
+                   fetch_image(demo_url(unquote(provider), pipeline))
+        end
+      end
+    end
+  end
+
   describe "padding colour" do
     for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "#{provider} pads in white when no colour is given" do
