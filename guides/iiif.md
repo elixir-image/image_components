@@ -107,7 +107,7 @@ IIIF Image API 3.0 accepts any rotation angle 0..360. The `rotate` attribute is 
 <%!-- /iiif/3/cat.jpg/full/^400,/45/default.jpg --%>
 ```
 
-IIIF servers process operations in spec-prescribed order: `region` → `size` → `rotation` → `quality` → `format`. So a width-then-rotate will resize first, then rotate the resized image. A 4:3 source resized to width=400 becomes 400×300, then a 90° rotation makes it 300×400. Plan dimensions accordingly.
+IIIF servers process operations in spec-prescribed order: `region` → `size` → `rotation` → `quality` → `format`. The components' `width` and `height` are those of the turned image, as on the other providers, so for a quarter turn they are swapped in the size segment: `width={400} rotate={90}` is `^,400/90`, which is 400 wide once turned. At any other angle the size is that of the image before it turns, and the server makes the result large enough to hold it.
 
 The IIIF spec also defines `!N` (mirror-then-rotate). The library doesn't yet project a mirror op into the rotation prefix — if you need mirroring, drop down to the URL builder and emit it manually.
 

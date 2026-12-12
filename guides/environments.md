@@ -206,7 +206,7 @@ The provider you pick in dev should usually be the provider you pay for in prod,
 
 ## Production extras worth knowing
 
-* **Signed URLs.** Cloudflare hosted Images and Cloudinary signed delivery use HMAC signing that the URL projectors don't currently emit. If you need signed URLs in production, build them with the provider's signing helpers (`Image.Plug.Provider.Cloudflare.Signing`, `Image.Plug.Provider.Cloudinary.Signing`) and pass the signed URL as the `src=` attribute (skip the projector's host machinery for those URLs).
+* **Signed URLs.** An `image_plug` endpoint that is open to the public should require signed URLs. Pass its keys as `sign` (and an expiry as `sign_expires_at`) in your wrapper, from runtime configuration, and every URL the component writes is signed, `srcset` rows included. `Image.Components.URL.sign/3` signs a URL built by hand. See [Signed URLs](https://hexdocs.pm/image_components/readme.html#signed-urls) in the README.
 
 * **CDN account in `cloudinary_account` / `imagekit_endpoint`.** If your Cloudinary cloud-name or ImageKit endpoint is not `"demo"`, set the per-CDN segment via the component attrs of the same name — or bake them into your wrapper.
 
@@ -218,4 +218,4 @@ The provider you pick in dev should usually be the provider you pay for in prod,
 
 * [`image_plug`'s usage guide](https://hexdocs.pm/image_plug/usage.html) — the full mount story.
 
-* `Image.Components.URL` — the four URL builders this guide configures around.
+* `Image.Components.URL` — the URL builders this guide configures around.

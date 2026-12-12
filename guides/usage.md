@@ -53,7 +53,7 @@ end
                             transformed bytes back
 ```
 
-The IR is the contract — the four URL builders project it to URLs; the four `image_plug` providers parse those URLs back to it; the interpreter executes it against `Vix.Vips.Image`. A round-trip from attribute set to served bytes is just two ends of the same struct.
+The IR is the contract — the URL builders project it to URLs; `image_plug`'s providers parse those URLs back to it; the interpreter executes it against `Vix.Vips.Image`. A round-trip from attribute set to served bytes is just two ends of the same struct.
 
 ## Choosing a provider
 
@@ -136,7 +136,7 @@ ImageKit's URL grammar has no parameterised contrast — only an unparameterised
 
 ## Vignette and tint
 
-These two are honest single-CDN features:
+Each of these reaches a single CDN:
 
 * `vignette={0.6}` projects to Cloudinary's `e_vignette:60`. The other three providers drop it.
 
@@ -217,7 +217,7 @@ Both components also take attributes that shape the HTML around the URL rather t
 
 * The README's feature gap table — what each CDN's URL grammar can carry.
 
-* `Image.Components.URL` — module docs for the four URL builders, including provider semantic differences.
+* `Image.Components.URL` — module docs for the URL builders, including provider semantic differences.
 
 * [`image_plug`'s usage guide](https://hexdocs.pm/image_plug/usage.html) — how to mount the four providers in a Phoenix endpoint or Plug.Router.
 

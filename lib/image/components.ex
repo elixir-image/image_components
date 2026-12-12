@@ -777,24 +777,14 @@ defmodule Image.Components do
 
   defp normalise_color("#" <> rest), do: normalise_color(rest)
 
-  defp normalise_color(<<r::binary-2, g::binary-2, b::binary-2>>) do
-    with {:ok, ri} <- parse_hex_byte(r),
-         {:ok, gi} <- parse_hex_byte(g),
-         {:ok, bi} <- parse_hex_byte(b) do
-      [ri, gi, bi]
-    else
-      _ -> nil
+  defp normalise_color(<<hex::binary-size(6)>>) do
+    case Base.decode16(hex, case: :mixed) do
+      {:ok, <<r, g, b>>} -> [r, g, b]
+      :error -> nil
     end
   end
 
   defp normalise_color(_), do: nil
-
-  defp parse_hex_byte(<<_::binary-2>> = pair) do
-    case Integer.parse(pair, 16) do
-      {n, ""} when n in 0..255 -> {:ok, n}
-      _ -> :error
-    end
-  end
 
   # IIIF quality — `:gray` ⇒ ensure an `Ops.Adjust{saturation: 0.0}`
   # is in the pipeline; `:bitonal` ⇒ ensure an `Ops.Posterize{levels:

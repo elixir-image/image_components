@@ -119,7 +119,7 @@ defmodule Image.ComponentsTest do
       saturation: [-2] ++ @junk,
       gamma: [0, -1] ++ @junk,
       iiif_quality: [:bogus, "gray"] ++ @junk,
-      tint: [[256, 0, 0], [-1, 0, 0], [1.0, 0, 0], "#zzzzzz"] ++ @junk,
+      tint: [[256, 0, 0], [-1, 0, 0], [1.0, 0, 0], "#zzzzzz", "+1+2+3"] ++ @junk,
       rotate: [0, 360, "90", :ninety] ++ @junk,
       trim: [false, "true", 1] ++ @junk,
       background: ["red", "f00", "#ggg", "#12345", "rgb(1,2,3)", 0xFF0000] ++ @junk,

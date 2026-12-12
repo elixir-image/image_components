@@ -389,4 +389,4 @@ For art-directed `<picture>` cases where the crop's aspect ratio differs across 
 
 * [`image_plug`'s CDN-origin guide](https://hexdocs.pm/image_plug/cdn_origin.html) — caching the URLs your `srcset` rows produce.
 
-* `Image.Components.URL` — the four URL builders the wrappers above call.
+* `Image.Components.URL` — the URL builders the wrappers above call.

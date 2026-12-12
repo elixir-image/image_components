@@ -240,7 +240,7 @@ Gravity differs too. Cloudflare has no corner names, so the corner gravities bec
 
 Each fit keeps Cloudflare's meaning wherever the provider can express it: `:contain` may enlarge, `:scale_down` and `:crop` never do, and `:cover`, `:pad` and `:squeeze` fill the box. Cloudinary's `:crop` is `c_lfill` and its `:extract` is `c_crop` (placed by `{:crop_offset, x, y}` as `x_`/`y_`). `:aspect_crop` crops to the box's aspect ratio without enlarging: Cloudflare `fit=aspect-crop` and imgix `fit=min`, which is also imgix's nearest `:crop`. ImageKit has no cover that never enlarges, so its `:crop` and `:aspect_crop` are a `:cover`. A fit Cloudinary lacks is written as `c_fit`, since its default stretches. IIIF cannot crop or pad, so its `:cover`, `:crop`, `:pad`, `:extract` and `:aspect_crop` fit the whole image within the box.
 
-Three fits separate the ways a provider scales: `:scale_up` enlarges only an image smaller than the box (Cloudflare `fit=scale-up`, Cloudinary `c_mfit`); `:pad_scale_down` fits without enlarging and pads (Cloudflare `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled` pads without scaling (Cloudinary `c_mpad`); and `:pad_extract` never scales and keeps the box, padding where the image is smaller and cutting a centred section where it is larger (ImageKit `cm-pad_extract`, Cloudinary a centred `c_crop` then `c_mpad` as two stages; the other CDNs write their nearest pad, which pads a smaller image the same way). `:pad_extend` fits the image and fills the rest of the box by repeating its edge pixels (imgix `fit=clamp`; the other CDNs pad with a colour instead). `:pad` enlarges before padding, which Cloudflare cannot do, so its `:pad` is `fit=pad` too. ImageKit has no enlarge-only fit or pad that never enlarges: its `:scale_up` is a contain, its `:pad_scale_down` a `:pad`, and its `:pad_unscaled` is `cm-pad_extract`, which cuts a larger image rather than grow the canvas.
+Four fits separate the ways a provider scales: `:scale_up` enlarges only an image smaller than the box (Cloudflare `fit=scale-up`, Cloudinary `c_mfit`); `:pad_scale_down` fits without enlarging and pads (Cloudflare `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled` pads without scaling (Cloudinary `c_mpad`); and `:pad_extract` never scales and keeps the box, padding where the image is smaller and cutting a centred section where it is larger (ImageKit `cm-pad_extract`, Cloudinary a centred `c_crop` then `c_mpad` as two stages; the other CDNs write their nearest pad, which pads a smaller image the same way). `:pad_extend` fits the image and fills the rest of the box by repeating its edge pixels (imgix `fit=clamp`; the other CDNs pad with a colour instead). `:pad` enlarges before padding, which Cloudflare cannot do, so its `:pad` is `fit=pad` too. ImageKit has no enlarge-only fit or pad that never enlarges: its `:scale_up` is a contain, its `:pad_scale_down` a `:pad`, and its `:pad_unscaled` is `cm-pad_extract`, which cuts a larger image rather than grow the canvas.
 
 A pad is white unless a colour is given, by `background` or the resize's own `:background`. imgix pads only when given a colour, so its pads carry `fill=solid&fill-color=FFFFFF`, and Cloudinary's carry `b_white`, since it otherwise pads with transparency.
 
@@ -265,7 +265,8 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 | `:scale_up` fit | ✓ | ✓ | — | — | — |
 | `:pad_scale_down` fit | ✓ | ✓ | ✓ | — | — |
 | `:pad_unscaled` fit | — | ✓ | — | ≈ | ✓ (`max`) |
-| `:pad_extract` fit | ≈ | ≈ | ≈ | ✓ | ≈ (`max`) |
+| `:pad_extract` fit | ≈ | ✓ (two stages) | ≈ | ✓ | ≈ (`max`) |
+| `:pad_extend` fit | ≈ | ≈ | ✓ | ≈ | — |
 | `Adjust` | ✓ (raw mult.) | ✓ (centred) | ✓ (centred) | — | gray only |
 | `Blur` | ✓ | ✓ | ✓ | ✓ | — |
 | `Sharpen` | ✓ | ✓ | ✓ | ✓ | — |
@@ -279,7 +280,7 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 | `Crop` | — | — | — | — | ✓ |
 | `Posterize{2}` | — | — | — | — | ✓ (→ bitonal) |
 
-Empty cells = no equivalent in that grammar. **IIIF** is the only entry that actually expresses sub-region cropping in URL form (`region` segment); CDN providers express crop indirectly via fit modes.
+✓ is the same result, ≈ the nearest the grammar has, and — no equivalent. **IIIF** is the only entry that actually expresses sub-region cropping in URL form (`region` segment); CDN providers express crop indirectly via fit modes.
 
 ## Components
 
@@ -411,13 +412,15 @@ The full API reference is on [HexDocs](https://hexdocs.pm/image_components).
 
 ## Testing
 
-The test suite has three layers, each at a different point on the speed/coverage trade-off.
+The test suite has four layers, each at a different point on the speed/coverage trade-off.
 
 * **Default suite** (`mix test`) — unit tests for `Image.Components.URL` and `build_pipeline/1`, plus property-based **round-trip tests** that project a generated `Pipeline` to a URL via this library and parse it back via the matching `image_plug` provider. Catches projector/parser drift inside the codebase. Fast (~2 s), no external dependencies. Tagged `:round_trip`.
 
 * **Cross-SDK validation** (`mix test --include cross_sdk`) — for each canonical intent, builds the URL via `Image.Components.URL` AND via the official vendor SDK (Cloudinary, imgix, ImageKit), then compares as token / parameter sets (order-independent, SDK-tracking parameters filtered out). Confirms our URL grammar matches what the vendors themselves emit. Requires Node + an `npm install` in `test/support/cross_sdk/`. Cloudflare is not covered — Cloudflare doesn't ship a first-party URL builder.
 
 * **Live CDN integration** (`mix test --include live_cdn`) — fetches the URL from the real Cloudinary / imgix / ImageKit public demo endpoints and Cloudflare's documentation site and asserts the response is an image of approximately the requested dimensions. Highest-confidence verification; the actual edge service rendering our URLs. Slow (~3 s, network-dependent) and tagged `:live_cdn` so it doesn't run in normal `mix test`.
+
+* **Live IIIF integration** (`mix test --include live_iiif`) — the same against two public IIIF servers, iiif.io's reference server and the Internet Archive's.
 
 For the cross-SDK suite, install the Node helper deps once:
 
@@ -426,10 +429,10 @@ cd test/support/cross_sdk && npm install
 mix test --include cross_sdk
 ```
 
-Run all three layers together:
+Run every layer together:
 
 ```bash
-mix test --include cross_sdk --include live_cdn
+mix test --include cross_sdk --include live_cdn --include live_iiif
 ```
 
 ## Playground

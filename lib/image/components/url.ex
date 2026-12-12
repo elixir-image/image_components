@@ -90,7 +90,7 @@ defmodule Image.Components.URL do
       gamma multipliers cannot be faithfully expressed in
       ImageKit URL form, so they are silently dropped — no
       approximation, by design. See
-      `guides/imagekit_conformance.md` in `image_plug`.
+      `guides/image_kit_conformance.md` in `image_plug`.
 
     * **IIIF** has no parameterised adjust effects at all. Only
       `Adjust{saturation: 0.0}` round-trips, via the `gray`
