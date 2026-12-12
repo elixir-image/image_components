@@ -2,6 +2,10 @@
 
 Work for `image_components`. Items 9–14 come from running the library against Mishka CMS at commit `39e115f`; the full list is in `~/Development/localize/mishka-gaps.md`.
 
+## Open
+
+* [ ] **Write the remaining ops in the URL builders** — `Border`, `Rounded`, `Flip`, `Draw`, `DropShadow`, `Sepia`, `Pixelate`, `PixelateFaces`, `Opacity`, `Fade`, `ReplaceColor`, `Colorspace`, `Enhance`, `Segment` and `Posterize`, and ImageKit's `e-contrast` and `e-grayscale`, are read by image_plug and dropped by every builder whose CDN has them. Each needs checking against the live CDN; borders and flips first.
+
 ## Done
 
 * [x] **Rotate after resize in the URL builders** — a rotation with `before_resize: false` is a later stage on Cloudinary (`/a_90`) and ImageKit (`:rt-90`), and the turn before a resize to the turned box, gravity turned too, on Cloudflare. 2026-12-11.

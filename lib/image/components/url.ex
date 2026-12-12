@@ -3,10 +3,11 @@ defmodule Image.Components.URL do
   Per-provider URL builders.
 
   Projects a canonical `t:Image.Plug.Pipeline.t/0` onto the URL
-  grammar of each supported provider. This is the inverse of the URL
-  parsers in `image_plug`'s provider modules: those parsers
-  consume URLs and produce a `Pipeline`; these builders go the
-  other way — `Pipeline` → provider-specific URL string.
+  grammar of each supported provider. The URL parsers in
+  `image_plug`'s provider modules consume URLs and produce a
+  `Pipeline`; these builders go the other way, `Pipeline` →
+  provider-specific URL string, for the operations under "Coverage"
+  below.
 
   Five providers are supported: four commercial image CDNs
   (Cloudflare Images, Cloudinary, imgix, ImageKit) plus
@@ -23,10 +24,21 @@ defmodule Image.Components.URL do
   resize (width/height/fit/gravity/dpr), format/quality,
   blur/sharpen, brightness/contrast/saturation/gamma, rotate,
   trim, background, plus IIIF-specific `region` and named-quality
-  (`gray`/`bitonal`) tokens. Operations not natively expressible
-  in a given provider's URL grammar are dropped silently and
-  documented in the corresponding `image_plug` provider's
+  (`gray`/`bitonal`) tokens. Each of these reaches only the
+  providers that have it: EXIF orientation (Cloudinary and imgix),
+  vignette (Cloudinary) and tint (imgix). Operations not natively
+  expressible in a given provider's URL grammar are dropped silently
+  and documented in the corresponding `image_plug` provider's
   conformance guide.
+
+  These operations are not written for any provider, even one whose
+  grammar has them: `Border`, `Rounded`, `Flip`, `Draw` (overlays),
+  `DropShadow`, `Sepia`, `Pixelate`, `PixelateFaces`, `Opacity`,
+  `Fade`, `ReplaceColor`, `Colorspace`, `IccTransform`, `Enhance` and
+  `Segment`, nor is a `Posterize` other than IIIF's `bitonal`, or
+  ImageKit's `e-contrast` and `e-grayscale`. `image_plug` reads many
+  of them, so a pipeline it parsed from a URL loses them when it is
+  written back.
 
   ## Rotation and the resize
 

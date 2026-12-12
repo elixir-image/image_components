@@ -290,7 +290,9 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 | `Crop` | — | — | — | — | ✓ |
 | `Posterize{2}` | — | — | — | — | ✓ (→ bitonal) |
 
-✓ is the same result, ≈ the nearest the grammar has, and — no equivalent. **IIIF** is the only entry that actually expresses sub-region cropping in URL form (`region` segment); CDN providers express crop indirectly via fit modes.
+✓ is the same result, ≈ the nearest the grammar has, and — is not written. **IIIF** is the only entry that actually expresses sub-region cropping in URL form (`region` segment); CDN providers express crop indirectly via fit modes.
+
+The URL builders write no other op, even for a CDN that has it: `Border`, `Rounded`, `Flip`, `Draw` (overlays), `DropShadow`, `Sepia`, `Pixelate`, `PixelateFaces`, `Opacity`, `Fade`, `ReplaceColor`, `Colorspace`, `IccTransform`, `Enhance` and `Segment`, nor ImageKit's `e-contrast` and `e-grayscale`. The components have no attributes for them, but `image_plug` reads many of them, so a pipeline it parsed from a URL loses them when `Image.Components.URL` writes it back.
 
 ## Components
 
