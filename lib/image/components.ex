@@ -200,9 +200,10 @@ defmodule Image.Components do
     first key in the provider's own scheme: the API secret on
     Cloudinary, the secure URL token on imgix and the private key
     on ImageKit. On Cloudflare and IIIF, which have none, it is the
-    `?sig=` HMAC that `Image.Plug.Signing` verifies. Any other value leaves the URLs unsigned, which a
-    back-end that requires signatures refuses. Keep the keys in
-    runtime configuration, not in templates. Optional.
+    `?sig=` HMAC that `Image.Plug.Signing` verifies. Any other
+    value leaves the URLs unsigned, which a back-end that requires
+    signatures refuses. Keep the keys in runtime configuration, not
+    in templates. Optional.
 
   * `sign_expires_at` — a `DateTime` or unix-seconds integer at
     which the signatures expire. Ignored by Cloudinary, whose

@@ -167,7 +167,7 @@ The full per-environment recipe (different `host=` in dev/test/prod, conditional
 
 ## Signed URLs
 
-An `image_plug` endpoint that is open to the public should require signed URLs, so that nobody can ask it for arbitrary transforms. Pass the same keys the plug verifies with as `sign`; every URL the component emits, `srcset` rows included, then carries the `?sig=` HMAC that `Image.Plug.Signing` checks:
+An `image_plug` endpoint that is open to the public should require signed URLs, so that nobody can ask it for arbitrary transforms. Pass the same keys the plug verifies with as `sign`, and every URL the component emits is signed, `srcset` rows included:
 
 ```heex
 <.image
@@ -180,15 +180,33 @@ An `image_plug` endpoint that is open to the public should require signed URLs, 
 />
 ```
 
-The signature covers everything after the origin, so a path `host` such as `/img` (where `image_plug` is mounted) is included, as the plug expects.
+On Cloudflare and IIIF the signature is the `?sig=` HMAC that the plug's own `:signing` option checks. It covers everything after the origin, so a path `host` such as `/img` (where `image_plug` is mounted) is included, as the plug expects.
 
-On Cloudinary, imgix and ImageKit, `sign` writes the vendor's own signature, for an account that restricts unsigned URLs. The key is the one the vendor gives you:
+On Cloudinary, imgix and ImageKit, `sign` writes the vendor's own signature, for an account that restricts unsigned URLs or an `image_plug` endpoint in its place. The key is the one the vendor gives you:
 
 | Provider | Key | Signature |
 |---|---|---|
 | **Cloudinary** | API secret | `s--…--` after `upload`, the SDKs' long SHA-256 signature; no expiry |
 | **imgix** | The source's secure URL token | `s=`, an MD5 digest; `sign_expires_at` is `expires=` |
 | **ImageKit** | Private API key | `ik-s=`, an HMAC-SHA1; `sign_expires_at` is `ik-t=` |
+
+An `image_plug` endpoint checks these three with the `:signing` option of the *provider*. The plug's own `:signing` looks only for `?sig=`, so it refuses them. ImageKit does not sign the endpoint segment, so its provider also needs the `:endpoint` your URLs have, which is the component's `imagekit_endpoint` (`"demo"` by default):
+
+```elixir
+# router.ex
+forward "/img", Image.Plug, otp_app: :my_app
+
+# config/runtime.exs
+image_signing_keys = [System.fetch_env!("IMAGE_SIGNING_KEY")]
+
+config :my_app, image_signing_keys: image_signing_keys
+
+config :my_app, Image.Plug,
+  provider:
+    {Image.Plug.Provider.ImageKit,
+     endpoint: "demo", signing: %{keys: image_signing_keys, required?: true}},
+  source_resolver: {Image.Plug.SourceResolver.File, root: "/var/lib/images"}
+```
 
 Cloudflare has no signature for `/cdn-cgi/image/` URLs, and ignores `sig`. Keep the keys in runtime configuration, not in templates. A `sign` value that is not a non-empty list of non-empty strings leaves the URLs unsigned, which a plug that requires signatures refuses. `Image.Components.URL.sign/3` signs a URL built by hand.
 
