@@ -78,6 +78,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * A blur or sharpen that image_plug read from a CDN's URL is written back as it was, and to the other CDNs at about its strength; ImageKit writes an unsharp mask as `e-usm`.
 
+* `URL.cloudinary/2` writes a vignette of strength 0 as `e_vignette:0`, a sharp-edged ellipse, where it was left out; `vignette={0}` on the components is still no vignette.
+
 * `blur` and `sharpen` are about as strong on every CDN: sharpen was 10 times too strong on Cloudflare (above `1.0` an error) and weaker on Cloudinary, imgix's blur was 10 times too strong, and ImageKit's sharpen weakened above `1.0`.
 
 * `URL.imagekit/2` writes a blur as `bl-N`, where N is the sigma, in place of `e-blur-`, which ImageKit ignored.

@@ -1619,12 +1619,15 @@ defmodule Image.Components.URL do
     [first ++ options | rest]
   end
 
-  defp cloudinary_vignette(nil), do: []
+  # A strength of 0 is a vignette with a sharp edge, not none.
+  defp cloudinary_vignette(%Ops.Vignette{strength: strength})
+       when is_number(strength) and strength >= 0 do
+    ["e_vignette:#{round(min(strength, 1) * 100)}"]
+  end
 
-  defp cloudinary_vignette(%Ops.Vignette{strength: s}) when is_number(s) and s > 0,
-    do: ["e_vignette:#{round(min(s, 1) * 100)}"]
-
-  defp cloudinary_vignette(_), do: []
+  defp cloudinary_vignette(_vignette) do
+    []
+  end
 
   # Cloudinary's degrees are whole. A `.` separates turns made one after the
   # other, so `a_22.5` turns by 22 and then by 5.

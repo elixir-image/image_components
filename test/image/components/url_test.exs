@@ -607,6 +607,24 @@ defmodule Image.Components.URLTest do
       assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "e_vignette:60"
     end
 
+    test "Cloudinary writes a strength of 0, which has a sharp edge" do
+      for strength <- [0, 0.0] do
+        pipeline = %Pipeline{ops: [%Ops.Vignette{strength: strength}], output: nil}
+
+        assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
+                 "/demo/image/upload/e_vignette:0/x.jpg"
+      end
+    end
+
+    test "Cloudinary leaves out a strength below 0 or not a number" do
+      for strength <- [-0.5, nil, "0.5"] do
+        pipeline = %Pipeline{ops: [%Ops.Vignette{strength: strength}], output: nil}
+
+        assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
+                 "/demo/image/upload/x.jpg"
+      end
+    end
+
     test "Cloudflare drops vignette", %{pipeline: pipeline} do
       refute URL.cloudflare(pipeline, source_path: "/x.jpg") =~ "vignette"
     end

@@ -138,7 +138,7 @@ ImageKit's URL grammar has no parameterised contrast — only an unparameterised
 
 Each of these reaches a single CDN:
 
-* `vignette={0.6}` projects to Cloudinary's `e_vignette:60`. The other three providers drop it.
+* `vignette={0.6}` projects to Cloudinary's `e_vignette:60`, which fades the image to transparency towards its edges, along an ellipse, or to white in a JPEG. A higher strength is a softer fade. The other three providers drop it.
 
 * `tint="#80a0c0"` projects to imgix's `monochrome=80a0c0`. The other three providers drop it.
 

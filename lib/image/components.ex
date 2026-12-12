@@ -255,7 +255,10 @@ defmodule Image.Components do
 
   * `brightness`, `contrast`, `saturation`, `gamma` — multipliers where `1.0` means no change. Each is written within the CDN's own range, so a `contrast` or `saturation` above `2.0` is `2.0` on Cloudinary and imgix. Optional.
 
-  * `vignette` — strength in `[0.0, 1.0]`. Only Cloudinary's URL grammar carries vignette; other providers drop it. Optional.
+  * `vignette` — fades the image to transparency towards its edges, along an
+    ellipse, or to white in a JPEG. A strength above `0` and up to `1.0`, a
+    higher one being a softer fade; `0` is no vignette. Only Cloudinary has
+    one, and the other providers drop it. Optional.
 
   * `tint` — colour as a hex string (`"#aabbcc"` or `"aabbcc"`) or an `[r, g, b]` integer list. Only imgix's `monochrome=` carries this; other providers drop it. Optional.
 

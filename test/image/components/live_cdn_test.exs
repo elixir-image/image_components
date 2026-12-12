@@ -61,6 +61,23 @@ defmodule Image.Components.LiveCdnTest do
       assert_dimensions(image, expected_width: 400, expected_height: 400)
     end
 
+    test "a vignette of 0 cuts the corners to white and keeps the centre" do
+      [plain, cut] =
+        for ops <- [[], [%Ops.Vignette{strength: 0.0}]] do
+          pipeline = %Pipeline{
+            ops: [%Ops.Resize{width: 300} | ops],
+            output: %Ops.Format{type: :jpeg, quality: 100}
+          }
+
+          {:ok, image, _content_type} = fetch_image(demo_url(:cloudinary, pipeline))
+          image
+        end
+
+      assert Image.get_pixel!(cut, 1, 1) == [255, 255, 255]
+      refute Image.get_pixel!(plain, 1, 1) == [255, 255, 255]
+      assert Image.get_pixel!(cut, 150, 95) == Image.get_pixel!(plain, 150, 95)
+    end
+
     test "vignette renders" do
       pipeline = %Pipeline{
         ops: [
