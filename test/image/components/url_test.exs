@@ -238,9 +238,25 @@ defmodule Image.Components.URLTest do
       assert URL.imgix(pipeline, source_path: "/x.jpg") =~ "blur=500"
     end
 
-    test "ImageKit: blur sigma 5.0 → e-blur-500 (×100)" do
-      pipeline = %Pipeline{ops: [%Ops.Blur{sigma: 5.0}], output: nil}
-      assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "e-blur-500"
+    test "ImageKit: blur is bl-N, an integer from 1 to 100" do
+      for {sigma, radius} <- [
+            {0.1, 1},
+            {1.0, 1},
+            {2.0, 2},
+            {5.0, 6},
+            {8.5, 10},
+            {85.0, 100},
+            {500.0, 100},
+            {1.0e308, 100}
+          ] do
+        pipeline = %Pipeline{ops: [%Ops.Blur{sigma: sigma}], output: nil}
+        assert URL.imagekit(pipeline, source_path: "/x.jpg") == "/demo/tr:bl-#{radius}/x.jpg"
+      end
+    end
+
+    test "ImageKit: no blur is written for a sigma of 0" do
+      pipeline = %Pipeline{ops: [%Ops.Blur{sigma: 0}], output: nil}
+      assert URL.imagekit(pipeline, source_path: "/x.jpg") == "/demo/x.jpg"
     end
   end
 

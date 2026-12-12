@@ -32,6 +32,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `URL.imagekit/2` writes a blur as `bl-N`, scaled to the requested sigma, in place of `e-blur-`, which ImageKit ignored.
+
 * `URL.cloudinary/2` writes each `e_` effect after the first in a component of its own, since Cloudinary applies only the last in a component, and a trim in one before the resize.
 
 * A query on the source, such as the `?vsn=d` Phoenix adds to a digested path, stays the URL's query: imgix read `?vsn=d?w=100` as no transform and returned the original, and IIIF put it in the identifier.

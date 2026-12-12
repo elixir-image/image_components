@@ -233,6 +233,11 @@ defmodule Image.Components.URL do
   # and is a plain pad on the providers that write it as their nearest.
   @pad_fits [:pad, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend]
 
+  # The Gaussian sigma of one unit of ImageKit's `bl-`, measured on its
+  # public demo: `bl-N` matches a blur of sigma `0.85 * N`, in the pixels
+  # of the resized image, for every `N` from 1 to 30.
+  @imagekit_blur_sigma 0.85
+
   # The reserved characters a source's path or query carries as they are,
   # and the `%` of an escape. See `percent_encode/1`.
   @source_delimiters ~c"/:@?!$&'()*+;=%"
@@ -2036,11 +2041,7 @@ defmodule Image.Components.URL do
   defp imagekit_format_atom(_), do: nil
 
   defp imagekit_blur_sharpen(pipeline) do
-    blur =
-      case find_op(pipeline, Ops.Blur) do
-        %Ops.Blur{sigma: s} when s > 0 -> ["e-blur-#{round(s * 100)}"]
-        _ -> []
-      end
+    blur = imagekit_blur(find_op(pipeline, Ops.Blur))
 
     sharpen =
       case find_op(pipeline, Ops.Sharpen) do
@@ -2049,6 +2050,17 @@ defmodule Image.Components.URL do
       end
 
     blur ++ sharpen
+  end
+
+  # `bl-` is an integer from 1 to 100, so the weakest blur is written as
+  # 1 and the strongest as 100.
+  defp imagekit_blur(%Ops.Blur{sigma: sigma}) when sigma > 0 do
+    radius = round(min(sigma / @imagekit_blur_sigma, 100))
+    ["bl-#{max(radius, 1)}"]
+  end
+
+  defp imagekit_blur(_blur) do
+    []
   end
 
   defp imagekit_rotate(%Ops.Rotate{angle: angle}) do

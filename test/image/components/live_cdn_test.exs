@@ -209,28 +209,6 @@ defmodule Image.Components.LiveCdnTest do
       assert content_type =~ ~r{webp}
       assert_dimensions(image, expected_width: 600)
     end
-
-    test "blur sigma=2 → e-blur-200" do
-      pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 400},
-          %Ops.Blur{sigma: 2.0}
-        ],
-        output: %Ops.Format{type: :jpeg, quality: 75}
-      }
-
-      url =
-        URL.imagekit(pipeline,
-          source_path: @source,
-          host: @host,
-          imagekit_endpoint: "demo"
-        )
-
-      {:ok, image, content_type} = fetch_image(url)
-
-      assert content_type =~ ~r{^image/}
-      assert_dimensions(image, expected_width: 400)
-    end
   end
 
   # A wide crop forces the gravity to matter. A URL the CDN cannot
@@ -313,6 +291,35 @@ defmodule Image.Components.LiveCdnTest do
         {:ok, image, _content_type} = fetch_image("#{url}?#{query}")
         assert Image.width(image) == 100
       end
+    end
+  end
+
+  # Each CDN's blur is nearer a Gaussian blur of the same image by the
+  # requested sigma than one by half or twice that.
+  describe "blur" do
+    for provider <- [:cloudinary, :imagekit], sigma <- [2.0, 5.0] do
+      test "#{provider} blurs by a sigma of #{sigma}" do
+        sharp = blurred(unquote(provider), [])
+        blurred = blurred(unquote(provider), [%Ops.Blur{sigma: unquote(sigma)}])
+
+        [half, exact, double] =
+          for scale <- [0.5, 1.0, 2.0] do
+            {:ok, expected} = Image.blur(sharp, sigma: unquote(sigma) * scale)
+            difference(blurred, expected)
+          end
+
+        assert exact < half and exact < double
+      end
+    end
+
+    defp blurred(provider, ops) do
+      pipeline = %Pipeline{
+        ops: [%Ops.Resize{width: 300} | ops],
+        output: %Ops.Format{type: :jpeg, quality: 100}
+      }
+
+      {:ok, image, _content_type} = fetch_image(demo_url(provider, pipeline))
+      image
     end
   end
 
