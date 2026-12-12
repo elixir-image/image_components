@@ -239,6 +239,26 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "Cloudinary gravity" do
+    for gravity <- [:auto, :face, {:pixel, 216, 432}, :north],
+        fit <-
+          [:contain, :cover, :crop, :pad, :scale_down, :squeeze, :outside, :extract] ++
+            [:aspect_crop, :scale_up, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend] do
+      test "#{inspect(gravity)} is accepted with the fit #{inspect(fit)}" do
+        for size <- [%{width: 300, height: 200}, %{width: 300}, %{height: 200}, %{}] do
+          resize = %Ops.Resize{
+            fit: unquote(fit),
+            gravity: unquote(Macro.escape(gravity)),
+            face_zoom: 0.7
+          }
+
+          pipeline = %Pipeline{ops: [struct!(resize, size)], output: nil}
+          assert {:ok, _image, "image/" <> _} = fetch_image(demo_url(:cloudinary, pipeline))
+        end
+      end
+    end
+  end
+
   # A 45 degree turn is outside image_plug's parsers but inside every
   # live CDN's grammar. CDNs differ in how they frame a rotated image
   # (imgix zooms to fill the same box), so the check is that it differs

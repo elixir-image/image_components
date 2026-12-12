@@ -119,7 +119,9 @@ defmodule Image.Components.URL do
   `{:focal, x, y}`, a relative focal point the crop centres on, by
   **imgix** (`crop=focalpoint&fp-x=0.25&fp-y=0.75`); and
   `{:pixel, x, y}`, a focal point in source pixels, by **Cloudinary**
-  (`g_xy_center,x_216,y_432`). **ImageKit** takes none of them; it
+  (`g_xy_center,x_216,y_432`). Cloudinary takes that one, `:auto` and
+  `:face` only with a fit that crops (`:cover`, `:crop`, `:aspect_crop`
+  and `:extract`), so with any other they are left out. **ImageKit** takes none of them; it
   places a crop in pixels by its top-left corner,
   `{:crop_offset, x, y}` (`x-`/`y-`), or its centre,
   `{:crop_center, x, y}` (`xc-`/`yc-`), in the resized image or, with
@@ -254,6 +256,9 @@ defmodule Image.Components.URL do
   # `:pad_extend` fills the box with the image's edge pixels on imgix,
   # and is a plain pad on the providers that write it as their nearest.
   @pad_fits [:pad, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend]
+
+  # The fits that cut the image on Cloudinary. See `cloudinary_placement/1`.
+  @cloudinary_crops [:cover, :crop, :aspect_crop, :extract]
 
   # The reserved characters a source's path or query carries as they are,
   # and the `%` of an escape. See `percent_encode/1`.
@@ -1558,7 +1563,9 @@ defmodule Image.Components.URL do
 
   defp cloudinary_resize(nil), do: []
 
-  defp cloudinary_resize(%Ops.Resize{} = r) do
+  defp cloudinary_resize(%Ops.Resize{} = resize) do
+    r = %{resize | gravity: cloudinary_placement(resize)}
+
     []
     |> cl_opt("w", r.width)
     |> cl_opt("h", r.height)
@@ -1572,6 +1579,27 @@ defmodule Image.Components.URL do
     # to treat the rest of the path as malformed and return
     # `source_not_found`. Gate on gravity to avoid that.
     |> cl_opt_unless_default("z", cloudinary_face_zoom(r.gravity, r.face_zoom), nil)
+  end
+
+  # Cloudinary answers 400 to a gravity that looks at the image, or names a
+  # point in it, unless the fit crops to a size. No other fit cuts anything
+  # for the gravity to choose, so it is left out. A compass gravity places
+  # the image in a pad too, and is accepted with every fit.
+  defp cloudinary_placement(%Ops.Resize{fit: fit, width: width, height: height, gravity: gravity})
+       when fit in @cloudinary_crops and (not is_nil(width) or not is_nil(height)) do
+    gravity
+  end
+
+  defp cloudinary_placement(%Ops.Resize{gravity: gravity}) when gravity in [:auto, :face] do
+    :center
+  end
+
+  defp cloudinary_placement(%Ops.Resize{gravity: {:pixel, _x, _y}}) do
+    :center
+  end
+
+  defp cloudinary_placement(%Ops.Resize{gravity: gravity}) do
+    gravity
   end
 
   defp cloudinary_face_zoom(:face, z) when is_number(z) and z > 0.0 do

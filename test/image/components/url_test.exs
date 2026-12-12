@@ -977,6 +977,51 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "Cloudinary gravity" do
+    @crops [cover: "fill", crop: "lfill", aspect_crop: "lfill", extract: "crop"]
+    @whole [:contain, :scale_down, :squeeze, :outside, :scale_up] ++
+             [:pad, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend]
+    @image_gravities [
+      auto: "g_auto",
+      face: "g_face",
+      pixel: "g_xy_center,x_100,y_80"
+    ]
+
+    defp placed_url(fit, gravity, options \\ []) do
+      gravity = Map.get(%{pixel: {:pixel, 100, 80}}, gravity, gravity)
+      resize = struct!(%Ops.Resize{width: 300, fit: fit, gravity: gravity}, options)
+      URL.cloudinary(%Pipeline{ops: [resize], output: nil}, source_path: "/x.jpg")
+    end
+
+    test "that looks at the image or names a point in it is written with a fit that crops" do
+      for {fit, crop} <- @crops, {gravity, written} <- @image_gravities do
+        assert placed_url(fit, gravity) == "/demo/image/upload/w_300,c_#{crop},#{written}/x.jpg"
+      end
+
+      assert placed_url(:cover, :face, face_zoom: 0.7) ==
+               "/demo/image/upload/w_300,c_fill,g_face,z_0.7/x.jpg"
+    end
+
+    test "and is left out with any other fit, with its zoom" do
+      for fit <- @whole, {gravity, _} <- @image_gravities do
+        assert placed_url(fit, gravity, face_zoom: 0.7) == placed_url(fit, :center)
+      end
+    end
+
+    test "and with no size to crop to" do
+      for {fit, _} <- @crops, {gravity, _} <- @image_gravities do
+        assert placed_url(fit, gravity, width: nil) == placed_url(fit, :center, width: nil)
+      end
+    end
+
+    test "on the compass is written with every fit" do
+      assert placed_url(:pad, :north, height: 200) ==
+               "/demo/image/upload/w_300,h_200,c_pad,g_north,b_white/x.jpg"
+
+      assert placed_url(:contain, :north) == "/demo/image/upload/w_300,g_north/x.jpg"
+    end
+  end
+
   describe "Cloudinary :pad_extract" do
     defp pad_extract(ops \\ []) do
       URL.cloudinary(

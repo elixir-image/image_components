@@ -70,7 +70,7 @@ defmodule Image.Components.RoundTripTest do
           width <- one_of([constant(nil), integer(50..2000)]),
           height <- one_of([constant(nil), integer(50..2000)]),
           fit <- non_default_fit(provider),
-          gravity <- non_default_gravity(provider),
+          gravity <- gravity_generator(provider, fit, width || height),
           dpr <- integer(1..3),
           background <- pad_background_generator()
         ) do
@@ -138,7 +138,14 @@ defmodule Image.Components.RoundTripTest do
   defp non_default_fit(:imagekit),
     do: member_of([:pad, :scale_down, :squeeze, :outside, :extract, :pad_extract])
 
-  defp non_default_gravity(_provider) do
+  # Cloudinary takes `:auto` and `:face` only where a fit crops to a size,
+  # so the builder leaves them out of any other URL.
+  defp gravity_generator(:cloudinary, fit, size)
+       when fit not in [:cover, :crop, :extract] or is_nil(size) do
+    member_of([:north, :south, :east, :west])
+  end
+
+  defp gravity_generator(_provider, _fit, _size) do
     member_of([:auto, :face, :north, :south, :east, :west])
   end
 
