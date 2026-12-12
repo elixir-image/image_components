@@ -356,6 +356,27 @@ defmodule Image.Components.LiveCdnTest do
       end
     end
 
+    for provider <- [:cloudflare, :cloudinary, :imgix], gamma <- [0.6, 1.4] do
+      test "#{provider} raises each value to the power of 1 / #{gamma}" do
+        plain = with_effects(unquote(provider), [])
+        adjusted = with_effects(unquote(provider), [%Ops.Adjust{gamma: unquote(gamma)}])
+
+        [reversed, exact, double] =
+          for gamma <- [1 / unquote(gamma), unquote(gamma), unquote(gamma) ** 2] do
+            difference(adjusted, raised(plain, 1 / gamma))
+          end
+
+        assert exact < reversed and exact < double
+      end
+    end
+
+    defp raised(image, exponent) do
+      {:ok, unit} = Operation.linear(image, [1 / 255], [0.0])
+      {:ok, power} = Operation.math2_const(unit, :VIPS_OPERATION_MATH2_POW, [exponent])
+      {:ok, raised} = Operation.linear(power, [255.0], [0.0])
+      raised
+    end
+
     defp with_effects(provider, ops) do
       pipeline = %Pipeline{
         ops: [%Ops.Resize{width: 300} | ops],

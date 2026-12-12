@@ -277,6 +277,34 @@ defmodule Image.Components.URLTest do
 
   # The levels measured on each CDN to be as strong as `Image.blur/2` and
   # `Image.sharpen/2` by the same sigma.
+  describe "gamma per provider" do
+    test "is the multiplier on Cloudflare, a percentage on Cloudinary and reversed on imgix" do
+      for {gamma, cloudflare, cloudinary, imgix} <- [
+            {0.1, "0.1", -90, 100},
+            {0.5, "0.5", -50, 49},
+            {0.7, "0.7", -30, 23},
+            {1.4, "1.4", 40, -17},
+            {2.0, "2", 100, -33}
+          ] do
+        adjust = %Ops.Adjust{gamma: gamma}
+
+        assert effect_url(:cloudflare, adjust) == "/cdn-cgi/image/gamma=#{cloudflare}/x.jpg"
+        assert effect_url(:cloudinary, adjust) == "/demo/image/upload/e_gamma:#{cloudinary}/x.jpg"
+        assert effect_url(:imgix, adjust) == "/x.jpg?gam=#{imgix}"
+        assert effect_url(:imagekit, adjust) == "/demo/x.jpg"
+      end
+    end
+
+    test "stays in imgix's range and leaves out what is no gamma" do
+      assert effect_url(:imgix, %Ops.Adjust{gamma: 1.0e308}) == "/x.jpg?gam=-100"
+      assert effect_url(:imgix, %Ops.Adjust{gamma: 1.0e-308}) == "/x.jpg?gam=100"
+
+      for gamma <- [1, 1.0, 0, 0.0, -1.0] do
+        assert effect_url(:imgix, %Ops.Adjust{gamma: gamma}) == "/x.jpg"
+      end
+    end
+  end
+
   describe "blur / sharpen scaling per provider" do
     defp effect_url(provider, op) do
       apply(URL, provider, [%Pipeline{ops: [op], output: nil}, [source_path: "/x.jpg"]])

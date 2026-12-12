@@ -73,7 +73,9 @@ defmodule Image.Components.URL do
       convert: an IR value of `1.4` becomes `e_contrast:40` for
       Cloudinary and `con=40` for imgix. Cloudinary applies one
       `e_` effect per component, so each further one is chained:
-      `w_300,e_brightness:40/e_contrast:50`.
+      `w_300,e_brightness:40/e_contrast:50`. imgix's gamma is
+      neither centred nor the same way round, so `1.4`, which
+      lightens, is `gam=-17`.
 
     * **ImageKit** has only an unparameterised `e-contrast`
       toggle (auto-contrast). Brightness/contrast/saturation/
@@ -1817,7 +1819,23 @@ defmodule Image.Components.URL do
     |> qs_centered("bri", a.brightness)
     |> qs_centered("con", a.contrast)
     |> qs_centered("sat", a.saturation)
-    |> qs_centered("gam", a.gamma)
+    |> qs("gam", imgix_gamma(a.gamma))
+  end
+
+  # imgix's `gam` runs the other way to a gamma, a higher one darkening,
+  # and is no percentage: measured on its demo images, `gam=N` raises each
+  # value to the power `(1 + N / 100) ** 1.75`, where a gamma of `g` raises
+  # it to `1 / g`.
+  defp imgix_gamma(gamma) when is_number(gamma) and gamma > 0 and gamma != 1 do
+    level = round((:math.pow(gamma, -1 / 1.75) - 1) * 100)
+
+    level
+    |> max(-100)
+    |> min(100)
+  end
+
+  defp imgix_gamma(_gamma) do
+    nil
   end
 
   defp qs_centered(acc, _key, value) when value == 1.0, do: acc

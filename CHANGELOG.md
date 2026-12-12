@@ -34,6 +34,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `URL.imgix/2` writes a gamma on imgix's own scale, which is reversed: `gamma={1.4}` is `gam=-17` and lightens, as on the other CDNs, where `gam=40` darkened.
+
 * `format={:auto}` is written as Cloudflare `format=auto`, Cloudinary `f_auto` and ImageKit `f-auto`; it was left out, so Cloudflare and Cloudinary never negotiated AVIF or WebP.
 
 * `blur` and `sharpen` are about as strong on every CDN: sharpen was 10 times too strong on Cloudflare (above `1.0` an error) and weaker on Cloudinary, imgix's blur was 10 times too strong, and ImageKit's sharpen weakened above `1.0`.
