@@ -1496,8 +1496,11 @@ defmodule Image.Components.URL do
 
   defp cloudinary_vignette(_), do: []
 
-  defp cloudinary_rotate(%Ops.Rotate{angle: angle}) do
-    cl_opt([], "a", rotation(angle))
+  # Cloudinary's degrees are whole. A `.` separates turns made one after the
+  # other, so `a_22.5` turns by 22 and then by 5.
+  defp cloudinary_rotate(%Ops.Rotate{angle: angle}) when is_number(angle) do
+    degrees = rotation(angle) || 0
+    cl_opt([], "a", rotation(round(degrees)))
   end
 
   defp cloudinary_rotate(_rotate) do

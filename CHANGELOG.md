@@ -34,6 +34,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `URL.cloudinary/2` writes a rotation in whole degrees, `rotate={22.5}` as `a_23`, since Cloudinary reads `a_22.5` as a turn of 22 degrees and then one of 5.
+
 * The components render any attribute value: a number too large for a float, a list such as `[400 | 800]`, a `host` that is not text and an unknown `provider`, which shows `src` as given, all raised.
 
 * Every `widths` row shows what `src` shows with the `:extract`, `:pad_unscaled` and `:pad_extract` fits and a gravity in pixels, and a `:scale_up` row has its stated width.

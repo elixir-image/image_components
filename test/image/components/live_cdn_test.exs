@@ -364,6 +364,14 @@ defmodule Image.Components.LiveCdnTest do
   # (imgix zooms to fill the same box), so the check is that it differs
   # from the unrotated one.
   describe "rotate and background" do
+    # The box around a 3:2 image turned by 22.5 degrees is 1.18 times as wide
+    # as it is high, and 1.14 times when turned by 27, as `a_22.5` is.
+    test "Cloudinary turns by the nearest whole degree" do
+      pipeline = Image.Components.build_pipeline(%{rotate: 22.5})
+      assert {:ok, image, _} = fetch_image(demo_url(:cloudinary, pipeline))
+      assert_in_delta Image.width(image) / Image.height(image), 1.18, 0.015
+    end
+
     for provider <- [:cloudinary, :imgix, :imagekit] do
       test "#{provider} renders a 45 degree rotation" do
         plain = Image.Components.build_pipeline(%{width: 200, format: :png})

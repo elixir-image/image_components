@@ -776,6 +776,45 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "a rotation by part of a degree" do
+    test "is written in whole degrees on Cloudinary, whose `.` separates turns" do
+      for {angle, options} <- [
+            {22.5, "a_23/"},
+            {22.4, "a_22/"},
+            {-22.5, "a_338/"},
+            {45.0, "a_45/"},
+            {382.5, "a_23/"},
+            {0.4, ""},
+            {359.7, ""},
+            {-0.2, ""}
+          ] do
+        pipeline = %Pipeline{ops: [%Ops.Rotate{angle: angle}], output: nil}
+
+        assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
+                 "/demo/image/upload/#{options}x.jpg"
+      end
+    end
+
+    test "after the resize has a stage of its own only when it turns" do
+      for {angle, options} <- [{22.5, "w_300/a_23"}, {0.4, "w_300"}] do
+        ops = [%Ops.Resize{width: 300}, %Ops.Rotate{angle: angle}]
+
+        assert URL.cloudinary(%Pipeline{ops: ops, output: nil}, source_path: "/x.jpg") ==
+                 "/demo/image/upload/#{options}/x.jpg"
+      end
+    end
+
+    test "is written as it is on the others" do
+      pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 22.5}], output: nil}
+
+      assert URL.imgix(pipeline, source_path: "/x.jpg") == "/x.jpg?rot=337.5"
+      assert URL.imagekit(pipeline, source_path: "/x.jpg") == "/demo/tr:rt-22.5/x.jpg"
+
+      assert URL.iiif(pipeline, source_path: "/x.jpg") ==
+               "/iiif/3/x.jpg/full/max/22.5/default.jpg"
+    end
+  end
+
   describe "a rotation after the resize" do
     setup do
       resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west}

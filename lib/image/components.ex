@@ -252,7 +252,7 @@ defmodule Image.Components do
 
   * `tint` — colour as a hex string (`"#aabbcc"` or `"aabbcc"`) or an `[r, g, b]` integer list. Only imgix's `monochrome=` carries this; other providers drop it. Optional.
 
-  * `rotate` — clockwise rotation in degrees, any number, normalised to `0...360`. The rotation comes before the resize, so `width` and `height` are those of the rotated image. Cloudinary, imgix, ImageKit and IIIF take any angle; Cloudflare takes only `90`, `180` and `270` and drops any other. imgix keeps the frame and zooms the rotated image to fill it, even for a quarter turn. Optional.
+  * `rotate` — clockwise rotation in degrees, any number, normalised to `0...360`. The rotation comes before the resize, so `width` and `height` are those of the rotated image. imgix, ImageKit and IIIF take any angle; Cloudinary takes whole degrees, so `22.5` is written as `23`; Cloudflare takes only `90`, `180` and `270` and drops any other. imgix keeps the frame and zooms the rotated image to fill it, even for a quarter turn. Optional.
 
   * `trim` — `true` trims a uniform border, by the colour the CDN detects: Cloudflare `trim=border`, Cloudinary `e_trim:4`, imgix `trim=auto` and ImageKit `t-true`, each at the same tolerance. IIIF drops it. Optional.
 

@@ -397,6 +397,15 @@ defmodule Image.Components.RoundTripTest do
       end
     end
 
+    for {provider, angle} <- [cloudinary: 23, imgix: 22.5, imagekit: 22.5] do
+      test "#{provider} round-trips a 22.5 degree rotation as #{angle}" do
+        pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 22.5}]}
+
+        assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
+        assert find_op(parsed, Ops.Rotate).angle == unquote(angle)
+      end
+    end
+
     # Cloudinary and ImageKit write a rotation after the resize in a
     # stage of its own, which image_plug reads back as a stage, and one
     # before it in the resize's stage.
