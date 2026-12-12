@@ -295,16 +295,18 @@ defmodule Image.Components.LiveCdnTest do
   end
 
   # Each CDN's blur is nearer a Gaussian blur of the same image by the
-  # requested sigma than one by half or twice that.
-  describe "blur" do
-    for provider <- [:cloudinary, :imagekit], sigma <- [2.0, 5.0] do
+  # requested sigma than one by half or twice that, and its sharpen changes
+  # the image as much as `Image.sharpen/2` by a sigma nearer the requested
+  # one than those.
+  describe "effect strength" do
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit], sigma <- [2.0, 5.0] do
       test "#{provider} blurs by a sigma of #{sigma}" do
-        sharp = blurred(unquote(provider), [])
-        blurred = blurred(unquote(provider), [%Ops.Blur{sigma: unquote(sigma)}])
+        plain = with_effects(unquote(provider), [])
+        blurred = with_effects(unquote(provider), [%Ops.Blur{sigma: unquote(sigma)}])
 
         [half, exact, double] =
           for scale <- [0.5, 1.0, 2.0] do
-            {:ok, expected} = Image.blur(sharp, sigma: unquote(sigma) * scale)
+            {:ok, expected} = Image.blur(plain, sigma: unquote(sigma) * scale)
             difference(blurred, expected)
           end
 
@@ -312,7 +314,30 @@ defmodule Image.Components.LiveCdnTest do
       end
     end
 
-    defp blurred(provider, ops) do
+    # Cloudflare's sharpen grows faster than `Image.sharpen/2` above 1.
+    for {provider, sigmas} <- [
+          cloudflare: [1.0],
+          cloudinary: [1.0, 2.0],
+          imgix: [1.0, 2.0],
+          imagekit: [1.0, 2.0]
+        ],
+        sigma <- sigmas do
+      test "#{provider} sharpens by a sigma of #{sigma}" do
+        plain = with_effects(unquote(provider), [])
+        sharpened = with_effects(unquote(provider), [%Ops.Sharpen{sigma: unquote(sigma)}])
+        change = difference(sharpened, plain)
+
+        [half, double] =
+          for scale <- [0.5, 2.0] do
+            {:ok, expected} = Image.sharpen(plain, sigma: unquote(sigma) * scale)
+            difference(expected, plain)
+          end
+
+        assert change > half and change < double
+      end
+    end
+
+    defp with_effects(provider, ops) do
       pipeline = %Pipeline{
         ops: [%Ops.Resize{width: 300} | ops],
         output: %Ops.Format{type: :jpeg, quality: 100}

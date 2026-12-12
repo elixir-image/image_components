@@ -222,41 +222,62 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  # The levels measured on each CDN to be as strong as `Image.blur/2` and
+  # `Image.sharpen/2` by the same sigma.
   describe "blur / sharpen scaling per provider" do
-    test "Cloudflare: blur sigma 5.0 → blur=10 (×2)" do
-      pipeline = %Pipeline{ops: [%Ops.Blur{sigma: 5.0}], output: nil}
-      assert URL.cloudflare(pipeline, source_path: "/x.jpg") =~ "blur=10"
+    defp effect_url(provider, op) do
+      apply(URL, provider, [%Pipeline{ops: [op], output: nil}, [source_path: "/x.jpg"]])
     end
 
-    test "Cloudinary: blur sigma 5.0 → e_blur:500 (×100)" do
-      pipeline = %Pipeline{ops: [%Ops.Blur{sigma: 5.0}], output: nil}
-      assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "e_blur:500"
-    end
-
-    test "imgix: blur sigma 5.0 → blur=500 (×100)" do
-      pipeline = %Pipeline{ops: [%Ops.Blur{sigma: 5.0}], output: nil}
-      assert URL.imgix(pipeline, source_path: "/x.jpg") =~ "blur=500"
-    end
-
-    test "ImageKit: blur is bl-N, an integer from 1 to 100" do
-      for {sigma, radius} <- [
-            {0.1, 1},
-            {1.0, 1},
-            {2.0, 2},
-            {5.0, 6},
-            {8.5, 10},
-            {85.0, 100},
-            {500.0, 100},
-            {1.0e308, 100}
+    test "blur is each provider's level for the sigma, within its range" do
+      for {sigma, cloudflare, cloudinary, imgix, imagekit} <- [
+            {0.1, 1, 10, 1, 1},
+            {1.0, 2, 100, 10, 1},
+            {2.0, 4, 200, 20, 2},
+            {5.0, 10, 500, 50, 6},
+            {8.5, 17, 850, 85, 10},
+            {85.0, 170, 2000, 850, 100},
+            {1.0e308, 250, 2000, 2000, 100}
           ] do
-        pipeline = %Pipeline{ops: [%Ops.Blur{sigma: sigma}], output: nil}
-        assert URL.imagekit(pipeline, source_path: "/x.jpg") == "/demo/tr:bl-#{radius}/x.jpg"
+        blur = %Ops.Blur{sigma: sigma}
+
+        assert effect_url(:cloudflare, blur) == "/cdn-cgi/image/blur=#{cloudflare}/x.jpg"
+        assert effect_url(:cloudinary, blur) == "/demo/image/upload/e_blur:#{cloudinary}/x.jpg"
+        assert effect_url(:imgix, blur) == "/x.jpg?blur=#{imgix}"
+        assert effect_url(:imagekit, blur) == "/demo/tr:bl-#{imagekit}/x.jpg"
       end
     end
 
-    test "ImageKit: no blur is written for a sigma of 0" do
-      pipeline = %Pipeline{ops: [%Ops.Blur{sigma: 0}], output: nil}
-      assert URL.imagekit(pipeline, source_path: "/x.jpg") == "/demo/x.jpg"
+    test "sharpen is each provider's level for the sigma, within its range" do
+      for {sigma, cloudflare, cloudinary, imgix, imagekit} <- [
+            {0.5, "0.5", 50, 10, "sharpen"},
+            {0.75, "0.75", 75, 15, "sharpen-1"},
+            {1.0, "1", 100, 20, "sharpen-1"},
+            {1.1, "1.1", 110, 22, "sharpen-1"},
+            {1.5, "1.5", 150, 30, "sharpen-2"},
+            {5.0, "5", 500, 100, "sharpen-5"},
+            {10.0, "10", 1000, 100, "sharpen-10"},
+            {1.0e308, "10", 2000, 100, "sharpen-10"}
+          ] do
+        sharpen = %Ops.Sharpen{sigma: sigma}
+
+        assert effect_url(:cloudflare, sharpen) == "/cdn-cgi/image/sharpen=#{cloudflare}/x.jpg"
+
+        assert effect_url(:cloudinary, sharpen) ==
+                 "/demo/image/upload/e_sharpen:#{cloudinary}/x.jpg"
+
+        assert effect_url(:imgix, sharpen) == "/x.jpg?sharp=#{imgix}"
+        assert effect_url(:imagekit, sharpen) == "/demo/tr:e-#{imagekit}/x.jpg"
+      end
+    end
+
+    test "a sigma of 0 writes nothing" do
+      for op <- [%Ops.Blur{sigma: 0}, %Ops.Sharpen{sigma: 0.0}] do
+        assert effect_url(:cloudflare, op) == "/cdn-cgi/image/format=auto/x.jpg"
+        assert effect_url(:cloudinary, op) == "/demo/image/upload/x.jpg"
+        assert effect_url(:imgix, op) == "/x.jpg"
+        assert effect_url(:imagekit, op) == "/demo/x.jpg"
+      end
     end
   end
 
@@ -770,7 +791,7 @@ defmodule Image.Components.URLTest do
                vignette: 0.5
              }) ==
                "/demo/image/upload/w_300,e_brightness:40,a_90,f_webp,q_50/e_contrast:50" <>
-                 "/e_saturation:-50/e_gamma:20/e_blur:200/e_sharpen:10/e_vignette:50/x.jpg"
+                 "/e_saturation:-50/e_gamma:20/e_blur:200/e_sharpen:100/e_vignette:50/x.jpg"
     end
 
     test "a trim is a component before the resize" do
@@ -797,7 +818,7 @@ defmodule Image.Components.URLTest do
 
       assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
                "/demo/image/upload/w_300,e_brightness:40/e_contrast:50" <>
-                 "/w_100,e_blur:100/e_sharpen:10/x.jpg"
+                 "/w_100,e_blur:100/e_sharpen:100/x.jpg"
     end
 
     test "never write two e_ options in a component" do

@@ -89,6 +89,14 @@ defmodule Image.Components.URL do
       silently dropped. See `guides/iiif_conformance.md` in
       `image_plug`.
 
+  A blur or sharpen is a sigma, written on each provider's own scale so
+  that it is about as strong on each: `blur: 5.0` and `sharpen: 1.5` are
+  Cloudflare's `blur=10` and `sharpen=1.5`, Cloudinary's `e_blur:500` and
+  `e_sharpen:150`, imgix's `blur=50` and `sharp=30`, and ImageKit's
+  `bl-6` and `e-sharpen-2`, whose steps are whole. Each stops at the
+  provider's limit, a sigma of 5 for imgix's sharpen and 10 for
+  Cloudflare's and ImageKit's.
+
   Gravity differs too. **Cloudflare** has no corner names, so the
   four corner gravities are written as the focal point at that
   corner (`gravity=1x0` for `:north_east`). Each finer gravity is
@@ -233,10 +241,8 @@ defmodule Image.Components.URL do
   # and is a plain pad on the providers that write it as their nearest.
   @pad_fits [:pad, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend]
 
-  # The Gaussian sigma of one unit of ImageKit's `bl-`, measured on its
-  # public demo: `bl-N` matches a blur of sigma `0.85 * N`, in the pixels
-  # of the resized image, for every `N` from 1 to 30.
-  @imagekit_blur_sigma 0.85
+  # ImageKit's `bl-N` is a Gaussian blur of sigma `0.85 * N`. See `level/3`.
+  @imagekit_blur_scale 1 / 0.85
 
   # The reserved characters a source's path or query carries as they are,
   # and the `%` of an escape. See `percent_encode/1`.
@@ -1060,19 +1066,22 @@ defmodule Image.Components.URL do
   end
 
   defp cloudflare_blur_sharpen(pipeline) do
-    blur =
-      case find_op(pipeline, Ops.Blur) do
-        %Ops.Blur{sigma: s} when s > 0 -> opt([], "blur", round(s * 2))
-        _ -> []
-      end
+    blur = level(find_op(pipeline, Ops.Blur), 2, 250)
 
-    sharpen =
-      case find_op(pipeline, Ops.Sharpen) do
-        %Ops.Sharpen{sigma: s} when s > 0 -> opt([], "sharpen", round(s * 10))
-        _ -> []
-      end
+    []
+    |> opt("blur", blur)
+    |> opt("sharpen", cloudflare_sharpen(find_op(pipeline, Ops.Sharpen)))
+  end
 
-    blur ++ sharpen
+  # `sharpen=` is the sigma itself, a decimal up to 10.
+  defp cloudflare_sharpen(%Ops.Sharpen{sigma: sigma}) when is_number(sigma) and sigma > 0 do
+    sigma
+    |> min(10)
+    |> format_multiplier()
+  end
+
+  defp cloudflare_sharpen(_sharpen) do
+    nil
   end
 
   # Cloudflare documents only quarter turns.
@@ -1153,6 +1162,19 @@ defmodule Image.Components.URL do
   end
 
   # ─── generic opt helpers ──────────────────────────────────────────
+
+  # A blur's or sharpen's sigma on a provider's own scale, an integer from
+  # 1 to `maximum`; `nil` for none. The scales were measured on each CDN's
+  # public demo images against `Image.blur/2` and `Image.sharpen/2` by the
+  # same sigma, at several strengths.
+  defp level(%{sigma: sigma}, scale, maximum) when is_number(sigma) and sigma > 0 do
+    level = round(min(sigma, maximum / scale) * scale)
+    max(level, 1)
+  end
+
+  defp level(_op, _scale, _maximum) do
+    nil
+  end
 
   # A colour given as `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, as six
   # or eight lowercase hex digits with no `#`; anything else is `nil`,
@@ -1624,19 +1646,18 @@ defmodule Image.Components.URL do
   end
 
   defp cloudinary_blur_sharpen(pipeline) do
-    blur =
-      case find_op(pipeline, Ops.Blur) do
-        %Ops.Blur{sigma: s} when s > 0 -> ["e_blur:#{round(s * 100)}"]
-        _ -> []
-      end
+    blur = level(find_op(pipeline, Ops.Blur), 100, 2000)
+    sharpen = level(find_op(pipeline, Ops.Sharpen), 100, 2000)
 
-    sharpen =
-      case find_op(pipeline, Ops.Sharpen) do
-        %Ops.Sharpen{sigma: s} when s > 0 -> ["e_sharpen:#{round(s * 10)}"]
-        _ -> []
-      end
+    cloudinary_effect("blur", blur) ++ cloudinary_effect("sharpen", sharpen)
+  end
 
-    blur ++ sharpen
+  defp cloudinary_effect(_name, nil) do
+    []
+  end
+
+  defp cloudinary_effect(name, level) do
+    ["e_#{name}:#{level}"]
   end
 
   defp cl_opt(acc, _key, nil), do: acc
@@ -1793,19 +1814,9 @@ defmodule Image.Components.URL do
   defp qs_centered(acc, key, value), do: qs(acc, key, round((value - 1.0) * 100))
 
   defp imgix_blur_sharpen(pipeline) do
-    blur =
-      case find_op(pipeline, Ops.Blur) do
-        %Ops.Blur{sigma: s} when s > 0 -> qs([], "blur", round(s * 100))
-        _ -> []
-      end
-
-    sharpen =
-      case find_op(pipeline, Ops.Sharpen) do
-        %Ops.Sharpen{sigma: s} when s > 0 -> qs([], "sharp", round(s * 10))
-        _ -> []
-      end
-
-    blur ++ sharpen
+    []
+    |> qs("blur", level(find_op(pipeline, Ops.Blur), 10, 2000))
+    |> qs("sharp", level(find_op(pipeline, Ops.Sharpen), 20, 100))
   end
 
   # imgix's `orient` replaces the EXIF orientation the image is turned
@@ -2041,26 +2052,23 @@ defmodule Image.Components.URL do
   defp imagekit_format_atom(_), do: nil
 
   defp imagekit_blur_sharpen(pipeline) do
-    blur = imagekit_blur(find_op(pipeline, Ops.Blur))
-
-    sharpen =
-      case find_op(pipeline, Ops.Sharpen) do
-        %Ops.Sharpen{sigma: s} when s > 0 -> ["e-sharpen-#{round(s * 10)}"]
-        _ -> []
-      end
-
-    blur ++ sharpen
-  end
-
-  # `bl-` is an integer from 1 to 100, so the weakest blur is written as
-  # 1 and the strongest as 100.
-  defp imagekit_blur(%Ops.Blur{sigma: sigma}) when sigma > 0 do
-    radius = round(min(sigma / @imagekit_blur_sigma, 100))
-    ["bl-#{max(radius, 1)}"]
-  end
-
-  defp imagekit_blur(_blur) do
     []
+    |> ik_opt("bl", level(find_op(pipeline, Ops.Blur), @imagekit_blur_scale, 100))
+    |> ik_opt("e", imagekit_sharpen(find_op(pipeline, Ops.Sharpen)))
+  end
+
+  # `e-sharpen-N` is an integer from 1 to 10, the sigma itself. A higher
+  # one, or none, is ImageKit's default, which sharpens less than 1 does
+  # and so is the nearest to a sigma below it.
+  defp imagekit_sharpen(%Ops.Sharpen{sigma: sigma}) when sigma > 0 and sigma < 0.75 do
+    "sharpen"
+  end
+
+  defp imagekit_sharpen(sharpen) do
+    case level(sharpen, 1, 10) do
+      nil -> nil
+      level -> "sharpen-#{level}"
+    end
   end
 
   defp imagekit_rotate(%Ops.Rotate{angle: angle}) do

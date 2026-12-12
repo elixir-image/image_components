@@ -32,6 +32,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `blur` and `sharpen` are about as strong on every CDN: sharpen was 10 times too strong on Cloudflare (above `1.0` an error) and weaker on Cloudinary, imgix's blur was 10 times too strong, and ImageKit's sharpen weakened above `1.0`.
+
 * `URL.imagekit/2` writes a blur as `bl-N`, scaled to the requested sigma, in place of `e-blur-`, which ImageKit ignored.
 
 * `URL.cloudinary/2` writes each `e_` effect after the first in a component of its own, since Cloudinary applies only the last in a component, and a trim in one before the resize.

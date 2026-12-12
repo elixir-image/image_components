@@ -205,7 +205,9 @@ defmodule Image.Components do
 
   * `quality` — `1..100`. Optional.
 
-  * `blur`, `sharpen` — sigma (float ≥ 0). Optional.
+  * `blur`, `sharpen` — sigma (float ≥ 0), written on each CDN's own
+    scale so that it is about as strong on each; `1.0` is the usual sharpen
+    for an image scaled down. Optional.
 
   * `brightness`, `contrast`, `saturation`, `gamma` — multipliers where `1.0` means no change. Optional.
 
