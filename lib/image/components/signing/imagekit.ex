@@ -8,13 +8,21 @@ defmodule Image.Components.Signing.ImageKit do
   directly by the expiry in unix seconds. It is appended as `ik-s=<hex>`,
   after `ik-t=<expiry>`. A URL that does not expire is signed with the
   expiry `9999999999`, as ImageKit's own SDKs do, and has no `ik-t`.
+
+  An expiry is always written with 10 digits. Nothing separates it from
+  the URL in what is signed, so with fewer a digit could be moved from
+  the end of a signed URL to the front of its expiry, which would extend
+  it without the key.
+
   """
 
   @signature_param "ik-s"
   @expiry_param "ik-t"
 
-  # The expiry ImageKit assumes for a signed URL with no `ik-t`.
+  # The expiry ImageKit assumes for a signed URL with no `ik-t`, which is
+  # also the last one with 10 digits.
   @no_expiry 9_999_999_999
+  @expiry_digits 10
 
   @doc """
   Signs `path_with_query` with the first key in `keys`.
@@ -31,7 +39,8 @@ defmodule Image.Components.Signing.ImageKit do
 
   * `:expires_at` — `DateTime` or unix-seconds. Adds an
     `ik-t=<unix>` parameter; ImageKit refuses the URL after that
-    time.
+    time. It is written with 10 digits: a time before September 2001
+    has leading zeros, and one after `9999999999` is written as that.
 
   * `:endpoint` — the path of the URL endpoint, which is not signed,
     such as `"/demo"` for `https://ik.imagekit.io/demo`, or `""` for
@@ -70,12 +79,22 @@ defmodule Image.Components.Signing.ImageKit do
     |> append_query("#{@signature_param}=#{signature}")
   end
 
-  defp expiry(%DateTime{} = expires_at) do
-    DateTime.to_unix(expires_at)
+  defp expiry(nil) do
+    nil
   end
 
-  defp expiry(expires_at) when is_integer(expires_at) or is_nil(expires_at) do
+  defp expiry(%DateTime{} = expires_at) do
     expires_at
+    |> DateTime.to_unix()
+    |> expiry()
+  end
+
+  defp expiry(expires_at) when is_integer(expires_at) do
+    expires_at
+    |> max(0)
+    |> min(@no_expiry)
+    |> Integer.to_string()
+    |> String.pad_leading(@expiry_digits, "0")
   end
 
   # An endpoint that does not lead the path is not the one it was built

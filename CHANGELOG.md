@@ -92,6 +92,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.imgix/2` writes an absolute source as an escaped Web Proxy path, and `Image.Components.Signing.Cloudinary` leaves a query and a version out of what it signs and finds the delivery type under any `host` path.
 
+* An ImageKit `sign_expires_at` is always written with 10 digits, so that a digit of a signed URL cannot be moved into its expiry to extend it.
+
 * `URL.imgix/2` writes a pad with `fill=solid&fill-color=` (white by default), without which imgix does not pad, and `URL.cloudinary/2` writes `b_white` for a pad with no colour, where Cloudinary pads with transparency.
 
 * The resize's own padding colour (`Ops.Resize` `:background`) is written on each CDN, and a colour with alpha is written as Cloudflare `rgba()`, imgix `AARRGGBB` and ImageKit `RRGGBBnn` (an opacity percentage).

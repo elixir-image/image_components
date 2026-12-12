@@ -45,6 +45,29 @@ defmodule Image.Components.Signing.ImageKitTest do
                ImageKit.sign("/demo/cat.jpg?v=1", ["k"], expires_at: 1_900_000_000)
     end
 
+    test "an expiry always has 10 digits, so none can be moved from the URL into it" do
+      for {expires_at, written} <- [
+            {-5, "0000000000"},
+            {0, "0000000000"},
+            {1000, "0000001000"},
+            {~U[1970-01-01 00:00:10Z], "0000000010"},
+            {999_999_999, "0999999999"},
+            {1_000_000_000, "1000000000"},
+            {9_999_999_999, "9999999999"},
+            {10_000_000_000, "9999999999"},
+            {~U[2300-01-01 00:00:00Z], "9999999999"},
+            {10 ** 400, "9999999999"}
+          ] do
+        signature =
+          :hmac
+          |> :crypto.mac(:sha, "k", "cat1.jpg?v=1" <> written)
+          |> Base.encode16(case: :lower)
+
+        assert ImageKit.sign("/demo/cat1.jpg?v=1", ["k"], expires_at: expires_at) ==
+                 "/demo/cat1.jpg?v=1&ik-t=#{written}&ik-s=#{signature}"
+      end
+    end
+
     test "the endpoint is not signed, however long it is" do
       [signature] = signature(ImageKit.sign("/demo/tr:w-200/cat.jpg", ["k"]))
 
