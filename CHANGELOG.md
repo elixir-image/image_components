@@ -40,7 +40,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.imgix/2` writes a pad with `fill=solid&fill-color=` (white by default), without which imgix does not pad, and `URL.cloudinary/2` writes `b_white` for a pad with no colour, where Cloudinary pads with transparency.
 
-* The resize's own padding colour (`Ops.Resize` `:background`) is written on each CDN, and a colour with alpha is written as imgix `AARRGGBB` and ImageKit `RRGGBBnn` (an opacity percentage).
+* The resize's own padding colour (`Ops.Resize` `:background`) is written on each CDN, and a colour with alpha is written as Cloudflare `rgba()`, imgix `AARRGGBB` and ImageKit `RRGGBBnn` (an opacity percentage).
 
 * A rotation after the resize (`Ops.Rotate` with `before_resize: false`) is written in a later stage on Cloudinary and ImageKit, and as the turn before a resize to the turned box on Cloudflare; before, those CDNs rotated it first.
 

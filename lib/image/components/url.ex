@@ -137,8 +137,9 @@ defmodule Image.Components.URL do
   transparency by default, so a pad with no colour is written
   `b_white`. Cloudflare (`background=`) and ImageKit (`bg-`) pad in
   white without one. A colour with alpha is written in each provider's
-  form: `#RRGGBBAA` for Cloudflare and Cloudinary, `AARRGGBB` for
-  imgix, and `RRGGBBnn` for ImageKit, where `nn` is a percentage.
+  form: `rgba(R,G,B,A)` for Cloudflare, `RRGGBBAA` for Cloudinary,
+  `AARRGGBB` for imgix, and `RRGGBBnn` for ImageKit, where `nn` is a
+  percentage.
 
   ## Examples
 
@@ -1118,8 +1119,19 @@ defmodule Image.Components.URL do
     "%23" <> rgb
   end
 
+  # Cloudflare rejects eight hex digits. The commas are escaped, since a
+  # comma divides its options.
   defp cloudflare_color({:hex, rgb, alpha}) do
-    "%23" <> rgb <> two_hex_digits(alpha)
+    <<red::binary-size(2), green::binary-size(2), blue::binary-size(2)>> = rgb
+    channels = Enum.map([red, green, blue], &String.to_integer(&1, 16))
+    opacity = :erlang.float_to_binary(alpha / 255, [:compact, decimals: 3])
+
+    "rgba(#{Enum.join(channels ++ [opacity], "%2C")})"
+  end
+
+  # The one CSS colour name Cloudflare does not know.
+  defp cloudflare_color({:name, "rebeccapurple"}) do
+    "%23663399"
   end
 
   defp cloudflare_color({:name, name}) do

@@ -641,8 +641,28 @@ defmodule Image.Components.URLTest do
 
       assert URL.imgix(pipeline, source_path: "/x.jpg") =~ "fill=solid&fill-color=80ff0000"
       assert URL.cloudinary(pipeline, source_path: "/x.jpg") =~ "b_rgb:ff000080"
-      assert URL.cloudflare(pipeline, source_path: "/x.jpg") =~ "background=%23ff000080"
+
+      assert URL.cloudflare(pipeline, source_path: "/x.jpg") =~
+               "background=rgba(255%2C0%2C0%2C0.502)/"
+
       assert URL.imagekit(pipeline, source_path: "/x.jpg") =~ "bg-FF000050"
+    end
+
+    test "is a form Cloudflare reads, which rejects eight hex digits" do
+      for {color, written} <- [
+            {"#ff0000", "%23ff0000"},
+            {"#FF0000FF", "%23ff0000"},
+            {"#f008", "rgba(255%2C0%2C0%2C0.533)"},
+            {"#01020301", "rgba(1%2C2%2C3%2C0.004)"},
+            {"#01020300", "rgba(1%2C2%2C3%2C0.0)"},
+            {"#010203fe", "rgba(1%2C2%2C3%2C0.996)"},
+            {"tomato", "tomato"},
+            {"rebeccapurple", "%23663399"}
+          ],
+          pipeline <- [pad(color), %Pipeline{ops: [%Ops.Background{color: color}]}] do
+        url = URL.cloudflare(pipeline, source_path: "/x.jpg")
+        assert String.ends_with?(url, "background=#{written}/x.jpg")
+      end
     end
 
     test "is transparent in each provider's form" do

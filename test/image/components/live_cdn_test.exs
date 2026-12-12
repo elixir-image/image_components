@@ -6,6 +6,8 @@ defmodule Image.Components.LiveCdnTest do
     * Cloudinary `res.cloudinary.com/demo/...`
     * imgix `assets.imgix.net/...`
     * ImageKit `ik.imagekit.io/demo/...`
+    * Cloudflare `developers.cloudflare.com/cdn-cgi/image/...`, its
+      documentation site, which serves its own images resized
 
   Each test builds a URL via `Image.Components.URL.<provider>/2`
   pointed at the demo host, fetches it, and asserts:
@@ -16,15 +18,9 @@ defmodule Image.Components.LiveCdnTest do
     * The response body decodes via `Image.from_binary/1`
     * The decoded dimensions roughly match what we asked for
 
-  This is the highest-confidence test we can run for those three
-  CDNs without a paid account — it's the real edge service
-  rendering our URLs.
-
-  **Cloudflare Images is not covered** because Cloudflare doesn't
-  publish a public demo account hash. See `cross_sdk_test.exs`
-  for cross-validation against the official SDKs (also no
-  Cloudflare coverage there for the same reason — Cloudflare
-  doesn't ship a first-party URL builder).
+  This is the highest-confidence test we can run for those CDNs
+  without a paid account — it's the real edge service rendering
+  our URLs.
 
   Tagged `:live_cdn`; **excluded by default** because each test
   hits the public Internet. Run with:
@@ -306,7 +302,7 @@ defmodule Image.Components.LiveCdnTest do
   describe "a query on the source" do
     @resize %Pipeline{ops: [%Ops.Resize{width: 100}], output: nil}
 
-    for provider <- [:cloudinary, :imgix, :imagekit] do
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "#{provider} resizes a source with a query" do
         [url, query] =
           unquote(provider)
@@ -321,7 +317,7 @@ defmodule Image.Components.LiveCdnTest do
   end
 
   describe "padding colour" do
-    for provider <- [:cloudinary, :imgix, :imagekit] do
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "#{provider} pads in white when no colour is given" do
         pipeline =
           Image.Components.build_pipeline(%{width: 300, height: 60, fit: :pad, format: :png})
@@ -335,7 +331,7 @@ defmodule Image.Components.LiveCdnTest do
       end
     end
 
-    for provider <- [:cloudinary, :imgix, :imagekit] do
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "#{provider} pads with a half-transparent colour" do
         pipeline = %Pipeline{
           ops: [%Ops.Resize{width: 300, height: 60, fit: :pad, background: "#ff000080"}],
@@ -567,6 +563,13 @@ defmodule Image.Components.LiveCdnTest do
   end
 
   defp demo_url(provider, pipeline, query \\ "")
+
+  defp demo_url(:cloudflare, pipeline, query) do
+    URL.cloudflare(pipeline,
+      source_path: "/core-services-preview.png" <> query,
+      host: "https://developers.cloudflare.com"
+    )
+  end
 
   defp demo_url(:cloudinary, pipeline, query) do
     URL.cloudinary(pipeline,
