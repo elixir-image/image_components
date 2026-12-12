@@ -539,7 +539,13 @@ defmodule Image.Components.URL do
     fmt_default = Keyword.get(options, :iiif_format, :jpeg)
 
     region = iiif_region(find_op(pipeline, Ops.Crop))
-    size = iiif_size(iiif_rotated_resize(pipeline))
+
+    size =
+      pipeline
+      |> iiif_rotated_resize()
+      |> iiif_device_pixels()
+      |> iiif_size()
+
     rotation = iiif_rotation(find_op(pipeline, Ops.Rotate))
     quality = iiif_quality(pipeline)
     format = iiif_format_extension(pipeline.output, fmt_default)
@@ -1116,7 +1122,9 @@ defmodule Image.Components.URL do
   defp cloudflare_format_atom(:png), do: "png"
   defp cloudflare_format_atom(:webp), do: "webp"
   defp cloudflare_format_atom(:avif), do: "avif"
-  defp cloudflare_format_atom(other), do: to_string(other)
+  defp cloudflare_format_atom(:json), do: "json"
+  # Any other is an error on Cloudflare.
+  defp cloudflare_format_atom(_), do: nil
 
   defp cloudflare_adjust(nil), do: []
 
@@ -2390,6 +2398,23 @@ defmodule Image.Components.URL do
 
   defp quarter_turn_before_resize?(_resize, _rotate) do
     false
+  end
+
+  # IIIF has no device-pixel ratio, so the size is written in device pixels.
+  defp iiif_device_pixels(%Ops.Resize{dpr: dpr} = resize) when is_integer(dpr) and dpr > 1 do
+    %{resize | width: times(resize.width, dpr), height: times(resize.height, dpr)}
+  end
+
+  defp iiif_device_pixels(resize) do
+    resize
+  end
+
+  defp times(nil, _factor) do
+    nil
+  end
+
+  defp times(dimension, factor) do
+    dimension * factor
   end
 
   defp iiif_size(nil), do: "max"

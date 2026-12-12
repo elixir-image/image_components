@@ -102,6 +102,33 @@ defmodule Image.Components.IIIFTest do
       end
     end
 
+    test "dpr → the size in device pixels" do
+      for {fields, size} <- [
+            {%{width: 400, dpr: 2}, "^800,"},
+            {%{height: 300, dpr: 3}, "^,900"},
+            {%{width: 400, height: 300, dpr: 2}, "^!800,600"},
+            {%{width: 400, height: 300, dpr: 2, fit: :squeeze}, "^800,600"},
+            {%{width: 400, dpr: 2, fit: :scale_down}, "800,"},
+            {%{width: 400, dpr: 1}, "^400,"},
+            {%{width: 400, dpr: nil}, "^400,"},
+            {%{width: 400, dpr: 2, fit: :pad_extract}, "max"},
+            {%{dpr: 2}, "max"}
+          ] do
+        pipeline = %Pipeline{ops: [struct!(Ops.Resize, fields)], output: nil}
+        assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/#{size}/0/"
+      end
+    end
+
+    test "dpr with a quarter turn → the turned size in device pixels" do
+      ops = [
+        %Ops.Resize{width: 400, height: 300, dpr: 2},
+        %Ops.Rotate{angle: 90, before_resize: true}
+      ]
+
+      assert URL.iiif(%Pipeline{ops: ops, output: nil}, source_path: "/x.jpg") =~
+               "/full/^!600,800/90/"
+    end
+
     test "no Resize → max" do
       assert URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/x.jpg") =~ "/full/max/0/"
     end

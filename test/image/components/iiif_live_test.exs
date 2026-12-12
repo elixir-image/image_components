@@ -153,6 +153,14 @@ defmodule Image.Components.IIIFLiveTest do
       end
     end
 
+    test "a dpr is a size in device pixels" do
+      pipeline = %Pipeline{ops: [%Ops.Resize{width: 100, dpr: 2, fit: :scale_down}], output: nil}
+      url = URL.iiif(pipeline, source_path: @identifier, host: @host, iiif_prefix: @prefix)
+
+      assert {:ok, image, _content_type} = fetch_image(url)
+      assert {Image.width(image), Image.height(image)} == {200, 150}
+    end
+
     test "a viewer's fallback box" do
       resize = %Ops.Resize{width: 200, height: 100, fit: :scale_down}
       pipeline = %Pipeline{ops: [resize], output: nil}

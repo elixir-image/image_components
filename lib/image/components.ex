@@ -231,14 +231,17 @@ defmodule Image.Components do
     the pixels of the resized image, or of the original with
     `fit={:extract}`, which only ImageKit carries). Optional.
 
-  * `dpr` — device-pixel-ratio multiplier, a positive integer. Optional.
+  * `dpr` — device-pixel-ratio multiplier, a positive integer. IIIF has none, so its size is `width` and `height` times `dpr`. Optional.
 
   * `face_zoom` — float in `[0.0, 1.0]` controlling how tightly a face-aware crop hugs the detected face. `0.0` is a loose crop with lots of context, `1.0` hugs the bounding box. Only meaningful with `gravity={:face}`. Optional.
 
   * `format` — `:auto`, `:jpeg`, `:png`, `:webp`, `:avif`. `:auto`
     lets the CDN choose from the browser's `Accept` header, as does a
     `quality` with no `format`. Without either, no format is asked for.
-    Optional.
+    Cloudflare and imgix also take `:baseline_jpeg`, Cloudflare `:json`,
+    and IIIF `:gif`, `:tiff`, `:jp2` and `:pdf`. A format the provider
+    has no URL for is left out, or is a JPEG on IIIF, whose URL always
+    names one. Optional.
 
   * `quality` — `1..100`. Optional.
 

@@ -573,6 +573,17 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "every format the components accept" do
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit],
+        format <- [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2, :pdf] do
+      test "#{inspect(format)} has an answer from #{provider}" do
+        pipeline = Image.Components.build_pipeline(%{width: 100, format: unquote(format)})
+
+        assert {:ok, _image, "image/" <> _} = fetch_image(demo_url(unquote(provider), pipeline))
+      end
+    end
+  end
+
   describe "adjustments at the ends of their range" do
     for provider <- [:cloudflare, :cloudinary] do
       test "#{provider} turns an image black for a brightness of 0" do

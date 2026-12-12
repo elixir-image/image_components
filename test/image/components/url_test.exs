@@ -306,6 +306,26 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "a format the provider does not have" do
+    test "is left out of the URL" do
+      for type <- [:gif, :tiff, :jp2, :pdf], quality <- [85, 50] do
+        pipeline = %Pipeline{ops: [], output: %Ops.Format{type: type, quality: quality}}
+
+        for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
+          refute apply(URL, provider, [pipeline, [source_path: "/x"]]) =~ ~r/#{type}|f[-_=]|fm=/
+        end
+      end
+    end
+
+    test "is not one of Cloudflare's own" do
+      for {type, format} <- [baseline_jpeg: "baseline-jpeg", json: "json", avif: "avif"] do
+        pipeline = %Pipeline{ops: [], output: %Ops.Format{type: type}}
+
+        assert URL.cloudflare(pipeline, source_path: "/x") == "/cdn-cgi/image/format=#{format}/x"
+      end
+    end
+  end
+
   describe "adjustments stay in each provider's range" do
     test "Cloudinary's percentages" do
       for {field, value, level} <- [

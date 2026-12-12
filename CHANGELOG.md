@@ -34,6 +34,10 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `URL.iiif/2` writes `dpr`, as the size in device pixels (`width={400} dpr={2}` is `^800,`), where it was ignored.
+
+* `URL.cloudflare/2` leaves out a format Cloudflare does not have, such as `:gif` or `:tiff`, where `format=gif` was an error.
+
 * A `brightness`, `contrast`, `saturation` or `gamma` stays in each CDN's range, where `brightness={0}` was an error on Cloudinary, changed nothing on Cloudflare, and `saturation={2.5}` was `e_saturation:150`.
 
 * `URL.cloudinary/2` writes a rotation in whole degrees, `rotate={22.5}` as `a_23`, since Cloudinary reads `a_22.5` as a turn of 22 degrees and then one of 5.

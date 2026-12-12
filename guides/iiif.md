@@ -37,7 +37,7 @@ The URLs are Image API 3.0. A server that has only version 2, which its `info.js
 | Component attribute | IIIF segment | Notes |
 | --- | --- | --- |
 | `src=`              | `{identifier}` | Leading `/` stripped; embedded `/` percent-encoded as `%2F`; a query (`?vsn=d`) follows the whole URL |
-| `width`, `height`, `fit`, `dpr` | `{size}` | `fit: :squeeze` → `w,h` (distort); every other fit → `!w,h`; width-only → `w,`; height-only → `,h`; the `^` upscale prefix for `:contain`, `:cover` and `:squeeze` |
+| `width`, `height`, `fit`, `dpr` | `{size}` | `fit: :squeeze` → `w,h` (distort); every other fit → `!w,h`; width-only → `w,`; height-only → `,h`; the `^` upscale prefix for `:contain`, `:cover` and `:squeeze`; `width` and `height` are multiplied by `dpr`, so `width={400} dpr={2}` → `^800,` |
 | `region={...}`      | `{region}` | `:full`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}` |
 | `Rotate{angle: …}`  | `{rotation}` | Any 0..360 (3.0 allows arbitrary angles) |
 | `iiif_quality=`     | `{quality}` | `:default`, `:color`, `:gray`, `:bitonal` |
