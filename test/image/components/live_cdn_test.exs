@@ -573,6 +573,29 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "Cloudinary signatures" do
+    # The signed URL of an authenticated image in Cloudinary's documentation.
+    # Its secret is not public, so this checks what a signature covers, not
+    # one of ours.
+    @signed "https://res.cloudinary.com/demo/image/authenticated/s--93M3Q7uh--"
+    @transformation "c_fill,w_300,h_250/e_grayscale"
+
+    test "cover neither a version nor a query" do
+      for path <- [
+            "#{@transformation}/sample-authenticated",
+            "#{@transformation}/v1234/sample-authenticated",
+            "#{@transformation}/sample-authenticated?vsn=d"
+          ] do
+        assert {:ok, _image, _type} = fetch_image("#{@signed}/#{path}")
+      end
+    end
+
+    test "cover the transformation" do
+      assert {:ok, %{status: 401}} =
+               Req.get("#{@signed}/c_fill,w_301,h_250/sample-authenticated", retry: false)
+    end
+  end
+
   describe "every format the components accept" do
     for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit],
         format <- [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2, :pdf] do

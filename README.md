@@ -22,7 +22,7 @@ Point the `host=` attribute at your real Cloudflare / Cloudinary / imgix / Image
 
 * **Responsive images** — `widths` generates a width-descriptor `srcset` with a default `sizes`, and `width`, `height` and `aspect_ratio` set the `<img>` dimensions so layouts do not shift.
 
-* **Signed URLs** — `sign` signs every emitted URL in the provider's scheme, including the `?sig=` HMAC that `image_plug` verifies.
+* **Signed URLs** — `sign` signs every emitted URL as Cloudinary, imgix and ImageKit specify, or with the `?sig=` HMAC that `image_plug` verifies.
 
 * **Placeholders** — a blurred placeholder behind the image while it loads, built once with `Image.Components.Placeholder`.
 
@@ -180,7 +180,17 @@ An `image_plug` endpoint that is open to the public should require signed URLs, 
 />
 ```
 
-The signature covers everything after the origin, so a path `host` such as `/img` (where `image_plug` is mounted) is included, as the plug expects. For Cloudinary, imgix and ImageKit the same attribute signs in that vendor's scheme. Keep the keys in runtime configuration, not in templates. A `sign` value that is not a non-empty list of non-empty strings leaves the URLs unsigned, which a plug that requires signatures refuses. `Image.Components.URL.sign/3` signs a URL built by hand.
+The signature covers everything after the origin, so a path `host` such as `/img` (where `image_plug` is mounted) is included, as the plug expects.
+
+On Cloudinary, imgix and ImageKit, `sign` writes the vendor's own signature, for an account that restricts unsigned URLs. The key is the one the vendor gives you:
+
+| Provider | Key | Signature |
+|---|---|---|
+| **Cloudinary** | API secret | `s--…--` after `upload`, the SDKs' long SHA-256 signature; no expiry |
+| **imgix** | The source's secure URL token | `s=`, an MD5 digest; `sign_expires_at` is `expires=` |
+| **ImageKit** | Private API key | `ik-s=`, an HMAC-SHA1; `sign_expires_at` is `ik-t=` |
+
+Cloudflare has no signature for `/cdn-cgi/image/` URLs, and ignores `sig`. Keep the keys in runtime configuration, not in templates. A `sign` value that is not a non-empty list of non-empty strings leaves the URLs unsigned, which a plug that requires signatures refuses. `Image.Components.URL.sign/3` signs a URL built by hand.
 
 ## Placeholders
 

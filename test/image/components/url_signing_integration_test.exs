@@ -13,10 +13,10 @@ defmodule Image.Components.URLSigningIntegrationTest do
 
   use ExUnit.Case, async: true
 
+  alias Image.Components.Signing
   alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Ops
-  alias Image.Plug.Signing
 
   @pipeline %Pipeline{
     ops: [%Ops.Resize{width: 200, upscale?: false}],
@@ -58,7 +58,7 @@ defmodule Image.Components.URLSigningIntegrationTest do
 
     test "imgix appends &s=<hex>" do
       url = URL.imgix(@pipeline, source_path: "/cat.jpg", sign: ["secret"])
-      assert url =~ ~r/[?&]s=[0-9a-f]{64}$/
+      assert url =~ ~r/[?&]s=[0-9a-f]{32}$/
     end
 
     test "ImageKit appends ?ik-s=<sha1-hex>" do
@@ -99,7 +99,7 @@ defmodule Image.Components.URLSigningIntegrationTest do
           sign_expires_at: 1_900_000_000
         )
 
-      assert url =~ ~r/[?&]expires=1900000000&s=[0-9a-f]{64}$/
+      assert url =~ ~r/[?&]expires=1900000000&s=[0-9a-f]{32}$/
     end
 
     test "ImageKit propagates ik-t= and re-signs" do
@@ -145,13 +145,39 @@ defmodule Image.Components.URLSigningIntegrationTest do
   describe "sign/3" do
     test "signs a hand-built URL as Image.Plug.Signing verifies it" do
       url = URL.sign("/img/iiif/3/cat.jpg/0,0,512,512/512,512/0/default.jpg", :iiif, sign: ["k"])
-      assert Signing.verify(url, ["k"], required?: true) == :ok
+      assert Image.Plug.Signing.verify(url, ["k"], required?: true) == :ok
     end
 
     test "signs only the path of an absolute URL" do
       url = URL.sign("https://cdn.example.com/img/cat.jpg", :cloudflare, sign: ["k"])
       "https://cdn.example.com" <> path = url
-      assert Signing.verify(path, ["k"], required?: true) == :ok
+      assert Image.Plug.Signing.verify(path, ["k"], required?: true) == :ok
+    end
+
+    test "ImageKit signs what follows the host and endpoint, as the builder is given them" do
+      signed = fn url ->
+        Regex.run(~r/ik-s=(.+)$/, url, capture: :all_but_first)
+      end
+
+      expected = signed.(Signing.ImageKit.sign("/demo/tr:w-200/cat.jpg", ["k"]))
+
+      for options <- [
+            [],
+            [host: "https://ik.imagekit.io", imagekit_endpoint: "acme"],
+            [host: "https://ik.imagekit.io", imagekit_endpoint: "acme/site"],
+            [host: "/img"],
+            [host: "https://example.com/img", imagekit_endpoint: "acme"]
+          ] do
+        url = URL.imagekit(@pipeline, [source_path: "/cat.jpg", sign: ["k"]] ++ options)
+        unsigned = URL.imagekit(@pipeline, [source_path: "/cat.jpg"] ++ options)
+
+        assert signed.(url) == expected
+        assert URL.sign(unsigned, :imagekit, [sign: ["k"]] ++ options) == url
+      end
+
+      assert signed.(
+               URL.sign("https://ik.imagekit.io/acme/tr:w-200/cat.jpg", :imagekit, sign: ["k"])
+             ) == expected
     end
 
     test "returns the URL unchanged without valid signing options or provider" do

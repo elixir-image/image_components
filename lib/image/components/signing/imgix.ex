@@ -1,13 +1,13 @@
 defmodule Image.Components.Signing.Imgix do
   @moduledoc """
-  imgix-flavoured client-side URL signing.
+  imgix URL signing, as
+  [imgix specifies it](https://github.com/imgix/imgix-blueprint#securing-urls)
+  for a source with secure URLs.
 
-  Wire-format-compatible with `Image.Plug.Provider.Imgix.Signing`
-  on the server side and with imgix's hosted signed URLs.
-  Sign-only — verification happens at the back-end.
-
-  HMAC-SHA256 over `secret <> path-and-query`. Signature appended
-  as `?s=<hex>` (or `&s=<hex>` if a query is already present).
+  The signature is the MD5 digest, in lowercase hex, of the source's
+  secure URL token followed by the path and query as they stand in the
+  URL. It is appended as the last parameter, `?s=<hex>`, or `&s=<hex>`
+  after a query.
   """
 
   @signature_param "s"
@@ -21,13 +21,14 @@ defmodule Image.Components.Signing.Imgix do
   * `path_with_query` is the imgix request path, optionally with
     an existing query string.
 
-  * `keys` is a non-empty list of imgix secret tokens.
+  * `keys` is a non-empty list of secure URL tokens. The first is
+    used.
 
   ### Options
 
   * `:expires_at` — `DateTime` or unix-seconds. Adds an
-    `expires=<unix>` parameter; the back-end's verifier rejects
-    the URL after that time.
+    `expires=<unix>` parameter, which is signed with the rest of the
+    query; imgix refuses the URL after that time.
 
   ### Returns
 
@@ -35,9 +36,8 @@ defmodule Image.Components.Signing.Imgix do
 
   ### Example
 
-      iex> Image.Components.Signing.Imgix.sign("/cat.jpg?w=200", ["secret"])
-      ...> =~ "?w=200&s="
-      true
+      iex> Image.Components.Signing.Imgix.sign("/users/1.png?w=400&h=300", ["FOO123bar"])
+      "/users/1.png?w=400&h=300&s=c7b86f666a832434dd38577e38cf86d1"
 
   """
   @spec sign(String.t(), [String.t(), ...], keyword()) :: String.t()
@@ -49,7 +49,7 @@ defmodule Image.Components.Signing.Imgix do
         param -> append_query(path_with_query, param)
       end
 
-    signature = hmac(primary_key, base)
+    signature = digest(primary_key, base)
     append_query(base, "#{@signature_param}=#{signature}")
   end
 
@@ -67,7 +67,9 @@ defmodule Image.Components.Signing.Imgix do
     end
   end
 
-  defp hmac(key, payload) when is_binary(key) and is_binary(payload) do
-    :crypto.mac(:hmac, :sha256, key, key <> payload) |> Base.encode16(case: :lower)
+  defp digest(token, payload) do
+    :md5
+    |> :crypto.hash(token <> payload)
+    |> Base.encode16(case: :lower)
   end
 end

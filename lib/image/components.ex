@@ -197,14 +197,16 @@ defmodule Image.Components do
 
   * `sign` — a non-empty list of secret keys. Every URL emitted
     (`src` and each generated `srcset` row) is signed with the
-    first key in the provider's scheme; for an `image_plug`
-    origin that is the `?sig=` HMAC that `Image.Plug.Signing`
-    verifies. Any other value leaves the URLs unsigned, which a
+    first key in the provider's own scheme: the API secret on
+    Cloudinary, the secure URL token on imgix and the private key
+    on ImageKit. On Cloudflare and IIIF, which have none, it is the
+    `?sig=` HMAC that `Image.Plug.Signing` verifies. Any other value leaves the URLs unsigned, which a
     back-end that requires signatures refuses. Keep the keys in
     runtime configuration, not in templates. Optional.
 
   * `sign_expires_at` — a `DateTime` or unix-seconds integer at
-    which the signatures expire. Optional.
+    which the signatures expire. Ignored by Cloudinary, whose
+    signatures do not. Optional.
 
   * `fit` — one of `:contain`, `:cover`, `:crop`, `:pad`,
     `:scale_down`, `:squeeze`, `:aspect_crop` (crop to the box's

@@ -73,6 +73,8 @@ function buildCloudinary({ source, host, intent }) {
     // Disable the `?_a=…` analytics fingerprint so URLs are
     // directly comparable to image_components output.
     analytics: false,
+    // Present only for the signing tests, which pass `sign_url`.
+    api_secret: intent.secret,
   });
 
   // Strip leading slash — Cloudinary expects a public_id, not a path.
@@ -89,7 +91,11 @@ function buildImgix({ source, host, intent }) {
   const domain = (host || "assets.imgix.net").replace(/^https?:\/\//, "");
   // `includeLibraryParam: false` disables the `ixlib=js-3.8.0`
   // SDK-tracking parameter so URLs are directly comparable.
-  const client = new ImgixClient({ domain, includeLibraryParam: false });
+  const client = new ImgixClient({
+    domain,
+    includeLibraryParam: false,
+    secureURLToken: intent.secret,
+  });
   return client.buildURL(source, intent.options || {});
 }
 

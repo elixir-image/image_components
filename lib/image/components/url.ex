@@ -220,14 +220,15 @@ defmodule Image.Components.URL do
       prefix that is not a non-empty string, leaves the path as
       given. Default `nil`.
 
-    * `:sign` — a non-empty list of secret keys. The URL's path
-      and query (everything after the origin, so a path `:host`
-      such as `\"/img\"` is covered) is signed with the first key
-      in the provider's scheme: `?sig=` HMAC-SHA256 as
-      `Image.Plug.Signing` verifies it for Cloudflare and IIIF,
-      and `Image.Components.Signing.Cloudinary`, `.Imgix` and
-      `.ImageKit` for those providers. Any other value leaves
-      the URL unsigned. Default `nil` (unsigned).
+    * `:sign` — a non-empty list of secret keys, the first of which
+      signs the URL in the provider's own scheme: the API secret on
+      Cloudinary, the secure URL token on imgix and the private key
+      on ImageKit (`Image.Components.Signing.Cloudinary`, `.Imgix`
+      and `.ImageKit`). Cloudflare's `/cdn-cgi/image/` and IIIF have
+      none, so for them the path and query, a path `:host` such as
+      `\"/img\"` included, are signed with the `?sig=` HMAC-SHA256
+      that `Image.Plug.Signing` verifies. Any other value leaves the
+      URL unsigned. Default `nil` (unsigned).
 
     * `:sign_expires_at` — a `DateTime` or unix-seconds integer
       the signature expires at. Ignored by Cloudinary, whose
@@ -929,8 +930,8 @@ defmodule Image.Components.URL do
   builders does.
 
   Use it for a URL assembled outside the builders, such as an IIIF
-  tile URL. The path and query (everything after the origin) are
-  signed with the first key, in the provider's scheme.
+  tile URL. The URL is signed with the first key, in the provider's
+  scheme.
 
   ### Arguments
 
@@ -947,6 +948,10 @@ defmodule Image.Components.URL do
 
   * `:sign_expires_at` is a `DateTime` or unix-seconds integer at
     which the signature expires. Ignored by Cloudinary.
+
+  * `:host` and `:imagekit_endpoint` are what the URL starts with, as
+    given to `imagekit/2`. ImageKit does not sign them. Without them its
+    endpoint is taken to be the path's first segment.
 
   ### Returns
 
@@ -973,8 +978,8 @@ defmodule Image.Components.URL do
 
   # Dispatch a built URL to the right per-provider signer when
   # `:sign` is supplied in the options. The signer takes the
-  # request path-and-query (origin stripped, since back-end
-  # verifiers ignore the origin) and returns it with the
+  # request path-and-query (origin stripped, since no
+  # signature covers it) and returns it with the
   # vendor-specific signature appended. Each vendor uses a
   # different algorithm and parameter name — see the per-provider
   # `Image.Components.Signing.*` modules.
@@ -988,7 +993,7 @@ defmodule Image.Components.URL do
       {:ok, {keys, sign_options}} ->
         {origin, path} = split_origin(url)
         signer = signer_for(provider)
-        origin <> signer.sign(path, keys, sign_options)
+        origin <> signer.sign(path, keys, sign_options ++ signer_options(provider, options))
 
       :unsigned ->
         url
@@ -1026,6 +1031,19 @@ defmodule Image.Components.URL do
   defp signing_expiry(unix) when is_integer(unix), do: {:ok, [expires_at: unix]}
   defp signing_expiry(%DateTime{} = expires_at), do: {:ok, [expires_at: expires_at]}
   defp signing_expiry(_expires_at), do: :unsigned
+
+  # ImageKit signs what follows its URL endpoint, which is the host and
+  # the endpoint segment.
+  defp signer_options(:imagekit, options) do
+    host = text_option(options, :host, "")
+    endpoint = text_option(options, :imagekit_endpoint, "demo")
+    {_origin, path} = split_origin("#{host}/#{endpoint}")
+    [endpoint: path]
+  end
+
+  defp signer_options(_provider, _options) do
+    []
+  end
 
   defp signer_for(:cloudflare), do: Image.Components.Signing
   defp signer_for(:cloudinary), do: Image.Components.Signing.Cloudinary

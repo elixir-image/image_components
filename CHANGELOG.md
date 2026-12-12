@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * A `blur` or `sharpen`, an imgix `brightness` or `gamma`, and a Cloudinary `contrast` change in strength, to be alike on every CDN; a value chosen by eye on one needs choosing again.
 
+* `sign` writes the signatures imgix (MD5) and ImageKit (HMAC-SHA1 of the URL after its endpoint, then the expiry) specify, where both refused the earlier ones; a server of your own that verifies the earlier ones refuses these.
+
 ### Added
 
 * `rotate`, `trim` and `background` attributes on `<.image>` and `<.picture>`; `URL.cloudinary/2` now writes rotation (`a_`), background (`b_rgb:`) and trim (`e_trim`), and `URL.imagekit/2` trim (`t-`).
@@ -84,7 +86,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * The source is percent-encoded on every provider (spaces, non-ASCII, `#`, `,`) before signing, escapes it already has are kept, and one with no leading slash no longer joins onto the imgix host.
 
-* `URL.imgix/2` writes an absolute source as an escaped Web Proxy path, and `Image.Components.Signing.Cloudinary` leaves a query out of what it signs, as Cloudinary does.
+* `URL.imgix/2` writes an absolute source as an escaped Web Proxy path, and `Image.Components.Signing.Cloudinary` leaves a query and a version out of what it signs and finds the delivery type under any `host` path.
 
 * `URL.imgix/2` writes a pad with `fill=solid&fill-color=` (white by default), without which imgix does not pad, and `URL.cloudinary/2` writes `b_white` for a pad with no colour, where Cloudinary pads with transparency.
 

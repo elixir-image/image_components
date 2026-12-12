@@ -181,7 +181,7 @@ defmodule Image.Components.CrossSdkTest do
       assert_path_token_set_equal(ours, theirs)
     end
 
-    test "width + height + extract + format=webp + non-default quality" do
+    test "width + height + cover + format=webp + non-default quality" do
       # Use quality=75 (not the ImageKit default of 80) so both
       # sides emit `q-75`. Our projector drops `q` when it equals
       # the default; the SDK always emits it. See
@@ -204,7 +204,6 @@ defmodule Image.Components.CrossSdkTest do
             %{
               "width" => "600",
               "height" => "400",
-              "crop" => "extract",
               "format" => "webp",
               "quality" => "75"
             }
@@ -262,7 +261,6 @@ defmodule Image.Components.CrossSdkTest do
           "transformation" => [
             %{
               "width" => "400",
-              "crop" => "extract",
               "focus" => "face",
               "zoom" => "0.6"
             }
@@ -279,6 +277,45 @@ defmodule Image.Components.CrossSdkTest do
   # read one JSON response on stdout. Each invocation spawns a
   # fresh Node process — wasteful at scale but simple and
   # rebuilds-clean. ~12 tests × ~120 ms each = under 2 s total.
+  describe "signing parity" do
+    # ImageKit's browser SDK cannot sign, so its signatures are checked
+    # against the URLs in its Node SDK's tests, in `signing/imagekit_test.exs`.
+    @sources ["/cat.jpg", "/cat@2x.png", "/a b/c+d.jpg", "/ü/é&x=1;y.jpg", "/a/v2/cat.jpg"]
+
+    test "Cloudinary signs what the SDK signs" do
+      for source <- @sources, version <- [nil, 1234] do
+        theirs =
+          sdk_url("cloudinary", source, %{
+            "secret" => "s3cret",
+            "options" => %{
+              "sign_url" => true,
+              "long_url_signature" => true,
+              "force_version" => false,
+              "version" => version,
+              "transformation" => [%{"width" => 600, "crop" => "fill"}]
+            }
+          })
+
+        unsigned = String.replace(theirs, ~r"/s--[A-Za-z0-9_-]{32}--", "")
+
+        assert unsigned != theirs
+        assert URL.sign(unsigned, :cloudinary, sign: ["s3cret"]) == theirs
+      end
+    end
+
+    test "imgix signs what the SDK signs" do
+      for source <- @sources do
+        theirs =
+          sdk_url("imgix", source, %{"secret" => "s3cret", "options" => %{"w" => 600, "q" => 80}})
+
+        unsigned = String.replace(theirs, ~r/&s=[0-9a-f]{32}$/, "")
+
+        assert unsigned != theirs
+        assert URL.sign(unsigned, :imgix, sign: ["s3cret"]) == theirs
+      end
+    end
+  end
+
   defp sdk_url(provider, source, intent) do
     request = %{"provider" => provider, "source" => source, "intent" => intent}
     json = Jason.encode!(request)
