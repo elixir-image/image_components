@@ -34,6 +34,10 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* `URL.imgix/2` writes a brightness at half the percentage, `brightness={1.4}` as `bri=20`, since imgix adds to each value where the other CDNs multiply.
+
+* The README no longer gives `imagedelivery.net` as a `host` for `:cloudflare`: `/cdn-cgi/image/` URLs are served only from your own zone.
+
 * `URL.imgix/2` writes a gamma on imgix's own scale, which is reversed: `gamma={1.4}` is `gam=-17` and lightens, as on the other CDNs, where `gam=40` darkened.
 
 * `format={:auto}` is written as Cloudflare `format=auto`, Cloudinary `f_auto` and ImageKit `f-auto`; it was left out, so Cloudflare and Cloudinary never negotiated AVIF or WebP.

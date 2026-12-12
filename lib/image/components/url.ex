@@ -73,9 +73,12 @@ defmodule Image.Components.URL do
       convert: an IR value of `1.4` becomes `e_contrast:40` for
       Cloudinary and `con=40` for imgix. Cloudinary applies one
       `e_` effect per component, so each further one is chained:
-      `w_300,e_brightness:40/e_contrast:50`. imgix's gamma is
-      neither centred nor the same way round, so `1.4`, which
-      lightens, is `gam=-17`.
+      `w_300,e_brightness:40/e_contrast:50`. imgix's brightness
+      adds to each value rather than multiplying it, so it is
+      written at half the percentage, which is the same at
+      mid-grey: `1.4` is `bri=20`. Its gamma is neither centred
+      nor the same way round, so `1.4`, which lightens, is
+      `gam=-17`.
 
     * **ImageKit** has only an unparameterised `e-contrast`
       toggle (auto-contrast). Brightness/contrast/saturation/
@@ -1816,10 +1819,26 @@ defmodule Image.Components.URL do
 
   defp imgix_adjust(%Ops.Adjust{} = a) do
     []
-    |> qs_centered("bri", a.brightness)
+    |> qs("bri", imgix_brightness(a.brightness))
     |> qs_centered("con", a.contrast)
     |> qs_centered("sat", a.saturation)
     |> qs("gam", imgix_gamma(a.gamma))
+  end
+
+  # imgix's `bri` adds to each value where a brightness multiplies it:
+  # measured on its demo images, `bri=N` adds N percent of full scale. Half
+  # the percentage is the same as the multiplier at mid-grey.
+  defp imgix_brightness(brightness) when is_number(brightness) and brightness != 1 do
+    in_range =
+      brightness
+      |> max(-1)
+      |> min(3)
+
+    round((in_range - 1) * 50)
+  end
+
+  defp imgix_brightness(_brightness) do
+    nil
   end
 
   # imgix's `gam` runs the other way to a gamma, a higher one darkening,

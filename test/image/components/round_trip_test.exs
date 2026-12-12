@@ -247,7 +247,9 @@ defmodule Image.Components.RoundTripTest do
         assert {:ok, parsed} = parse_imgix(url)
 
         assert parsed_adjust = Enum.find(parsed.ops, &match?(%Ops.Adjust{}, &1))
-        assert_in_delta parsed_adjust.brightness, brightness, 0.02
+        # image_plug reads `bri=N` as a multiplier of 1 + N / 100. imgix adds
+        # it, so the URL carries half that. See url_test for the exact URLs.
+        assert_in_delta parsed_adjust.brightness, 1 + (brightness - 1) / 2, 0.02
         assert_in_delta parsed_adjust.contrast, contrast, 0.02
       end
     end

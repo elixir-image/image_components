@@ -370,6 +370,22 @@ defmodule Image.Components.LiveCdnTest do
       end
     end
 
+    for brightness <- [0.7, 1.4] do
+      test "imgix moves mid-grey as a multiplier of #{brightness} does" do
+        plain = with_effects(:imgix, [])
+        adjusted = with_effects(:imgix, [%Ops.Adjust{brightness: unquote(brightness)}])
+
+        [none, exact, double] =
+          for strength <- [0, 1, 2] do
+            added = strength * (unquote(brightness) - 1) * 127.5
+            {:ok, shifted} = Operation.linear(plain, [1.0], [added])
+            difference(adjusted, shifted)
+          end
+
+        assert exact < none / 5 and exact < double / 5
+      end
+    end
+
     defp raised(image, exponent) do
       {:ok, unit} = Operation.linear(image, [1 / 255], [0.0])
       {:ok, power} = Operation.math2_const(unit, :VIPS_OPERATION_MATH2_POW, [exponent])

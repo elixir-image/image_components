@@ -277,6 +277,33 @@ defmodule Image.Components.URLTest do
 
   # The levels measured on each CDN to be as strong as `Image.blur/2` and
   # `Image.sharpen/2` by the same sigma.
+  describe "brightness per provider" do
+    test "is the multiplier on Cloudflare, a percentage on Cloudinary and half of it on imgix" do
+      for {brightness, cloudflare, cloudinary, imgix} <- [
+            {0.5, "0.5", -50, -25},
+            {1.4, "1.4", 40, 20},
+            {2.0, "2", 100, 50}
+          ] do
+        adjust = %Ops.Adjust{brightness: brightness}
+
+        assert effect_url(:cloudflare, adjust) ==
+                 "/cdn-cgi/image/brightness=#{cloudflare}/x.jpg"
+
+        assert effect_url(:cloudinary, adjust) ==
+                 "/demo/image/upload/e_brightness:#{cloudinary}/x.jpg"
+
+        assert effect_url(:imgix, adjust) == "/x.jpg?bri=#{imgix}"
+        assert effect_url(:imagekit, adjust) == "/demo/x.jpg"
+      end
+    end
+
+    test "stays in imgix's range and leaves out no change" do
+      assert effect_url(:imgix, %Ops.Adjust{brightness: 1.0e308}) == "/x.jpg?bri=100"
+      assert effect_url(:imgix, %Ops.Adjust{brightness: -1.0e308}) == "/x.jpg?bri=-100"
+      assert effect_url(:imgix, %Ops.Adjust{brightness: 1}) == "/x.jpg"
+    end
+  end
+
   describe "gamma per provider" do
     test "is the multiplier on Cloudflare, a percentage on Cloudinary and reversed on imgix" do
       for {gamma, cloudflare, cloudinary, imgix} <- [

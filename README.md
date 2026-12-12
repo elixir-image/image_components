@@ -87,7 +87,7 @@ The components render plain HTML (`<img>` and `<picture>`); the only "magic" is 
 <.image
   src="/cat.jpg"
   provider={:cloudflare}
-  host="https://imagedelivery.net/<your-account-hash>"
+  host="https://your-zone.example.com"
   width={600}
   fit={:cover}
   format={:webp}
@@ -95,7 +95,7 @@ The components render plain HTML (`<img>` and `<picture>`); the only "magic" is 
 />
 ```
 
-That's it — the rendered `<img src="…">` URL is the one Cloudflare Images itself parses and transforms. Same template against any of the four providers; just change `provider=` and `host=`.
+That's it — the rendered `<img src="…">` URL is the one Cloudflare itself parses and transforms. The host is your own domain on Cloudflare, with transformations enabled for its zone. Same template against any of the four providers; just change `provider=` and `host=`.
 
 ## Required configuration per provider
 
@@ -103,11 +103,13 @@ Each CDN needs a `provider=` and a `host=`. Two providers also need an account/e
 
 | Provider | `provider=` | `host=` (your CDN's edge) | Account segment attribute |
 |---|---|---|---|
-| **Cloudflare Images** | `:cloudflare` | `"https://imagedelivery.net/<account-hash>"` (hosted form) or `"https://your-zone.example.com"` (zone form) | n/a — the account hash is in the host |
+| **Cloudflare Images** | `:cloudflare` | `"https://your-zone.example.com"` (your domain on Cloudflare) | n/a — the zone is the host |
 | **Cloudinary** | `:cloudinary` | `"https://res.cloudinary.com"` | `cloudinary_account="<your-cloud-name>"` |
 | **imgix** | `:imgix` | `"https://<your-source>.imgix.net"` | n/a — the source is in the host |
 | **ImageKit** | `:imagekit` | `"https://ik.imagekit.io"` | `imagekit_endpoint="<your-endpoint>"` |
 | **IIIF** | `:iiif` | `"https://iiif.example.org"` (your IIIF server's base) | `iiif_prefix="/iiif/3"` (the version prefix the server publishes; default `"/iiif/3"`) |
+
+Images uploaded to Cloudflare Images and served from `imagedelivery.net` have a different URL, `https://imagedelivery.net/<account-hash>/<image-id>/<variant>`, which this library does not write.
 
 A typical app sets these via `Application` config so render templates stay clean:
 
@@ -228,7 +230,7 @@ Adjust effects (`brightness`, `contrast`, `saturation`, `gamma`) have one IR —
 
 * **Cloudflare** takes the raw multiplier directly: `contrast=1.4`.
 
-* **Cloudinary** and **imgix** take centred percentages in `-100..100`: `e_contrast:40` / `con=40` (both equivalent to `1.4`). Cloudinary applies one effect per component, so each further one is chained: `w_300,e_brightness:40/e_contrast:50`. imgix's gamma runs the other way on a scale of its own, so `gamma={1.4}`, which lightens, is `gam=-17`.
+* **Cloudinary** and **imgix** take centred percentages in `-100..100`: `e_contrast:40` / `con=40` (both equivalent to `1.4`). Cloudinary applies one effect per component, so each further one is chained: `w_300,e_brightness:40/e_contrast:50`. imgix's brightness adds to each value rather than multiplying it, so it is written at half the percentage, which is the same at mid-grey: `brightness={1.4}` is `bri=20`. Its gamma runs the other way on a scale of its own, so `gamma={1.4}`, which lightens, is `gam=-17`.
 
 * **ImageKit** has no parameterised brightness/contrast/saturation/gamma in its URL grammar — only an unparameterised `e-contrast` toggle. The IR multiplier cannot be faithfully expressed and is silently dropped. No approximation is performed; the resulting URL is what ImageKit can carry.
 
