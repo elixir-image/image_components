@@ -71,7 +71,9 @@ defmodule Image.Components.URL do
     * **Cloudinary** and **imgix** take centred percentages in
       `-100..100`, where `0` = no change. The builders below
       convert: an IR value of `1.4` becomes `e_contrast:40` for
-      Cloudinary and `con=40` for imgix.
+      Cloudinary and `con=40` for imgix. Cloudinary applies one
+      `e_` effect per component, so each further one is chained:
+      `w_300,e_brightness:40/e_contrast:50`.
 
     * **ImageKit** has only an unparameterised `e-contrast`
       toggle (auto-contrast). Brightness/contrast/saturation/
@@ -327,7 +329,7 @@ defmodule Image.Components.URL do
     options_segment =
       [
         cloudinary_orientation(find_op(pipeline, Ops.Orientation)),
-        chained_segment(cloudinary_pad_extract(pipeline), &cloudinary_options/1, "/")
+        chained_segment(cloudinary_pad_extract(pipeline), &cloudinary_components/1, "/")
       ]
       |> Enum.reject(&(&1 == ""))
       |> Enum.join("/")
@@ -429,7 +431,7 @@ defmodule Image.Components.URL do
   """
   @spec imagekit(Pipeline.t(), options()) :: String.t()
   def imagekit(%Pipeline{} = pipeline, options \\ []) do
-    options_segment = chained_segment(pipeline, &imagekit_options/1, ":")
+    options_segment = chained_segment(pipeline, &[imagekit_options(&1)], ":")
     source = relative_source(options)
     endpoint = Keyword.get(options, :imagekit_endpoint, "demo")
     host = Keyword.get(options, :host, "")
@@ -678,14 +680,17 @@ defmodule Image.Components.URL do
   # result of the one before: the pipeline's stages, as `Ops.Stage`
   # divides them, are written in order and joined by `separator`. The
   # output settings belong to the whole delivery and go in the first.
-  defp chained_segment(pipeline, stage_options, separator) do
+  # `stage_components` gives a stage as the lists of options it takes to
+  # write it, one for each chained transformation.
+  defp chained_segment(pipeline, stage_components, separator) do
     pipeline.ops
     |> chain_stages()
     |> Enum.with_index()
     |> Enum.map(fn {ops, index} ->
       %{pipeline | ops: ops, output: stage_output(pipeline, index)}
     end)
-    |> Enum.map(&Enum.join(stage_options.(&1), ","))
+    |> Enum.flat_map(stage_components)
+    |> Enum.map(&Enum.join(&1, ","))
     |> Enum.reject(&(&1 == ""))
     |> Enum.join(separator)
   end
@@ -1343,18 +1348,53 @@ defmodule Image.Components.URL do
 
   # ─── Cloudinary projection ────────────────────────────────────────
 
-  defp cloudinary_options(pipeline) do
+  # The `/`-separated components of one stage. Cloudinary applies one
+  # `e_` effect per component, the last it reads, so the first effect is
+  # written with the resize and each other one in a component of its own.
+  # An effect follows the resize either way. A trim is an effect too, and
+  # has to come before the resize, so its component is the first.
+  defp cloudinary_components(pipeline) do
+    {effect, effects} =
+      pipeline
+      |> cloudinary_effects()
+      |> Enum.split(1)
+
     [
-      cloudinary_resize(find_op(pipeline, Ops.Resize)),
-      cloudinary_format(pipeline.output),
-      cloudinary_adjust_effects(find_op(pipeline, Ops.Adjust)),
-      cloudinary_blur_sharpen(pipeline),
-      cloudinary_vignette(find_op(pipeline, Ops.Vignette)),
+      cloudinary_trim(find_op(pipeline, Ops.Trim)),
+      cloudinary_sizing(pipeline, effect)
+      | Enum.map(effects, &[&1])
+    ]
+    |> Enum.reject(&Enum.empty?/1)
+    |> append_to_first(cloudinary_format(pipeline.output))
+  end
+
+  defp cloudinary_sizing(pipeline, effect) do
+    resize = find_op(pipeline, Ops.Resize)
+
+    [
+      cloudinary_resize(resize),
+      effect,
       cloudinary_rotate(find_op(pipeline, Ops.Rotate)),
-      cloudinary_background(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize)),
-      cloudinary_trim(find_op(pipeline, Ops.Trim))
+      cloudinary_background(find_op(pipeline, Ops.Background), resize)
     ]
     |> Enum.concat()
+  end
+
+  defp cloudinary_effects(pipeline) do
+    [
+      cloudinary_adjust_effects(find_op(pipeline, Ops.Adjust)),
+      cloudinary_blur_sharpen(pipeline),
+      cloudinary_vignette(find_op(pipeline, Ops.Vignette))
+    ]
+    |> Enum.concat()
+  end
+
+  defp append_to_first([], options) do
+    [options]
+  end
+
+  defp append_to_first([first | rest], options) do
+    [first ++ options | rest]
   end
 
   defp cloudinary_vignette(nil), do: []

@@ -521,6 +521,30 @@ defmodule Image.Components.RoundTripTest do
       end
     end
 
+    test "Cloudinary round-trips several effects and a trim, one to a component" do
+      pipeline = %Pipeline{
+        ops: [
+          %Ops.Trim{mode: :border},
+          %Ops.Resize{width: 300},
+          %Ops.Adjust{brightness: 1.4, contrast: 1.5},
+          %Ops.Blur{sigma: 2.0}
+        ]
+      }
+
+      assert {:ok, parsed} = parse_url(:cloudinary, pipeline)
+
+      assert [
+               %Ops.Trim{mode: :border, threshold: 10},
+               %Ops.Stage{},
+               %Ops.Resize{width: 300},
+               %Ops.Adjust{brightness: 1.4, contrast: 1.0},
+               %Ops.Stage{},
+               %Ops.Adjust{brightness: 1.0, contrast: 1.5},
+               %Ops.Stage{},
+               %Ops.Blur{sigma: 2.0}
+             ] = parsed.ops
+    end
+
     for provider <- @providers do
       test "#{provider} round-trips a border trim" do
         pipeline = %Pipeline{ops: [%Ops.Trim{mode: :border}]}

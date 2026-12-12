@@ -729,6 +729,78 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "Cloudinary effects" do
+    defp effects_url(attributes) do
+      attributes
+      |> Image.Components.build_pipeline()
+      |> URL.cloudinary(source_path: "/x.jpg")
+    end
+
+    test "each after the first is in a component of its own" do
+      assert effects_url(%{width: 300, brightness: 1.4, contrast: 1.5}) ==
+               "/demo/image/upload/w_300,e_brightness:40/e_contrast:50/x.jpg"
+
+      assert effects_url(%{
+               width: 300,
+               format: :webp,
+               quality: 50,
+               rotate: 90,
+               brightness: 1.4,
+               contrast: 1.5,
+               saturation: 0.5,
+               gamma: 1.2,
+               blur: 2.0,
+               sharpen: 1.0,
+               vignette: 0.5
+             }) ==
+               "/demo/image/upload/w_300,e_brightness:40,a_90,f_webp,q_50/e_contrast:50" <>
+                 "/e_saturation:-50/e_gamma:20/e_blur:200/e_sharpen:10/e_vignette:50/x.jpg"
+    end
+
+    test "a trim is a component before the resize" do
+      assert effects_url(%{width: 300, trim: true, brightness: 1.4, format: :webp}) ==
+               "/demo/image/upload/e_trim:4,f_webp/w_300,e_brightness:40/x.jpg"
+
+      assert effects_url(%{trim: true}) == "/demo/image/upload/e_trim:4/x.jpg"
+
+      assert effects_url(%{trim: true, brightness: 1.4}) ==
+               "/demo/image/upload/e_trim:4/e_brightness:40/x.jpg"
+    end
+
+    test "stay in the stage they are in" do
+      pipeline = %Pipeline{
+        ops: [
+          %Ops.Resize{width: 300},
+          %Ops.Adjust{brightness: 1.4, contrast: 1.5},
+          %Ops.Stage{},
+          %Ops.Resize{width: 100},
+          %Ops.Blur{sigma: 1.0},
+          %Ops.Sharpen{sigma: 1.0}
+        ]
+      }
+
+      assert URL.cloudinary(pipeline, source_path: "/x.jpg") ==
+               "/demo/image/upload/w_300,e_brightness:40/e_contrast:50" <>
+                 "/w_100,e_blur:100/e_sharpen:10/x.jpg"
+    end
+
+    test "never write two e_ options in a component" do
+      url =
+        effects_url(%{
+          width: 300,
+          height: 200,
+          fit: :pad_extract,
+          trim: true,
+          blur: 1.0,
+          gamma: 2.0
+        })
+
+      assert url ==
+               "/demo/image/upload/e_trim:4/w_300,h_200,c_crop,e_gamma:100/e_blur:100" <>
+                 "/w_300,h_200,c_mpad,b_white/x.jpg"
+    end
+  end
+
   describe "Cloudinary :pad_extract" do
     defp pad_extract(ops \\ []) do
       URL.cloudinary(

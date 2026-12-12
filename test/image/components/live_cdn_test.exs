@@ -316,6 +316,27 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "Cloudinary effects" do
+    test "are all applied, with a trim and with each other" do
+      grey = mean_of(%{width: 200, saturation: 0.0})
+      bright_grey = mean_of(%{width: 200, saturation: 0.0, brightness: 1.4, trim: true})
+
+      assert [level, level, level] = Enum.map(grey, &round/1)
+      assert [bright, bright, bright] = Enum.map(bright_grey, &round/1)
+      assert bright > level + 10
+    end
+
+    defp mean_of(attributes) do
+      pipeline = Image.Components.build_pipeline(Map.put(attributes, :format, :png))
+      {:ok, image, _content_type} = fetch_image(demo_url(:cloudinary, pipeline))
+      {:ok, srgb} = Image.to_colorspace(image, :srgb)
+
+      srgb
+      |> Image.average!()
+      |> Enum.take(3)
+    end
+  end
+
   describe "padding colour" do
     for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "#{provider} pads in white when no colour is given" do
