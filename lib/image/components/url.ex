@@ -95,7 +95,15 @@ defmodule Image.Components.URL do
       round, so `1.4`, which lightens, is `gam=-17`. A multiplier
       past the end of the provider's range is written as the end:
       `e_brightness` starts at `-99`, and `e_gamma` runs from `-50`
-      to `150`.
+      to `150`. A saturation of `0.0` is Cloudinary's `e_grayscale`,
+      the grey the other providers give, which its
+      `e_saturation:-100` is not.
+
+      An `Ops.Adjust` that `image_plug` read from a Cloudinary or
+      imgix URL (its `:method` is `:hsl` or `:display_p3`) has that
+      provider's own strengths. They are written back to the same
+      provider as they were read, `con=40` as `con=40`, and converted
+      as above for another.
 
     * **ImageKit** has only an unparameterised `e-contrast`
       toggle (auto-contrast). Brightness/contrast/saturation/
@@ -1160,16 +1168,83 @@ defmodule Image.Components.URL do
 
   defp cloudflare_adjust(nil), do: []
 
-  defp cloudflare_adjust(%Ops.Adjust{} = a) do
+  defp cloudflare_adjust(%Ops.Adjust{} = adjust) do
     # Cloudflare takes brightness/contrast/saturation/gamma as raw
     # multipliers where 1.0 means "no change" (the same units as the
     # IR). Cloudinary and imgix want centred percentages — handled
     # separately in the per-provider sections below.
+    a = common_adjust(adjust)
+
     []
     |> opt_unless_default("brightness", cloudflare_multiplier(a.brightness, 0.001), "1")
     |> opt_unless_default("contrast", cloudflare_multiplier(a.contrast, 0.001), "1")
     |> opt_unless_default("saturation", cloudflare_multiplier(a.saturation, 0), "1")
     |> opt_unless_default("gamma", cloudflare_multiplier(positive(a.gamma), 0.001), "1")
+  end
+
+  # An adjustment that image_plug read from an imgix or a Cloudinary URL has
+  # the strengths of that CDN, so the percentage in the URL is
+  # `(strength - 1) * 100`. These are the multipliers that the builders
+  # would write as that percentage, for a URL of another CDN.
+  defp common_adjust(%Ops.Adjust{method: :display_p3} = adjust) do
+    %{
+      adjust
+      | brightness: common_brightness(adjust.brightness),
+        gamma: common_gamma(adjust.gamma)
+    }
+  end
+
+  defp common_adjust(%Ops.Adjust{method: :hsl} = adjust) do
+    %{adjust | contrast: common_contrast(adjust.contrast)}
+  end
+
+  defp common_adjust(adjust) do
+    adjust
+  end
+
+  # The inverse of `imgix_brightness/1`.
+  defp common_brightness(strength) when is_number(strength) do
+    1 + (bounded(strength) - 1) * 2
+  end
+
+  defp common_brightness(_strength) do
+    nil
+  end
+
+  # The inverse of `imgix_gamma/1`. A strength of 0 is white and one below it
+  # black, which are the largest and the smallest gamma.
+  defp common_gamma(strength) when is_number(strength) and strength < 0 do
+    1 / @max_multiplier
+  end
+
+  defp common_gamma(strength) when is_number(strength) do
+    strength
+    |> bounded()
+    |> max(1 / @max_multiplier)
+    |> :math.pow(-1.75)
+  end
+
+  defp common_gamma(_strength) do
+    nil
+  end
+
+  # The inverse of `cloudinary_contrast/1`.
+  defp common_contrast(strength) when is_number(strength) and strength >= 1 do
+    1 + :math.pow(min(strength, 2) - 1, 2)
+  end
+
+  defp common_contrast(strength) when is_number(strength) do
+    1 / (1 + :math.pow(1 - max(strength, 0), 2))
+  end
+
+  defp common_contrast(_strength) do
+    nil
+  end
+
+  defp bounded(strength) do
+    strength
+    |> max(-@max_multiplier)
+    |> min(@max_multiplier)
   end
 
   # Measured on Cloudflare's site: a multiplier above 255 is an error, and a
@@ -1866,12 +1941,37 @@ defmodule Image.Components.URL do
 
   defp cloudinary_adjust_effects(nil), do: []
 
-  defp cloudinary_adjust_effects(%Ops.Adjust{} = a) do
+  # Cloudinary's own strengths, in the order image_plug applies them. The
+  # live CDN goes on past the documented 100 for the first two.
+  defp cloudinary_adjust_effects(%Ops.Adjust{method: :hsl} = a) do
+    []
+    |> Kernel.++(cloudinary_effect("brightness", centered_percent(a.brightness, -99..1_000_000)))
+    |> Kernel.++(
+      cloudinary_effect("saturation", centered_percent(a.saturation, -1_000_000..1_000_000))
+    )
+    |> Kernel.++(cloudinary_effect("contrast", centered_percent(a.contrast, -100..100)))
+    |> Kernel.++(cloudinary_effect("gamma", centered_percent(a.gamma, -50..150)))
+  end
+
+  defp cloudinary_adjust_effects(%Ops.Adjust{} = adjust) do
+    a = common_adjust(adjust)
+
     []
     |> Kernel.++(cloudinary_effect("brightness", centered_percent(a.brightness, -99..100)))
     |> Kernel.++(cloudinary_effect("contrast", cloudinary_contrast(a.contrast)))
-    |> Kernel.++(cloudinary_effect("saturation", centered_percent(a.saturation, -100..100)))
+    |> Kernel.++(cloudinary_saturation(a.saturation))
     |> Kernel.++(cloudinary_effect("gamma", centered_percent(positive(a.gamma), -50..150)))
+  end
+
+  # Measured on Cloudinary's demo image: `e_grayscale` is the grey of the same
+  # luminance, as on the other CDNs, where `e_saturation:-100` is the one
+  # halfway between the largest and the smallest channel.
+  defp cloudinary_saturation(saturation) when is_number(saturation) and saturation <= 0 do
+    ["e_grayscale"]
+  end
+
+  defp cloudinary_saturation(saturation) do
+    cloudinary_effect("saturation", centered_percent(saturation, -100..100))
   end
 
   # A multiplier as a percentage either side of `1.0`, which is `nil`, in
@@ -2078,12 +2178,36 @@ defmodule Image.Components.URL do
 
   defp imgix_adjust(nil), do: []
 
-  defp imgix_adjust(%Ops.Adjust{} = a) do
+  # imgix's own strengths. The live CDN reads decimals, and goes on past the
+  # documented -100 and 100.
+  defp imgix_adjust(%Ops.Adjust{method: :display_p3} = a) do
+    []
+    |> qs("bri", exact_percent(a.brightness))
+    |> qs("con", exact_percent(a.contrast))
+    |> qs("sat", exact_percent(a.saturation))
+    |> qs("gam", exact_percent(a.gamma))
+  end
+
+  defp imgix_adjust(%Ops.Adjust{} = adjust) do
+    a = common_adjust(adjust)
+
     []
     |> qs("bri", imgix_brightness(a.brightness))
     |> qs("con", centered_percent(a.contrast, -100..100))
     |> qs("sat", centered_percent(a.saturation, -100..100))
     |> qs("gam", imgix_gamma(a.gamma))
+  end
+
+  defp exact_percent(strength) when is_number(strength) and strength != 1 do
+    percent = (bounded(strength) - 1) * 100.0
+
+    percent
+    |> Float.round(4)
+    |> format_multiplier()
+  end
+
+  defp exact_percent(_strength) do
+    nil
   end
 
   # imgix's `bri` adds to each value where a brightness multiplies it:

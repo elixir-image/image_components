@@ -253,8 +253,9 @@ defmodule Image.Components.RoundTripTest do
         assert {:ok, parsed} = parse_imgix(url)
 
         assert parsed_adjust = Enum.find(parsed.ops, &match?(%Ops.Adjust{}, &1))
-        # image_plug reads `bri=N` as a multiplier of 1 + N / 100. imgix adds
-        # it, so the URL carries half that. See url_test for the exact URLs.
+        # image_plug reads `bri=N` as imgix's own strength of 1 + N / 100.
+        # imgix adds it, so the URL carries half of a multiplier. See
+        # url_test for the exact URLs.
         assert_in_delta parsed_adjust.brightness, 1 + (brightness - 1) / 2, 0.02
         assert_in_delta parsed_adjust.contrast, contrast, 0.02
       end
@@ -278,9 +279,9 @@ defmodule Image.Components.RoundTripTest do
   end
 
   # Every value of `Ops.Resize.gravity()` through every projector.
-  # These start from the URL: each level of each provider's blur and sharpen
-  # is written back as it was read.
-  describe "blur and sharpen" do
+  # These start from the URL: each level of each provider's blur, sharpen and
+  # adjustments is written back as it was read.
+  describe "blur, sharpen and adjustments" do
     test "Cloudflare" do
       for level <- Enum.concat([1..250//7, [250]]) do
         assert_written_back(:cloudflare, "blur=#{level}")
@@ -297,6 +298,37 @@ defmodule Image.Components.RoundTripTest do
       end
 
       assert_written_back(:cloudinary, "e_sharpen")
+    end
+
+    test "Cloudinary adjustments" do
+      for {effect, levels} <- [
+            {"e_brightness", [-99, 100, 200 | Enum.to_list(-95..95//10)]},
+            {"e_contrast", [-100, 100 | Enum.to_list(-95..95//10)]},
+            {"e_saturation", [-150, -100, 100, 250 | Enum.to_list(-95..95//10)]},
+            {"e_gamma", [-50, 150 | Enum.to_list(-45..145//10)]}
+          ],
+          level <- levels do
+        assert_written_back(:cloudinary, "#{effect}:#{level}")
+      end
+
+      assert_written_back(:cloudinary, "e_grayscale")
+      assert_written_back(:cloudinary, "e_brightness:40/e_contrast:50")
+    end
+
+    test "imgix adjustments" do
+      for key <- ["bri", "con", "sat", "gam"],
+          level <- [-150, -100, 12.5, -0.25, 100, 250 | Enum.to_list(-95..95//10)] do
+        assert_written_back(:imgix, "#{key}=#{level}")
+      end
+
+      assert_written_back(:imgix, "bri=20&con=40&sat=-30&gam=50")
+    end
+
+    test "Cloudflare adjustments" do
+      for key <- ["brightness", "contrast", "saturation", "gamma"],
+          level <- ["0.5", "0.75", "1.4", "2.5"] do
+        assert_written_back(:cloudflare, "#{key}=#{level}")
+      end
     end
 
     test "imgix" do

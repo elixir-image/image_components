@@ -598,6 +598,13 @@ defmodule Image.Components.LiveCdnTest do
       assert bright > level + 10
     end
 
+    test "a saturation of 0 is the grey of the same luminance" do
+      [red, green, blue] = mean_of(%{width: 200})
+      [grey, grey, grey] = mean_of(%{width: 200, saturation: 0.0})
+
+      assert_in_delta grey, 0.2126 * red + 0.7152 * green + 0.0722 * blue, 1.5
+    end
+
     defp mean_of(attributes) do
       pipeline = Image.Components.build_pipeline(Map.put(attributes, :format, :png))
       {:ok, image, _content_type} = fetch_image(demo_url(:cloudinary, pipeline))

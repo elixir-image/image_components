@@ -334,7 +334,7 @@ defmodule Image.Components.URLTest do
             {:brightness, 0.02, -98},
             {:brightness, 2.5, 100},
             {:brightness, 10 ** 400, 100},
-            {:saturation, 0, -100},
+            {:saturation, 0.1, -90},
             {:saturation, 2.5, 100},
             {:gamma, 0.2, -50},
             {:gamma, 2.2, 120},
@@ -342,6 +342,13 @@ defmodule Image.Components.URLTest do
           ] do
         assert effect_url(:cloudinary, struct!(Ops.Adjust, [{field, value}])) ==
                  "/demo/image/upload/e_#{field}:#{level}/x.jpg"
+      end
+    end
+
+    test "Cloudinary's grey of the same luminance" do
+      for saturation <- [0, 0.0, -1] do
+        assert effect_url(:cloudinary, %Ops.Adjust{saturation: saturation}) ==
+                 "/demo/image/upload/e_grayscale/x.jpg"
       end
     end
 
@@ -376,6 +383,76 @@ defmodule Image.Components.URLTest do
         adjust = %Ops.Adjust{gamma: gamma}
         assert effect_url(:cloudflare, adjust) == "/cdn-cgi/image/format=auto/x.jpg"
         assert effect_url(:cloudinary, adjust) == "/demo/image/upload/x.jpg"
+      end
+    end
+  end
+
+  # image_plug reads the strengths of these two providers as they are.
+  describe "an adjustment read from a URL" do
+    test "of imgix is a percentage on imgix and converted elsewhere" do
+      for {field, strength, imgix, cloudflare, cloudinary} <- [
+            {:brightness, 1.2, "bri=20", "brightness=1.4", "e_brightness:40"},
+            {:brightness, 0.5, "bri=-50", "brightness=0.001", "e_brightness:-99"},
+            {:contrast, 1.4, "con=40", "contrast=1.4", "e_contrast:63"},
+            {:saturation, 1.125, "sat=12.5", "saturation=1.125", "e_saturation:13"},
+            {:saturation, 0.0, "sat=-100", "saturation=0", "e_grayscale"},
+            {:gamma, 1.49, "gam=49", "gamma=0.4977", "e_gamma:-50"},
+            {:gamma, 0.83, "gam=-17", "gamma=1.3855", "e_gamma:39"},
+            {:gamma, 0.0, "gam=-100", "gamma=255", "e_gamma:150"},
+            {:gamma, -0.5, "gam=-150", "gamma=0.001", "e_gamma:-50"}
+          ] do
+        adjust = struct!(Ops.Adjust, [{:method, :display_p3}, {field, strength}])
+
+        assert effect_url(:imgix, adjust) == "/x.jpg?#{imgix}"
+        assert effect_url(:cloudflare, adjust) == "/cdn-cgi/image/#{cloudflare}/x.jpg"
+        assert effect_url(:cloudinary, adjust) == "/demo/image/upload/#{cloudinary}/x.jpg"
+      end
+    end
+
+    test "of Cloudinary is a percentage on Cloudinary and converted elsewhere" do
+      for {field, strength, cloudinary, cloudflare, imgix} <- [
+            {:brightness, 1.4, "e_brightness:40", "brightness=1.4", "bri=20"},
+            {:brightness, 3.0, "e_brightness:200", "brightness=3", "bri=100"},
+            {:contrast, 1.63, "e_contrast:63", "contrast=1.3969", "con=40"},
+            {:contrast, 0.35, "e_contrast:-65", "contrast=0.703", "con=-30"},
+            {:contrast, 0.0, "e_contrast:-100", "contrast=0.5", "con=-50"},
+            {:saturation, 0.0, "e_saturation:-100", "saturation=0", "sat=-100"},
+            {:gamma, 1.4, "e_gamma:40", "gamma=1.4", "gam=-17"}
+          ] do
+        adjust = struct!(Ops.Adjust, [{:method, :hsl}, {field, strength}])
+
+        assert effect_url(:cloudinary, adjust) == "/demo/image/upload/#{cloudinary}/x.jpg"
+        assert effect_url(:cloudflare, adjust) == "/cdn-cgi/image/#{cloudflare}/x.jpg"
+        assert effect_url(:imgix, adjust) == "/x.jpg?#{imgix}"
+      end
+    end
+
+    test "of Cloudinary has its effects in the order image_plug applies them" do
+      adjust = %Ops.Adjust{
+        method: :hsl,
+        brightness: 1.1,
+        contrast: 1.2,
+        saturation: 1.3,
+        gamma: 1.4
+      }
+
+      assert effect_url(:cloudinary, adjust) ==
+               "/demo/image/upload/e_brightness:10/e_saturation:30/e_contrast:20/e_gamma:40/x.jpg"
+    end
+
+    test "is written whatever its strengths are" do
+      for method <- [:display_p3, :hsl, :encoded, nil],
+          strength <- [nil, "1", 1, 0, -1.0e308, 1.0e308, 1.0e-308, 10 ** 400],
+          provider <- [:cloudflare, :cloudinary, :imgix, :imagekit, :iiif] do
+        adjust = %Ops.Adjust{
+          method: method,
+          brightness: strength,
+          contrast: strength,
+          saturation: strength,
+          gamma: strength
+        }
+
+        assert effect_url(provider, adjust) =~ "x"
       end
     end
   end
