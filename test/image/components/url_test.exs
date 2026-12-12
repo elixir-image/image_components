@@ -443,11 +443,11 @@ defmodule Image.Components.URLTest do
     test "blur is each provider's level for the sigma, within its range" do
       for {sigma, cloudflare, cloudinary, imgix, imagekit} <- [
             {0.1, 1, 9, 1, 1},
-            {1.0, 2, 85, 9, 1},
-            {2.0, 4, 170, 17, 2},
-            {5.0, 10, 425, 43, 5},
-            {10.0, 20, 850, 85, 10},
-            {85.0, 170, 2000, 723, 85},
+            {1.0, 1, 85, 9, 1},
+            {2.0, 3, 170, 17, 2},
+            {5.0, 9, 425, 43, 5},
+            {10.0, 19, 850, 85, 10},
+            {85.0, 169, 2000, 723, 85},
             {1.0e308, 250, 2000, 2000, 100}
           ] do
         blur = %Ops.Blur{sigma: sigma}
@@ -482,8 +482,47 @@ defmodule Image.Components.URLTest do
       end
     end
 
-    test "a sigma of 0 writes nothing" do
-      for op <- [%Ops.Blur{sigma: 0}, %Ops.Sharpen{sigma: 0.0}] do
+    test "a whole Gaussian blur is written at its own sigma by the CDNs that blur by one" do
+      blur = %Ops.Blur{sigma: 4.0, mask: :full}
+
+      assert effect_url(:cloudflare, blur) == "/cdn-cgi/image/blur=8/x.jpg"
+      assert effect_url(:cloudinary, blur) == "/demo/image/upload/e_blur:400/x.jpg"
+      assert effect_url(:imgix, blur) == "/x.jpg?blur=40"
+      assert effect_url(:imagekit, blur) == "/demo/tr:bl-5/x.jpg"
+    end
+
+    # The masks image_plug reads Cloudflare's `sharpen=2`, imgix's
+    # `sharp=30`, Cloudinary's `e_sharpen` and ImageKit's `e-usm` as.
+    test "an unsharp mask is written by its amount" do
+      for {sharpen, cloudflare, cloudinary, imgix, imagekit} <- [
+            {%{average: :box, amount: 2.0}, "2", ":200", 40, "sharpen-2"},
+            {%{sigma: 1.7, amount: 0.6, light: :linear}, "1.5", ":150", 30, "sharpen-2"},
+            {%{sigma: 1.7, amount: 4.0, light: :linear}, "10", ":1000", 200, "sharpen-10"},
+            {%{sigma: 1.5, amount: 1.0, threshold: 0.025}, "1.5", "", 30, "usm-0-1.5-1-0.05"},
+            {%{sigma: 2.0, amount: 0.8, radius: 1}, "0.8", ":80", 16, "usm-1-2-0.8-0"},
+            {%{sigma: 1.0e308, amount: 1.0e308}, "10", ":2000", 100, "usm-0-1000-1000-0"}
+          ] do
+        sharpen = struct!(%Ops.Sharpen{method: :unsharp_mask}, sharpen)
+
+        assert effect_url(:cloudflare, sharpen) == "/cdn-cgi/image/sharpen=#{cloudflare}/x.jpg"
+
+        assert effect_url(:cloudinary, sharpen) ==
+                 "/demo/image/upload/e_sharpen#{cloudinary}/x.jpg"
+
+        assert effect_url(:imgix, sharpen) == "/x.jpg?sharp=#{imgix}"
+        assert effect_url(:imagekit, sharpen) == "/demo/tr:e-#{imagekit}/x.jpg"
+      end
+    end
+
+    test "a sigma or amount of 0, or one that is not a number, writes nothing" do
+      for op <- [
+            %Ops.Blur{sigma: 0},
+            %Ops.Blur{sigma: nil, mask: :full, light: :linear},
+            %Ops.Sharpen{sigma: 0.0},
+            %Ops.Sharpen{method: :unsharp_mask, sigma: 1.7, amount: 0.0, light: :linear},
+            %Ops.Sharpen{method: :unsharp_mask, average: :box, amount: nil},
+            %Ops.Sharpen{method: :unsharp_mask, sigma: 1.0e-300, amount: 1.0}
+          ] do
         assert effect_url(:cloudflare, op) == "/cdn-cgi/image/format=auto/x.jpg"
         assert effect_url(:cloudinary, op) == "/demo/image/upload/x.jpg"
         assert effect_url(:imgix, op) == "/x.jpg"

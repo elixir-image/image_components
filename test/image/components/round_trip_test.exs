@@ -185,9 +185,8 @@ defmodule Image.Components.RoundTripTest do
         url = URL.cloudflare(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_cloudflare(url)
 
-        # Cloudflare's blur token is `round(sigma * 2)`; the
-        # parser inverts that. Equality is approximate within
-        # rounding error.
+        # Cloudflare's `blur` is a whole number, so the sigma comes
+        # back within its rounding.
         assert blur = Enum.find(parsed.ops, &match?(%Ops.Blur{}, &1))
         assert_in_delta blur.sigma, sigma, 1.0
       end
@@ -279,6 +278,92 @@ defmodule Image.Components.RoundTripTest do
   end
 
   # Every value of `Ops.Resize.gravity()` through every projector.
+  # These start from the URL: each level of each provider's blur and sharpen
+  # is written back as it was read.
+  describe "blur and sharpen" do
+    test "Cloudflare" do
+      for level <- Enum.concat([1..250//7, [250]]) do
+        assert_written_back(:cloudflare, "blur=#{level}")
+      end
+
+      for level <- ["0.1", "0.5", "1", "2", "2.5", "10"] do
+        assert_written_back(:cloudflare, "sharpen=#{level}")
+      end
+    end
+
+    test "Cloudinary" do
+      for effect <- ["e_blur", "e_sharpen"], level <- Enum.concat([2..2000//37, [2000]]) do
+        assert_written_back(:cloudinary, "#{effect}:#{level}")
+      end
+
+      assert_written_back(:cloudinary, "e_sharpen")
+    end
+
+    test "imgix" do
+      for level <- Enum.concat([7..2000//37, [997, 1250, 2000]]) do
+        assert_written_back(:imgix, "blur=#{level}")
+        assert_written_back(:imgix, "sharp=#{level}")
+      end
+    end
+
+    test "ImageKit" do
+      for level <- 1..10 do
+        assert_written_back(:imagekit, "e-sharpen-#{level}")
+        assert_written_back(:imagekit, "bl-#{level * 10}")
+      end
+
+      for effect <- ["e-sharpen", "e-usm-2-2-0.8-0.024", "e-usm-0-1.5-1-0", "e-usm-2000-5-1-0"] do
+        assert_written_back(:imagekit, effect)
+      end
+
+      # The defaults of an `e-usm` are written out.
+      assert written_back(:imagekit, "e-usm") == "/demo/tr:e-usm-1-1-2-0.004/x.jpg"
+    end
+
+    test "a level of 0 is written as no effect" do
+      for {provider, options} <- [
+            cloudflare: "blur=0,sharpen=0",
+            cloudinary: "e_blur:0/e_sharpen:0",
+            imgix: "blur=0&sharp=0",
+            imagekit: "e-sharpen-0"
+          ] do
+        refute written_back(provider, options) =~ ~r/blur|sharp/
+      end
+    end
+
+    defp assert_written_back(provider, options) do
+      expected = %{
+        cloudflare: "/cdn-cgi/image/#{options}/x.jpg",
+        cloudinary: "/demo/image/upload/#{options}/x.jpg",
+        imgix: "/x.jpg?#{options}",
+        imagekit: "/demo/tr:#{options}/x.jpg"
+      }
+
+      assert written_back(provider, options) == expected[provider]
+    end
+
+    defp written_back(provider, options) do
+      {:ok, pipeline} = parse_options(provider, options)
+      apply(URL, provider, [%{pipeline | output: nil}, [source_path: "/x.jpg"]])
+    end
+
+    defp parse_options(:cloudflare, options) do
+      CloudflareOptions.parse(options)
+    end
+
+    defp parse_options(:cloudinary, options) do
+      CloudinaryOptions.parse(options)
+    end
+
+    defp parse_options(:imgix, options) do
+      ImgixOptions.parse(options)
+    end
+
+    defp parse_options(:imagekit, options) do
+      ImageKitOptions.parse(options)
+    end
+  end
+
   describe "gravity" do
     for provider <- @providers,
         gravity <-

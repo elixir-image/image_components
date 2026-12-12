@@ -109,11 +109,13 @@ defmodule Image.Components.URL do
 
   A blur or sharpen is a sigma, written on each provider's own scale so
   that it is about as strong on each: `blur: 5.0` and `sharpen: 1.5` are
-  Cloudflare's `blur=10` and `sharpen=1.5`, Cloudinary's `e_blur:425` and
+  Cloudflare's `blur=9` and `sharpen=1.5`, Cloudinary's `e_blur:425` and
   `e_sharpen:150`, imgix's `blur=43` and `sharp=30`, and ImageKit's
   `bl-5` and `e-sharpen-2`, whose steps are whole. Each stops at the
   provider's limit, a sigma of 5 for imgix's sharpen and 10 for
-  Cloudflare's and ImageKit's.
+  Cloudflare's and ImageKit's. One that image_plug read from a provider's
+  URL is written to that provider as it was, and to the others at about
+  the same strength.
 
   Gravity differs too. **Cloudflare** has no corner names, so the
   four corner gravities are written as the focal point at that
@@ -1182,21 +1184,29 @@ defmodule Image.Components.URL do
   end
 
   defp cloudflare_blur_sharpen(pipeline) do
-    blur = level(find_op(pipeline, Ops.Blur), 2, 250)
-
     []
-    |> opt("blur", blur)
-    |> opt("sharpen", cloudflare_sharpen(find_op(pipeline, Ops.Sharpen)))
+    |> opt("blur", cloudflare_blur(blur_sigma(find_op(pipeline, Ops.Blur))))
+    |> opt("sharpen", cloudflare_sharpen(sharpen_sigma(find_op(pipeline, Ops.Sharpen))))
+  end
+
+  # `blur=N` is a triangular kernel of radius N, a whole number up to 250,
+  # which spreads as far as `Image.blur/2` by `sqrt(N * (N + 2)) / 2`.
+  defp cloudflare_blur(sigma) when sigma > 0 do
+    level(:math.sqrt(4 * sigma * sigma + 1) - 1, 1, 250)
+  end
+
+  defp cloudflare_blur(_sigma) do
+    nil
   end
 
   # `sharpen=` is the sigma itself, a decimal up to 10.
-  defp cloudflare_sharpen(%Ops.Sharpen{sigma: sigma}) when is_number(sigma) and sigma > 0 do
+  defp cloudflare_sharpen(sigma) when sigma > 0 do
     sigma
     |> min(10)
     |> format_multiplier()
   end
 
-  defp cloudflare_sharpen(_sharpen) do
+  defp cloudflare_sharpen(_sigma) do
     nil
   end
 
@@ -1282,16 +1292,83 @@ defmodule Image.Components.URL do
   # A blur's or sharpen's sigma on a provider's own scale, an integer from
   # 1 to `maximum`; `nil` for none. The scales were measured on each CDN's
   # public demo images against `Image.blur/2` and `Image.sharpen/2` by the
-  # same sigma, at several strengths. `Image.blur/2` cuts off the tail of
-  # the Gaussian, so it spreads about 0.85 times as far as an uncut blur of
-  # its sigma, which is what Cloudinary's and imgix's are.
-  defp level(%{sigma: sigma}, scale, maximum) when is_number(sigma) and sigma > 0 do
+  # same sigma, at several strengths.
+  defp level(sigma, scale, maximum) when sigma > 0 do
     level = round(min(sigma, maximum / scale) * scale)
     max(level, 1)
   end
 
-  defp level(_op, _scale, _maximum) do
+  defp level(_sigma, _scale, _maximum) do
     nil
+  end
+
+  # The sigma by which `Image.blur/2` blurs as the op does, or 0 for none.
+  # It cuts off the tail of the Gaussian, so it spreads about 0.85 times as
+  # far as a whole one, which is what Cloudinary and imgix blur by.
+  defp blur_sigma(%Ops.Blur{mask: :full, sigma: sigma}) do
+    strength(sigma) / 0.85
+  end
+
+  defp blur_sigma(%Ops.Blur{sigma: sigma}) do
+    strength(sigma)
+  end
+
+  defp blur_sigma(nil) do
+    0
+  end
+
+  # The sigma by which `Image.sharpen/2` sharpens about as much as the op
+  # does, or 0 for none. An unsharp mask, which is what image_plug reads
+  # most providers' sharpening as, has its strength in `:amount`:
+  #
+  # * averaged over a box, Cloudflare's `sharpen=`, it is the amount.
+  #
+  # * in linear light, imgix's `sharp=`, it is 2.5 times the amount.
+  #
+  # * as Cloudinary's `e_sharpen:`, whose amount follows from its sigma, it
+  #   is the sigma.
+  #
+  # * otherwise it is about the amount times the reach of the Gaussian.
+  defp sharpen_sigma(%Ops.Sharpen{method: :unsharp_mask, average: :box} = sharpen) do
+    strength(sharpen.amount)
+  end
+
+  defp sharpen_sigma(%Ops.Sharpen{method: :unsharp_mask, light: :linear} = sharpen) do
+    strength(sharpen.amount) * 2.5
+  end
+
+  defp sharpen_sigma(%Ops.Sharpen{method: :unsharp_mask} = sharpen) do
+    sigma = strength(sharpen.sigma)
+    amount = strength(sharpen.amount)
+
+    if sigma > 0 and abs(amount - cloudinary_amount(sigma)) < 1.0e-6 do
+      sigma
+    else
+      amount * min(sigma, sharpen.radius || sigma)
+    end
+  end
+
+  defp sharpen_sigma(%Ops.Sharpen{sigma: sigma}) do
+    strength(sigma)
+  end
+
+  defp sharpen_sigma(nil) do
+    0
+  end
+
+  # The amount of the unsharp mask that is `e_sharpen:` by `sigma`.
+  defp cloudinary_amount(sigma) do
+    1 / (1 + 1 / (2 * :math.pi() * sigma * sigma))
+  end
+
+  # A sigma or an amount, 0 for one too small to show or not a number. The
+  # cap is far above every provider's limit, and small enough to multiply.
+  defp strength(value) when is_number(value) and value > 0.001 do
+    min(value, 1.0e6)
+  end
+
+  defp strength(_value) do
+    0
   end
 
   # A colour given as `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, as six
@@ -1815,10 +1892,25 @@ defmodule Image.Components.URL do
   end
 
   defp cloudinary_blur_sharpen(pipeline) do
-    blur = level(find_op(pipeline, Ops.Blur), 85, 2000)
-    sharpen = level(find_op(pipeline, Ops.Sharpen), 100, 2000)
+    blur = level(blur_sigma(find_op(pipeline, Ops.Blur)), 85, 2000)
 
-    cloudinary_effect("blur", blur) ++ cloudinary_effect("sharpen", sharpen)
+    cloudinary_effect("blur", blur) ++ cloudinary_sharpen(find_op(pipeline, Ops.Sharpen))
+  end
+
+  # An `e_sharpen` with no level is a mask of its own, not one of the levels.
+  defp cloudinary_sharpen(%Ops.Sharpen{
+         method: :unsharp_mask,
+         average: :gaussian,
+         light: :encoded,
+         sigma: 1.5,
+         amount: 1.0,
+         threshold: 0.025
+       }) do
+    ["e_sharpen"]
+  end
+
+  defp cloudinary_sharpen(sharpen) do
+    cloudinary_effect("sharpen", level(sharpen_sigma(sharpen), 100, 2000))
   end
 
   defp cloudinary_effect(_name, nil) do
@@ -2013,8 +2105,37 @@ defmodule Image.Components.URL do
 
   defp imgix_blur_sharpen(pipeline) do
     []
-    |> qs("blur", level(find_op(pipeline, Ops.Blur), 8.5, 2000))
-    |> qs("sharp", level(find_op(pipeline, Ops.Sharpen), 20, 100))
+    |> qs("blur", imgix_blur(find_op(pipeline, Ops.Blur)))
+    |> qs("sharp", imgix_sharpen(find_op(pipeline, Ops.Sharpen)))
+  end
+
+  # imgix's mask reaches at most 400 pixels, so a `blur` of many hundreds
+  # spreads less than a whole Gaussian of its sigma, and image_plug reads it
+  # as the sigma it spreads by. The level is the one nearest to that.
+  defp imgix_blur(%Ops.Blur{mask: :full, light: :linear, sigma: sigma})
+       when is_number(sigma) and sigma > 50 do
+    Enum.min_by(500..2000, &abs(imgix_spread(&1 / 10) - sigma))
+  end
+
+  defp imgix_blur(blur) do
+    level(blur_sigma(blur), 8.5, 2000)
+  end
+
+  # The standard deviation of a Gaussian of `sigma` cut off at 400 pixels.
+  defp imgix_spread(sigma) do
+    reach = 400 / sigma
+    density = :math.exp(-reach * reach / 2) / :math.sqrt(2 * :math.pi())
+    sigma * :math.sqrt(1 - 2 * reach * density / :math.erf(reach / :math.sqrt(2)))
+  end
+
+  # `sharp` is documented up to 100, though imgix goes on past it, so one
+  # read from an imgix URL is written as it was.
+  defp imgix_sharpen(%Ops.Sharpen{method: :unsharp_mask, light: :linear} = sharpen) do
+    level(sharpen_sigma(sharpen), 20, 50_000)
+  end
+
+  defp imgix_sharpen(sharpen) do
+    level(sharpen_sigma(sharpen), 20, 100)
   end
 
   # imgix's `orient` replaces the EXIF orientation the image is turned
@@ -2270,22 +2391,40 @@ defmodule Image.Components.URL do
 
   defp imagekit_blur_sharpen(pipeline) do
     []
-    |> ik_opt("bl", level(find_op(pipeline, Ops.Blur), 1, 100))
+    |> ik_opt("bl", level(blur_sigma(find_op(pipeline, Ops.Blur)), 1, 100))
     |> ik_opt("e", imagekit_sharpen(find_op(pipeline, Ops.Sharpen)))
   end
 
   # `e-sharpen-N` is an integer from 1 to 10, the sigma itself. A higher
   # one, or none, is ImageKit's default, which sharpens less than 1 does
   # and so is the nearest to a sigma below it.
-  defp imagekit_sharpen(%Ops.Sharpen{sigma: sigma}) when sigma > 0 and sigma < 0.75 do
-    "sharpen"
+  #
+  # `e-usm-<radius>-<sigma>-<amount>-<threshold>` is an unsharp mask by a
+  # Gaussian, whose radius of 0 is none and whose threshold is doubled.
+  defp imagekit_sharpen(sharpen) do
+    sigma = sharpen_sigma(sharpen)
+
+    cond do
+      sigma <= 0 -> nil
+      gaussian_mask?(sharpen) -> imagekit_unsharp_mask(sharpen)
+      sigma < 0.75 -> "sharpen"
+      true -> "sharpen-#{level(sigma, 1, 10)}"
+    end
   end
 
-  defp imagekit_sharpen(sharpen) do
-    case level(sharpen, 1, 10) do
-      nil -> nil
-      level -> "sharpen-#{level}"
-    end
+  defp gaussian_mask?(%Ops.Sharpen{method: method, average: average, light: light}) do
+    {method, average, light} == {:unsharp_mask, :gaussian, :encoded}
+  end
+
+  defp imagekit_unsharp_mask(sharpen) do
+    numbers = [
+      min(strength(sharpen.radius), 4000),
+      min(strength(sharpen.sigma), 1000),
+      min(strength(sharpen.amount), 1000),
+      2 * min(positive(sharpen.threshold) || 0, 1)
+    ]
+
+    "usm-" <> Enum.map_join(numbers, "-", &format_multiplier/1)
   end
 
   defp imagekit_rotate(%Ops.Rotate{angle: angle}) do

@@ -461,6 +461,25 @@ defmodule Image.Components.LiveCdnTest do
       end
     end
 
+    # The mask image_plug reads Cloudinary's `e_sharpen:200` as.
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
+      test "#{provider} sharpens about as much as an unsharp mask" do
+        mask = [sigma: 2.0, amount: 1 / (1 + 1 / (8 * :math.pi()))]
+        plain = with_effects(unquote(provider), [])
+        op = struct!(%Ops.Sharpen{method: :unsharp_mask}, mask)
+        change = difference(with_effects(unquote(provider), [op]), plain)
+
+        [half, double] =
+          for scale <- [0.5, 2.0] do
+            options = Keyword.update!(mask, :amount, &(&1 * scale))
+            {:ok, expected} = Image.unsharp_mask(plain, options)
+            difference(expected, plain)
+          end
+
+        assert change > half and change < double
+      end
+    end
+
     # Cloudflare's sharpen grows faster than `Image.sharpen/2` above 1.
     for {provider, sigmas} <- [
           cloudflare: [1.0],

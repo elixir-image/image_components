@@ -440,12 +440,12 @@ defmodule Image.ComponentsTest do
       attributes = [widths: [400, 800, 1600], blur: 4, sharpen: 2.0]
 
       assert blurs_and_sharpens([width: 800] ++ attributes) ==
-               [{"4", "1"}, {"8", "2"}, {"16", "4"}]
+               [{"3", "1"}, {"7", "2"}, {"15", "4"}]
 
       assert blurs_and_sharpens([width: 800, fit: :scale_up] ++ attributes) ==
-               [{"4", "1"}, {"8", "2"}, {"16", "4"}]
+               [{"3", "1"}, {"7", "2"}, {"15", "4"}]
 
-      assert blurs_and_sharpens(attributes) == [{"8", "2"}, {"8", "2"}, {"8", "2"}]
+      assert blurs_and_sharpens(attributes) == [{"7", "2"}, {"7", "2"}, {"7", "2"}]
     end
 
     test "rows of a fit that does not scale keep the blur of src" do
