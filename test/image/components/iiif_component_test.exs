@@ -471,6 +471,61 @@ defmodule Image.Components.IIIFComponentTest do
     end
   end
 
+  describe "any attribute value" do
+    @any_values [
+      nil,
+      true,
+      :"",
+      :nope,
+      "",
+      "x",
+      <<255>>,
+      <<1::3>>,
+      0,
+      -1,
+      5,
+      22.5,
+      1.0e308,
+      -1.0e308,
+      1.0e-308,
+      10 ** 400,
+      -(10 ** 400),
+      {},
+      {10 ** 400, 1},
+      {1, 10 ** 400},
+      {:crop_offset, 10 ** 400, 1},
+      {:focal, 10 ** 400, 0},
+      {:pixels, 10 ** 400, 1, 1, 1},
+      {:percent, 1.0e-308, 1, 1, 1},
+      %{},
+      [],
+      [1 | 2],
+      ["a" | :b],
+      [:avif | :webp],
+      [10 ** 400, 400],
+      [%{}],
+      %URI{host: "h", path: "x"}
+    ]
+
+    test "renders in every mode" do
+      for mode <- [:static, :tiles, :viewer],
+          nonce <- [nil, "n"],
+          %{name: name} <- IIIF.__components__().iiif.attrs,
+          name != :rest,
+          value <- @any_values do
+        assigns =
+          Map.put(
+            %{src: "/cat.jpg", mode: mode, nonce: nonce, source_width: 900, source_height: 600},
+            name,
+            value
+          )
+
+        html = render_component(&IIIF.iiif/1, assigns)
+        assert String.valid?(html), "#{name}=#{inspect(value)} in #{mode}"
+      end
+    end
+  end
+
   describe ":static with invalid attributes" do
     test "renders the URL built without them rather than raising" do
       expected = render_component(&IIIF.iiif/1, src: "/cat.jpg", width: 400)

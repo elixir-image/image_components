@@ -532,6 +532,12 @@ defmodule Image.Components.IIIF do
   defp fallback_attributes(style), do: %{style: style}
 
   defp viewer_name(viewer) when is_atom(viewer) and not is_nil(viewer), do: Atom.to_string(viewer)
-  defp viewer_name(viewer) when is_binary(viewer) and viewer != "", do: viewer
+
+  defp viewer_name(viewer) when is_binary(viewer) and viewer != "" do
+    if String.valid?(viewer) do
+      viewer
+    end
+  end
+
   defp viewer_name(_viewer), do: nil
 end

@@ -181,7 +181,9 @@ defmodule Image.Components.URL do
   alias Image.Plug.Pipeline.Ops
 
   @typedoc """
-  Per-builder options, shared across the four projectors.
+  Per-builder options, shared across the projectors. `:host`,
+  `:cloudinary_account`, `:imagekit_endpoint` and `:iiif_prefix`
+  take their default when given a value that is not text.
 
     * `:source_path` — the source's URL path, with or without a
       leading slash, or an absolute URL. Cloudflare, Cloudinary, and
@@ -264,6 +266,10 @@ defmodule Image.Components.URL do
   # and the `%` of an escape. See `percent_encode/1`.
   @source_delimiters ~c"/:@?!$&'()*+;=%"
 
+  # Far above the multiplier at which any provider stops, so that its
+  # percentage cannot overflow a float.
+  @max_multiplier 1.0e6
+
   defguardp is_pixel(value) when is_integer(value) and value >= 0
 
   @doc """
@@ -305,7 +311,7 @@ defmodule Image.Components.URL do
       |> Enum.join(",")
 
     source = relative_source(options)
-    host = Keyword.get(options, :host, "")
+    host = text_option(options, :host, "")
 
     # Cloudflare requires a non-empty options segment; emit
     # `format=auto`, which leaves the image's size alone, when we'd otherwise
@@ -362,8 +368,8 @@ defmodule Image.Components.URL do
       |> Enum.join("/")
 
     source = relative_source(options)
-    account = Keyword.get(options, :cloudinary_account, "demo")
-    host = Keyword.get(options, :host, "")
+    account = text_option(options, :cloudinary_account, "demo")
+    host = text_option(options, :host, "")
 
     url =
       case options_segment do
@@ -407,7 +413,7 @@ defmodule Image.Components.URL do
   @spec imgix(Pipeline.t(), options()) :: String.t()
   def imgix(%Pipeline{} = pipeline, options \\ []) do
     {path, source_query} = imgix_source(encoded_source(options))
-    host = Keyword.get(options, :host, "")
+    host = text_option(options, :host, "")
 
     query =
       pipeline
@@ -460,8 +466,8 @@ defmodule Image.Components.URL do
   def imagekit(%Pipeline{} = pipeline, options \\ []) do
     options_segment = chained_segment(pipeline, &[imagekit_options(&1)], ":")
     source = relative_source(options)
-    endpoint = Keyword.get(options, :imagekit_endpoint, "demo")
-    host = Keyword.get(options, :host, "")
+    endpoint = text_option(options, :imagekit_endpoint, "demo")
+    host = text_option(options, :host, "")
 
     url =
       case options_segment do
@@ -524,8 +530,8 @@ defmodule Image.Components.URL do
   def iiif(%Pipeline{} = pipeline, options \\ []) do
     pipeline = single_stage(pipeline)
     {identifier, source_query} = iiif_source(encoded_source(options))
-    host = Keyword.get(options, :host, "")
-    prefix = Keyword.get(options, :iiif_prefix, "/iiif/3")
+    host = text_option(options, :host, "")
+    prefix = text_option(options, :iiif_prefix, "/iiif/3")
     fmt_default = Keyword.get(options, :iiif_format, :jpeg)
 
     region = iiif_region(find_op(pipeline, Ops.Crop))
@@ -583,12 +589,48 @@ defmodule Image.Components.URL do
   @spec iiif_info_url(options()) :: String.t()
   def iiif_info_url(options \\ []) do
     {identifier, _source_query} = iiif_source(encoded_source(options))
-    host = Keyword.get(options, :host, "")
-    prefix = Keyword.get(options, :iiif_prefix, "/iiif/3")
+    host = text_option(options, :host, "")
+    prefix = text_option(options, :iiif_prefix, "/iiif/3")
     "#{host}#{prefix}/#{identifier}/info.json"
   end
 
   # ─── shared helpers ──────────────────────────────────────────────
+
+  # A part of the URL that the caller gives as text. Anything that is not
+  # text gives the default rather than raising.
+  defp text_option(options, key, default) do
+    options
+    |> Keyword.get(key)
+    |> text(default)
+  end
+
+  defp text(value, default) when is_binary(value) do
+    if String.valid?(value) do
+      value
+    else
+      default
+    end
+  end
+
+  defp text(value, _default)
+       when is_atom(value) and not is_nil(value) and not is_boolean(value) do
+    Atom.to_string(value)
+  end
+
+  defp text(value, _default) when is_integer(value) do
+    Integer.to_string(value)
+  end
+
+  # A `URI`, such as a Phoenix endpoint's `struct_url/0`. One with a host and
+  # a relative path has no string form.
+  defp text(%URI{host: host, path: path} = uri, _default)
+       when is_binary(host) and (path in [nil, ""] or binary_part(path, 0, 1) == "/") do
+    URI.to_string(uri)
+  end
+
+  defp text(_value, default) do
+    default
+  end
 
   # The source as every provider but imgix and IIIF carries it: the path,
   # relative to what comes before it, and the source's own query.
@@ -957,7 +999,7 @@ defmodule Image.Components.URL do
   end
 
   defp signing_keys([_ | _] = keys) do
-    if Enum.all?(keys, &valid_signing_key?/1) do
+    if not List.improper?(keys) and Enum.all?(keys, &valid_signing_key?/1) do
       {:ok, keys}
     else
       :unsigned
@@ -1449,8 +1491,8 @@ defmodule Image.Components.URL do
 
   defp cloudinary_vignette(nil), do: []
 
-  defp cloudinary_vignette(%Ops.Vignette{strength: s}) when s > 0,
-    do: ["e_vignette:#{round(s * 100)}"]
+  defp cloudinary_vignette(%Ops.Vignette{strength: s}) when is_number(s) and s > 0,
+    do: ["e_vignette:#{round(min(s, 1) * 100)}"]
 
   defp cloudinary_vignette(_), do: []
 
@@ -1605,7 +1647,7 @@ defmodule Image.Components.URL do
   end
 
   defp cloudinary_face_zoom(:face, z) when is_number(z) and z > 0.0 do
-    :erlang.float_to_binary(z * 1.0, [:compact, decimals: 4])
+    :erlang.float_to_binary(min(z, 1) * 1.0, [:compact, decimals: 4])
   end
 
   defp cloudinary_face_zoom(_gravity, _z), do: nil
@@ -1678,17 +1720,24 @@ defmodule Image.Components.URL do
 
   defp cloudinary_adjust_effects(%Ops.Adjust{} = a) do
     []
-    |> cloudinary_centered_effect("brightness", a.brightness)
+    |> Kernel.++(cloudinary_effect("brightness", centered_percent(a.brightness)))
     |> Kernel.++(cloudinary_effect("contrast", cloudinary_contrast(a.contrast)))
-    |> cloudinary_centered_effect("saturation", a.saturation)
-    |> cloudinary_centered_effect("gamma", a.gamma)
+    |> Kernel.++(cloudinary_effect("saturation", centered_percent(a.saturation)))
+    |> Kernel.++(cloudinary_effect("gamma", centered_percent(a.gamma)))
   end
 
-  defp cloudinary_centered_effect(acc, _name, value) when value == 1.0, do: acc
+  # A multiplier as a percentage either side of `1.0`, which is `nil`.
+  defp centered_percent(value) when is_number(value) and value != 1 do
+    in_range =
+      value
+      |> max(-@max_multiplier)
+      |> min(@max_multiplier)
 
-  defp cloudinary_centered_effect(acc, name, value) do
-    pct = round((value - 1.0) * 100)
-    acc ++ ["e_#{name}:#{pct}"]
+    round((in_range - 1) * 100)
+  end
+
+  defp centered_percent(_value) do
+    nil
   end
 
   # Cloudinary's `e_contrast` is a curve and no percentage: measured on its
@@ -1867,8 +1916,8 @@ defmodule Image.Components.URL do
   defp imgix_adjust(%Ops.Adjust{} = a) do
     []
     |> qs("bri", imgix_brightness(a.brightness))
-    |> qs_centered("con", a.contrast)
-    |> qs_centered("sat", a.saturation)
+    |> qs("con", centered_percent(a.contrast))
+    |> qs("sat", centered_percent(a.saturation))
     |> qs("gam", imgix_gamma(a.gamma))
   end
 
@@ -1893,7 +1942,7 @@ defmodule Image.Components.URL do
   # value to the power `(1 + N / 100) ** 1.75`, where a gamma of `g` raises
   # it to `1 / g`.
   defp imgix_gamma(gamma) when is_number(gamma) and gamma > 0 and gamma != 1 do
-    level = round((:math.pow(gamma, -1 / 1.75) - 1) * 100)
+    level = round((:math.pow(min(gamma, @max_multiplier), -1 / 1.75) - 1) * 100)
 
     level
     |> max(-100)
@@ -1903,9 +1952,6 @@ defmodule Image.Components.URL do
   defp imgix_gamma(_gamma) do
     nil
   end
-
-  defp qs_centered(acc, _key, value) when value == 1.0, do: acc
-  defp qs_centered(acc, key, value), do: qs(acc, key, round((value - 1.0) * 100))
 
   defp imgix_blur_sharpen(pipeline) do
     []
@@ -2093,7 +2139,7 @@ defmodule Image.Components.URL do
   end
 
   defp imagekit_face_zoom(z) when is_number(z) and z > 0.0 do
-    :erlang.float_to_binary(z * 1.0, [:compact, decimals: 4])
+    :erlang.float_to_binary(min(z, 1) * 1.0, [:compact, decimals: 4])
   end
 
   defp imagekit_face_zoom(_), do: nil

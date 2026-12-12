@@ -231,6 +231,87 @@ defmodule Image.ComponentsTest do
     end
   end
 
+  describe "image/1 and picture/1 render any attribute value" do
+    @any_values [
+      nil,
+      true,
+      :"",
+      :nope,
+      "",
+      "x",
+      <<255>>,
+      <<1::3>>,
+      0,
+      -1,
+      5,
+      22.5,
+      1.0e308,
+      -1.0e308,
+      1.0e-308,
+      10 ** 400,
+      -(10 ** 400),
+      {},
+      {10 ** 400, 1},
+      {1, 10 ** 400},
+      {:crop_offset, 10 ** 400, 1},
+      {:focal, 10 ** 400, 0},
+      {:pixels, 10 ** 400, 1, 1, 1},
+      {:percent, 1.0e-308, 1, 1, 1},
+      %{},
+      [],
+      [1 | 2],
+      ["a" | :b],
+      [:avif | :webp],
+      [10 ** 400, 400],
+      [%{}],
+      %URI{host: "h", path: "x"}
+    ]
+
+    @any_bases [
+      %{width: 300},
+      %{width: 300, height: 200, widths: [200, 400], blur: 2, aspect_ratio: 1.5},
+      %{height: 300, aspect_ratio: 2, widths: [200], fit: :scale_up},
+      %{width: 300, widths: [200], fit: :extract, gravity: {:crop_offset, 5, 5}, rotate: 90}
+    ]
+
+    test "on every provider" do
+      components = [image: &Components.image/1, picture: &Components.picture/1]
+
+      for {name, component} <- components,
+          attribute <- attribute_names(name),
+          provider <- @providers,
+          base <- @any_bases,
+          value <- @any_values do
+        assigns =
+          base
+          |> Map.merge(%{src: "/cat.jpg", provider: provider})
+          |> Map.put(attribute, value)
+
+        html = render_component(component, assigns)
+        assert String.valid?(html), "#{name} #{attribute}=#{inspect(value)} on #{provider}"
+      end
+    end
+
+    test "with src as given when there is no such provider" do
+      for provider <- [nil, :nope, "cloudflare", %{}] do
+        assigns = [src: "/a b.jpg?v=1", provider: provider, width: 300, widths: [200, 400]]
+
+        html = render_component(&Components.image/1, assigns)
+        assert String.trim(html) == ~s(<img src="/a b.jpg?v=1" width="300">)
+
+        html = render_component(&Components.picture/1, assigns)
+        assert html =~ ~s(<img src="/a b.jpg?v=1" width="300">)
+        refute html =~ "<source"
+      end
+    end
+
+    defp attribute_names(component) do
+      for %{name: name} <- Components.__components__()[component].attrs, name != :rest do
+        name
+      end
+    end
+  end
+
   describe "image/1 render" do
     test "renders an <img> with the projected URL" do
       assigns = %{}

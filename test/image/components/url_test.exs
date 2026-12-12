@@ -709,6 +709,48 @@ defmodule Image.Components.URLTest do
       end
     end
 
+    test "a part of the URL that is not text is its default" do
+      for value <- [nil, %{}, {1, 2}, [1 | 2], <<255>>, 1.5, true] do
+        options = [
+          source_path: "/x.jpg",
+          host: value,
+          cloudinary_account: value,
+          imagekit_endpoint: value,
+          iiif_prefix: value
+        ]
+
+        assert URL.cloudflare(@resize, options) =~ ~r{\A/cdn-cgi/image/.*/x\.jpg\z}
+        assert URL.cloudinary(@resize, options) =~ ~r{\A/demo/image/upload/.*/x\.jpg\z}
+        assert URL.imgix(@resize, options) =~ ~r{\A/x\.jpg\?}
+        assert URL.imagekit(@resize, options) =~ ~r{\A/demo/tr:.*/x\.jpg\z}
+        assert URL.iiif(@resize, options) =~ ~r{\A/iiif/3/x\.jpg/full/}
+        assert URL.iiif_info_url(options) == "/iiif/3/x.jpg/info.json"
+      end
+    end
+
+    test "a host may be a URI, and an account an atom or an integer" do
+      host = URI.parse("https://img.example.com:8443/base")
+      options = [source_path: "/x.jpg", host: host]
+
+      for {account, segment} <- [{:shop, "shop"}, {42, "42"}] do
+        assert URL.cloudinary(@resize, [cloudinary_account: account] ++ options) =~
+                 "https://img.example.com:8443/base/#{segment}/image/upload/"
+      end
+    end
+
+    test "an adjustment, zoom or vignette too large for a float does not raise" do
+      for value <- [1.0e308, -1.0e308, 10 ** 400, -(10 ** 400)],
+          provider <- [:cloudflare, :cloudinary, :imgix, :imagekit, :iiif],
+          op <- [
+            %Ops.Adjust{brightness: value, contrast: value, saturation: value, gamma: value},
+            %Ops.Resize{width: 100, height: 100, gravity: :face, fit: :cover, face_zoom: value},
+            %Ops.Vignette{strength: value}
+          ] do
+        pipeline = %Pipeline{ops: [op], output: nil}
+        assert provider |> then(&apply(URL, &1, [pipeline, []])) |> is_binary()
+      end
+    end
+
     test "an empty or invalid prefix leaves the source as given" do
       for prefix <- [nil, "", "/", "//", :uploads, :"", 42, ["/uploads"]] do
         assert URL.imgix(@resize, source_path: @source, source_prefix: prefix) ==

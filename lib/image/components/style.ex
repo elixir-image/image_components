@@ -64,7 +64,12 @@ defmodule Image.Components.Style do
     |> binary_part(0, 16)
   end
 
-  defp valid_nonce(nonce) when is_binary(nonce) and byte_size(nonce) > 0, do: nonce
+  defp valid_nonce(nonce) when is_binary(nonce) and byte_size(nonce) > 0 do
+    if String.valid?(nonce) do
+      nonce
+    end
+  end
+
   defp valid_nonce(_nonce), do: nil
 
   # LiveView renders `style={nil}` as `style=""`, which a strict

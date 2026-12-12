@@ -34,6 +34,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* The components render any attribute value: a number too large for a float, a list such as `[400 | 800]`, a `host` that is not text and an unknown `provider`, which shows `src` as given, all raised.
+
 * Every `widths` row shows what `src` shows with the `:extract`, `:pad_unscaled` and `:pad_extract` fits and a gravity in pixels, and a `:scale_up` row has its stated width.
 
 * `URL.iiif/2` writes a resize with no size as `max`, not `^max`, which asks for the largest enlargement the server allows.

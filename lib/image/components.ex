@@ -105,6 +105,10 @@ defmodule Image.Components do
   # cannot overflow a float.
   @max_sigma 1.0e6
 
+  # More pixels than any provider has in a side of an image. A larger number
+  # is no size, and dividing by it can overflow a float.
+  @max_dimension 10_000_000
+
   # The providers whose `:scale_up` never shrinks an image to its box.
   @unshrinking_providers [:cloudflare, :cloudinary]
   @formats [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2, :pdf, :json]
@@ -134,8 +138,9 @@ defmodule Image.Components do
     (`~p"/images/cat.jpg"` gains `?vsn=d` in production) stays the
     URL's query. Required.
 
-  * `provider` — `:cloudflare`, `:cloudinary`, `:imgix`, or
-    `:imagekit`. Required.
+  * `provider` — `:cloudflare`, `:cloudinary`, `:imgix`,
+    `:imagekit` or `:iiif`. Any other value has no URL to build, so
+    the `<img>` shows `src` as given. Required.
 
   * `host` — optional URL prefix (e.g. `"https://cdn.example.com"`
     or `"/img"`). Defaults to `""` (relative URL).
@@ -262,7 +267,9 @@ defmodule Image.Components do
   A transform attribute whose value is outside the domain described
   above (a `width` of `0`, a `quality` of `101`, a `fit` that is not
   one of the listed atoms, a string where a number is expected) is
-  left out of the URL. The component never raises on one.
+  left out of the URL. One that is always part of the URL (`host`,
+  `cloudinary_account`, `imagekit_endpoint`, `iiif_prefix`) is its
+  default instead. The component never raises on one.
 
   ### Returns
 
@@ -498,12 +505,12 @@ defmodule Image.Components do
   # The `<source>` rows' `sizes`: the caller's, or the default
   # when `:widths` generates their rows. Independent of an
   # explicit `srcset`, which only replaces the fallback `<img>`'s.
-  defp source_sizes(%{sizes: sizes}, _width) when is_binary(sizes) do
-    sizes
+  defp source_sizes(assigns, width) do
+    valid_text(assigns[:sizes]) || generated_sizes(assigns, width)
   end
 
-  defp source_sizes(assigns, width) do
-    case valid_widths(assigns[:widths]) do
+  defp generated_sizes(assigns, width) do
+    case valid_widths(assigns) do
       [] -> nil
       [_ | _] -> default_sizes(width)
     end
@@ -547,17 +554,37 @@ defmodule Image.Components do
   # The formats that get a `<source>`. WebP is optional in IIIF and a server
   # without it answers with an error, which a browser that has chosen the
   # `<source>` does not recover from, so IIIF has none unless asked.
-  defp source_formats(formats, provider) when is_list(formats) do
+  defp source_formats(formats, provider) do
     written = Map.get(@source_formats, provider, [])
-    Enum.filter(formats, &(&1 in written))
+
+    formats
+    |> valid_list(default_formats(provider))
+    |> Enum.filter(&(&1 in written))
   end
 
-  defp source_formats(_formats, :iiif) do
+  defp default_formats(:iiif) do
     []
   end
 
-  defp source_formats(_formats, provider) do
-    source_formats([:avif, :webp], provider)
+  defp default_formats(_provider) do
+    [:avif, :webp]
+  end
+
+  # `value` when it is a proper list, which `Enum` can walk.
+  defp valid_list(value, default) do
+    if is_list(value) and not List.improper?(value) do
+      value
+    else
+      default
+    end
+  end
+
+  # An attribute written to the page as it is given, or `nil` when it is not
+  # text.
+  defp valid_text(value) do
+    if is_binary(value) and String.valid?(value) do
+      value
+    end
   end
 
   # A `<source>`'s `srcset`: width-descriptor rows when `:widths`
@@ -613,8 +640,9 @@ defmodule Image.Components do
 
   # `value` when it is in the IR's domain for `key`, otherwise `nil`.
   # Valid values pass through unchanged.
-  defp valid(key, value) when key in [:width, :height, :dpr] and is_integer(value) and value > 0,
-    do: value
+  defp valid(key, value) when key in [:width, :height, :dpr] do
+    positive_integer(value)
+  end
 
   defp valid(:quality, value) when is_integer(value) and value in 1..100, do: value
   defp valid(:face_zoom, value) when is_number(value) and value >= 0 and value <= 1, do: value
@@ -690,10 +718,12 @@ defmodule Image.Components do
   defp maybe_prepend(ops, fields, builder), do: [builder.(fields) | ops]
 
   defp maybe_prepend_blur(ops, nil), do: ops
-  defp maybe_prepend_blur(ops, sigma), do: [%Ops.Blur{sigma: sigma * 1.0} | ops]
+  defp maybe_prepend_blur(ops, sigma), do: [%Ops.Blur{sigma: min(sigma, @max_sigma) * 1.0} | ops]
 
   defp maybe_prepend_sharpen(ops, nil), do: ops
-  defp maybe_prepend_sharpen(ops, sigma), do: [%Ops.Sharpen{sigma: sigma * 1.0} | ops]
+
+  defp maybe_prepend_sharpen(ops, sigma),
+    do: [%Ops.Sharpen{sigma: min(sigma, @max_sigma) * 1.0} | ops]
 
   defp maybe_prepend_vignette(ops, nil), do: ops
   defp maybe_prepend_vignette(ops, strength), do: [%Ops.Vignette{strength: strength * 1.0} | ops]
@@ -836,13 +866,21 @@ defmodule Image.Components do
   defp derive_size(nil, height, ratio), do: {max(round(height * ratio), 1), height}
   defp derive_size(width, height, _ratio), do: {width, height}
 
-  defp positive_integer(value) when is_integer(value) and value > 0, do: value
+  defp positive_integer(value)
+       when is_integer(value) and value > 0 and value <= @max_dimension do
+    value
+  end
+
   defp positive_integer(_value), do: nil
 
-  defp normalise_aspect_ratio(ratio) when is_number(ratio) and ratio > 0, do: ratio
+  defp normalise_aspect_ratio(ratio)
+       when is_number(ratio) and ratio >= 1 / @max_dimension and ratio <= @max_dimension do
+    ratio
+  end
 
   defp normalise_aspect_ratio({width, height})
-       when is_integer(width) and is_integer(height) and width > 0 and height > 0 do
+       when is_integer(width) and is_integer(height) and width > 0 and height > 0 and
+              width <= @max_dimension and height <= @max_dimension do
     width / height
   end
 
@@ -852,15 +890,14 @@ defmodule Image.Components do
   # `sizes` as given. Otherwise a width-descriptor `srcset` is
   # generated from `:widths`, with a default `sizes` when the
   # caller gave none.
-  defp srcset_and_sizes(%{srcset: srcset} = assigns, _url_options, _width)
-       when is_binary(srcset) do
-    {srcset, assigns[:sizes]}
-  end
-
   defp srcset_and_sizes(assigns, url_options, width) do
-    case width_srcset(assigns, url_options) do
-      nil -> {nil, assigns[:sizes]}
-      srcset -> {srcset, assigns[:sizes] || default_sizes(width)}
+    srcset = valid_text(assigns[:srcset])
+    sizes = valid_text(assigns[:sizes])
+
+    if is_nil(srcset) do
+      {width_srcset(assigns, url_options), sizes || generated_sizes(assigns, width)}
+    else
+      {srcset, sizes}
     end
   end
 
@@ -872,7 +909,7 @@ defmodule Image.Components do
   # when both are given and drops `dpr`, which a width descriptor
   # already accounts for. `nil` when there are no valid widths.
   defp width_srcset(assigns, url_options) do
-    case valid_widths(assigns[:widths]) do
+    case valid_widths(assigns) do
       [] ->
         nil
 
@@ -883,14 +920,16 @@ defmodule Image.Components do
     end
   end
 
-  defp valid_widths(widths) when is_list(widths) do
-    widths
-    |> Enum.filter(&(is_integer(&1) and &1 > 0))
+  # Without a provider every row would be the same image.
+  defp valid_widths(%{provider: provider} = assigns) when provider in @providers do
+    assigns[:widths]
+    |> valid_list([])
+    |> Enum.filter(&positive_integer/1)
     |> Enum.uniq()
     |> Enum.sort()
   end
 
-  defp valid_widths(_widths), do: []
+  defp valid_widths(_assigns), do: []
 
   defp srcset_row_url(assigns, row_width, url_options) do
     build_url(assigns.provider, srcset_row_pipeline(assigns, row_width), url_options)
@@ -968,6 +1007,7 @@ defmodule Image.Components do
   defp build_url(:imgix, pipeline, options), do: URL.imgix(pipeline, options)
   defp build_url(:imagekit, pipeline, options), do: URL.imagekit(pipeline, options)
   defp build_url(:iiif, pipeline, options), do: URL.iiif(pipeline, options)
+  defp build_url(_provider, _pipeline, options), do: valid_text(options[:source_path])
 
   # The `type` of a `<source>`. `:auto` has none, as the provider chooses.
   defp mime(:auto) do
