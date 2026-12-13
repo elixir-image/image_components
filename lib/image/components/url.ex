@@ -2342,25 +2342,48 @@ defmodule Image.Components.URL do
       imgix_trim(find_op(pipeline, Ops.Trim)),
       imgix_background(find_op(pipeline, Ops.Background)),
       imgix_fill(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize)),
-      imgix_tint(find_op(pipeline, Ops.Tint))
+      imgix_tint(find_op(pipeline, Ops.Tint) || adjust_tint(find_op(pipeline, Ops.Adjust)))
     ]
     |> Enum.concat()
   end
 
   # imgix's `monochrome=<hex>` is the closest analog to a tint
-  # op — it produces a luminance-tinted monochrome. `Ops.Tint`'s
-  # type is `[non_neg_integer()]`; the `Image.Components.image/1`
-  # component normalises hex strings into the list form before
-  # building the pipeline, so we only need to handle that here.
-  defp imgix_tint(nil), do: []
-  defp imgix_tint(%Ops.Tint{color: [r, g, b]}), do: qs([], "monochrome", rgb_to_hex(r, g, b))
-  defp imgix_tint(_), do: []
+  # op — it produces a luminance-tinted monochrome. Its strength is the
+  # alpha of `AARRGGBB` (measured on the live CDN: `00` is no tint and
+  # `FF` the same as no alpha).
+  defp imgix_tint(%Ops.Tint{color: color} = tint) do
+    with rgb when is_binary(rgb) <- rgb_hex(color),
+         alpha when alpha > 0 <- tint_alpha(Map.get(tint, :strength)) do
+      qs([], "monochrome", imgix_color({:hex, rgb, alpha}))
+    else
+      _none -> []
+    end
+  end
 
-  defp rgb_to_hex(r, g, b) do
-    [r, g, b]
-    |> Enum.map_join("", fn n ->
-      n |> Integer.to_string(16) |> String.pad_leading(2, "0") |> String.downcase()
-    end)
+  defp imgix_tint(_tint) do
+    []
+  end
+
+  defp tint_alpha(strength) when is_number(strength) do
+    strength
+    |> max(0)
+    |> min(1)
+    |> Kernel.*(255)
+    |> round()
+  end
+
+  defp tint_alpha(_strength) do
+    255
+  end
+
+  # image_plug's normaliser moves an imgix tint into the adjustment of its
+  # stage.
+  defp adjust_tint(%Ops.Adjust{} = adjust) do
+    Map.get(adjust, :tint)
+  end
+
+  defp adjust_tint(_adjust) do
+    nil
   end
 
   defp imgix_resize(nil), do: []

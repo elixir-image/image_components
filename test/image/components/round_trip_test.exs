@@ -345,6 +345,10 @@ defmodule Image.Components.RoundTripTest do
       end
 
       assert_written_back(:imgix, "bri=20&con=40&sat=-30&gam=50")
+
+      for tint <- ["monochrome=ff8000", "monochrome=80ff8000", "monochrome=01ff8000"] do
+        assert_written_back(:imgix, tint)
+      end
     end
 
     test "Cloudflare adjustments" do

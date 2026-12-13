@@ -715,6 +715,36 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "an imgix tint" do
+    test "has its strength as the alpha of the colour" do
+      for {strength, query} <- [
+            {1.0, "monochrome=ff8000"},
+            {128 / 255, "monochrome=80ff8000"},
+            {0.2, "monochrome=33ff8000"},
+            {2, "monochrome=ff8000"},
+            {"1", "monochrome=ff8000"},
+            {0, ""},
+            {-1, ""}
+          ] do
+        tint = %Ops.Tint{color: [255, 128, 0], strength: strength}
+        assert effect_url(:imgix, tint) == String.trim_trailing("/x.jpg?#{query}", "?")
+      end
+    end
+
+    test "is left out when its colour is not three channels" do
+      for color <- [[256, 0, 0], [1.5, 0, 0], [0, 0], nil, "red"] do
+        assert effect_url(:imgix, %Ops.Tint{color: color}) == "/x.jpg"
+      end
+    end
+
+    test "is taken from the adjustment that holds it" do
+      tint = %Ops.Tint{color: [255, 128, 0], method: :display_p3, strength: 0.2}
+      adjust = %Ops.Adjust{method: :display_p3, brightness: 1.2, tint: tint}
+
+      assert effect_url(:imgix, adjust) == "/x.jpg?bri=20&monochrome=33ff8000"
+    end
+  end
+
   describe "tint is expressible only as imgix monochrome" do
     setup do
       pipeline = %Pipeline{ops: [%Ops.Tint{color: [128, 80, 200]}], output: nil}
