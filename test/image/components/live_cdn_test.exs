@@ -365,7 +365,9 @@ defmodule Image.Components.LiveCdnTest do
           )
 
         rows = Regex.scan(~r/<source type="([^"]+)" srcset="([^"]+)"/, html)
-        assert length(rows) == length(@formats)
+        # Cloudflare has no PNG, so it gets no row for one.
+        assert length(rows) ==
+                 length(@formats) - if(unquote(provider) == :cloudflare, do: 1, else: 0)
 
         # A browser that takes a row accepts its type and says so, without
         # which Cloudflare answers even a `format=avif` with a PNG.

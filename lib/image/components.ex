@@ -117,7 +117,7 @@ defmodule Image.Components do
   # other would promise a type its URL does not answer with. AVIF is not an
   # IIIF format.
   @source_formats %{
-    cloudflare: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
+    cloudflare: [:auto, :avif, :webp, :jpeg, :baseline_jpeg],
     cloudinary: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
     imgix: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
     imagekit: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
@@ -246,8 +246,9 @@ defmodule Image.Components do
     `quality` with no `format`. Without either, no format is asked for.
     `:baseline_jpeg` is a JPEG that is never progressive; imgix has
     none, so it writes `jpg`, which is progressive above 128x128.
-    Cloudflare also takes `:json`, and IIIF `:gif`, `:tiff`, `:jp2` and
-    `:pdf`. A format the provider
+    Cloudflare has no `:png`: it answers a PNG for an image with alpha
+    and a JPEG otherwise, so none is asked for. Cloudflare also takes
+    `:json`, and IIIF `:gif`, `:tiff`, `:jp2` and `:pdf`. A format the provider
     has no URL for is left out, or is a JPEG on IIIF, whose URL always
     names one. Optional.
 

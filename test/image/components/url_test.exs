@@ -1600,6 +1600,23 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "a Cloudflare PNG" do
+    test "is not asked for, which Cloudflare cannot do" do
+      for {operations, written} <- [
+            {[], "metadata=copyright"},
+            {[%Operations.Resize{width: 300}], "width=300,fit=contain"}
+          ] do
+        pipeline = %Pipeline{operations: operations, output: %Operations.Format{type: :png}}
+
+        assert URL.cloudflare(pipeline, source_path: "/x.jpg") ==
+                 "/cdn-cgi/image/#{written}/x.jpg"
+      end
+
+      assert URL.cloudflare(%Pipeline{operations: [], output: nil}, source_path: "/x.jpg") ==
+               "/cdn-cgi/image/format=auto/x.jpg"
+    end
+  end
+
   describe "a baseline or progressive JPEG" do
     defp jpeg_url(provider, fields) do
       format = struct!(%Operations.Format{quality: nil}, fields)
@@ -1618,7 +1635,7 @@ defmodule Image.Components.URLTest do
             {[type: :jpeg], "format=jpeg", "f_jpg", "fm=jpg", "f-jpg"},
             {[type: :jpeg, progressive: {:above_pixels, 16_384}], "format=jpeg", "f_jpg",
              "fm=jpg", "f-jpg"},
-            {[type: :png, progressive: true], "format=png", "f_png", "fm=png", "f-png"},
+            {[type: :png, progressive: true], "metadata=copyright", "f_png", "fm=png", "f-png"},
             {[type: :jpeg, quality: 80, progressive: {:above_pixels, 13_000}],
              "format=jpeg,quality=80", "f_jpg,q_80,fl_progressive", "fm=jpg&q=80", "f-jpg"},
             {[type: :jpeg, quality: 80], "format=jpeg,quality=80", "f_jpg,q_80", "fm=jpg&q=80",

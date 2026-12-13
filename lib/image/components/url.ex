@@ -345,7 +345,7 @@ defmodule Image.Components.URL do
 
   ### Returns
 
-  * The projected URL as a string. Cloudflare requires at least one option; when the pipeline projects to nothing, `format=auto` is emitted, which lets Cloudflare choose the format.
+  * The projected URL as a string. Cloudflare requires at least one option; when the pipeline projects to nothing, `format=auto` is emitted, which lets Cloudflare choose the format, or `metadata=copyright`, its default, when the pipeline asks for a format Cloudflare cannot name, such as a PNG.
 
   ### Example
 
@@ -367,12 +367,9 @@ defmodule Image.Components.URL do
     source = relative_source(options)
     host = text_option(options, :host, "")
 
-    # Cloudflare requires a non-empty options segment; emit
-    # `format=auto`, which leaves the image's size alone, when we'd otherwise
-    # produce nothing.
     url =
       case options_segment do
-        "" -> "#{host}/cdn-cgi/image/format=auto/#{source}"
+        "" -> "#{host}/cdn-cgi/image/#{cloudflare_no_options(pipeline.output)}/#{source}"
         seg -> "#{host}/cdn-cgi/image/#{seg}/#{source}"
       end
 
@@ -1212,6 +1209,18 @@ defmodule Image.Components.URL do
   defp jpeg_scan(%Operations.Format{type: :jpeg, progressive: false}), do: :baseline
   defp jpeg_scan(_format), do: nil
 
+  # Cloudflare requires a non-empty options segment. With no output format
+  # it is `format=auto`, which leaves the image's size alone. A format that
+  # Cloudflare cannot name, such as `:png`, is nearest to none, so it is
+  # `metadata=copyright`, Cloudflare's default, which changes nothing.
+  defp cloudflare_no_options(%Operations.Format{}) do
+    "metadata=copyright"
+  end
+
+  defp cloudflare_no_options(_output) do
+    "format=auto"
+  end
+
   defp cloudflare_format(nil), do: []
 
   # Cloudflare's `jpeg` is progressive from 150x150 and `baseline-jpeg`
@@ -1228,11 +1237,12 @@ defmodule Image.Components.URL do
   defp cloudflare_format_atom(:auto), do: "auto"
   defp cloudflare_format_atom(:jpeg), do: "jpeg"
   defp cloudflare_format_atom(:baseline_jpeg), do: "baseline-jpeg"
-  defp cloudflare_format_atom(:png), do: "png"
   defp cloudflare_format_atom(:webp), do: "webp"
   defp cloudflare_format_atom(:avif), do: "avif"
   defp cloudflare_format_atom(:json), do: "json"
-  # Any other is an error on Cloudflare.
+  # Cloudflare has no `png`. Measured on the live CDN, `format=png` is the
+  # same as none: a PNG for an image with an alpha band and a JPEG for any
+  # other. So no format is written for it, nor for any other it lacks.
   defp cloudflare_format_atom(_), do: nil
 
   defp cloudflare_adjust(nil), do: []
