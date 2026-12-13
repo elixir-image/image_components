@@ -1600,6 +1600,34 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "a baseline or progressive JPEG" do
+    defp jpeg_url(provider, fields) do
+      format = struct!(%Operations.Format{quality: nil}, fields)
+      pipeline = %Pipeline{operations: [], output: format}
+      apply(URL, provider, [pipeline, [source_path: "/x.jpg"]])
+    end
+
+    test "is written in each CDN's own form" do
+      for {fields, cloudflare, cloudinary, imgix, imagekit} <- [
+            {[type: :baseline_jpeg], "format=baseline-jpeg", "f_jpg,fl_progressive:none",
+             "fm=jpg", "f-jpg"},
+            {[type: :jpeg, progressive: false], "format=baseline-jpeg",
+             "f_jpg,fl_progressive:none", "fm=jpg", "f-jpg"},
+            {[type: :jpeg, progressive: true], "format=jpeg", "f_jpg,fl_progressive", "fm=pjpg",
+             "f-jpg,pr-true"},
+            {[type: :jpeg], "format=jpeg", "f_jpg", "fm=jpg", "f-jpg"},
+            {[type: :jpeg, progressive: {:above_pixels, 16_384}], "format=jpeg", "f_jpg",
+             "fm=jpg", "f-jpg"},
+            {[type: :png, progressive: true], "format=png", "f_png", "fm=png", "f-png"}
+          ] do
+        assert jpeg_url(:cloudflare, fields) == "/cdn-cgi/image/#{cloudflare}/x.jpg"
+        assert jpeg_url(:cloudinary, fields) == "/demo/image/upload/#{cloudinary}/x.jpg"
+        assert jpeg_url(:imgix, fields) == "/x.jpg?#{imgix}"
+        assert jpeg_url(:imagekit, fields) == "/demo/tr:#{imagekit}/x.jpg"
+      end
+    end
+  end
+
   describe "where no face is found" do
     defp face_url(provider, fallback, fields \\ []) do
       resize = %Operations.Resize{width: 300, height: 100, fit: :cover, gravity: :face}

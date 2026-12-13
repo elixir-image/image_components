@@ -351,7 +351,7 @@ defmodule Image.Components.LiveCdnTest do
   describe "a <source> of a <picture>" do
     @formats [:avif, :webp, :jpeg, :baseline_jpeg, :png]
 
-    for {provider, formats} <- [cloudflare: 5, cloudinary: 4, imgix: 5, imagekit: 4] do
+    for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "answers with its type: #{provider}" do
         {host, source} = @sources[unquote(provider)]
 
@@ -365,7 +365,7 @@ defmodule Image.Components.LiveCdnTest do
           )
 
         rows = Regex.scan(~r/<source type="([^"]+)" srcset="([^"]+)"/, html)
-        assert length(rows) == unquote(formats)
+        assert length(rows) == length(@formats)
 
         # A browser that takes a row accepts its type and says so, without
         # which Cloudflare answers even a `format=avif` with a PNG.
@@ -997,6 +997,30 @@ defmodule Image.Components.LiveCdnTest do
 
   # Cloudinary's source is 864x576. An offset moves the box from where the
   # gravity puts it; a negative one puts it at the top left, cut short.
+  # A progressive JPEG has a SOF2 marker and a baseline one SOF0. Each is
+  # asked for at a size where the CDN's default would be the other, where
+  # it has one: imgix has no JPEG that is never progressive.
+  for {provider, scans} <- [
+        cloudflare: [baseline: 600],
+        cloudinary: [baseline: 600, progressive: 100],
+        imgix: [progressive: 100],
+        imagekit: [progressive: 100, baseline: 600]
+      ] do
+    test "#{provider} writes a JPEG that is progressive or baseline as asked" do
+      for {scan, width} <- unquote(scans) do
+        format = %Operations.Format{type: :jpeg, progressive: scan == :progressive}
+        pipeline = %Pipeline{operations: [%Operations.Resize{width: width}], output: format}
+        {:ok, %{status: 200, body: body}} = Req.get(demo_url(unquote(provider), pipeline))
+
+        assert jpeg_scan(body) == scan
+      end
+    end
+  end
+
+  defp jpeg_scan(body) do
+    if String.contains?(body, <<0xFF, 0xC2>>), do: :progressive, else: :baseline
+  end
+
   # Neither demo image has a face, so a face crop is cut where its fallback
   # gravity puts it.
   for {provider, fallbacks} <- [

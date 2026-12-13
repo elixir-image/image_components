@@ -540,6 +540,20 @@ defmodule Image.Components.RoundTripTest do
              find_op(parsed, Operations.Resize)
   end
 
+  test "a progressive or baseline JPEG comes back as it was asked for" do
+    for {provider, progressive, expected} <- [
+          {:cloudinary, true, %{type: :jpeg, progressive: true}},
+          {:cloudinary, false, %{type: :jpeg, progressive: false}},
+          {:imgix, true, %{type: :jpeg, progressive: true}},
+          {:imagekit, true, %{type: :jpeg, progressive: true}},
+          {:cloudflare, false, %{type: :baseline_jpeg}}
+        ] do
+      output = %Operations.Format{type: :jpeg, progressive: progressive}
+      assert {:ok, parsed} = parse_url(provider, %Pipeline{operations: [], output: output})
+      assert Map.take(parsed.output, Map.keys(expected)) == expected
+    end
+  end
+
   test "Cloudinary and imgix round-trip the gravity used where no face is found" do
     for {provider, fallbacks} <- [
           cloudinary: [:north, :center, :auto, {:pixel, 600, 500}],

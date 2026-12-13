@@ -1204,11 +1204,22 @@ defmodule Image.Components.URL do
   # `:auto` is written: without `format=auto`, Cloudflare and Cloudinary
   # (`f_auto`) keep the source's format rather than choose one from the
   # `Accept` header, and ImageKit (`f-auto`) does as its account is set.
+  # Whether a JPEG is asked to be progressive or baseline at every size.
+  # `nil` and image_plug's `{:above_pixels, _}` are each CDN's default.
+  defp jpeg_scan(%Operations.Format{type: :baseline_jpeg}), do: :baseline
+  defp jpeg_scan(%Operations.Format{type: :jpeg, progressive: true}), do: :progressive
+  defp jpeg_scan(%Operations.Format{type: :jpeg, progressive: false}), do: :baseline
+  defp jpeg_scan(_format), do: nil
+
   defp cloudflare_format(nil), do: []
 
+  # Cloudflare's `jpeg` is progressive from 150x150 and `baseline-jpeg`
+  # never is (measured on the live CDN), so a progressive JPEG is `jpeg`.
   defp cloudflare_format(%Operations.Format{} = f) do
+    type = if jpeg_scan(f) == :baseline, do: :baseline_jpeg, else: f.type
+
     []
-    |> opt("format", cloudflare_format_atom(f.type))
+    |> opt("format", cloudflare_format_atom(type))
     |> opt_unless_default("quality", f.quality, 85)
     |> opt_unless_default("metadata", f.metadata, :copyright)
   end
@@ -2264,10 +2275,15 @@ defmodule Image.Components.URL do
     []
     |> cl_opt("f", cloudinary_format_atom(f.type))
     |> cl_opt_unless_default("q", f.quality, 85)
+    |> cl_opt("fl", cloudinary_scan(jpeg_scan(f)))
   end
 
+  defp cloudinary_scan(:progressive), do: "progressive"
+  defp cloudinary_scan(:baseline), do: "progressive:none"
+  defp cloudinary_scan(_default), do: nil
+
   defp cloudinary_format_atom(:auto), do: "auto"
-  defp cloudinary_format_atom(:jpeg), do: "jpg"
+  defp cloudinary_format_atom(type) when type in [:jpeg, :baseline_jpeg], do: "jpg"
   defp cloudinary_format_atom(:png), do: "png"
   defp cloudinary_format_atom(:webp), do: "webp"
   defp cloudinary_format_atom(:avif), do: "avif"
@@ -2561,14 +2577,19 @@ defmodule Image.Components.URL do
     [{"auto", "format,compress"}] |> qs_unless_default("q", q, 75)
   end
 
+  # imgix's `pjpg` is progressive at any size. It has no JPEG that never
+  # is: `jpg` is progressive above 128x128 (measured on the live CDN), so it
+  # is the nearest baseline one.
   defp imgix_format(%Operations.Format{} = f) do
+    type = if jpeg_scan(f) == :progressive, do: :progressive_jpeg, else: f.type
+
     []
-    |> qs("fm", imgix_format_atom(f.type))
+    |> qs("fm", imgix_format_atom(type))
     |> qs_unless_default("q", f.quality, 75)
   end
 
-  defp imgix_format_atom(:jpeg), do: "jpg"
-  defp imgix_format_atom(:baseline_jpeg), do: "pjpg"
+  defp imgix_format_atom(type) when type in [:jpeg, :baseline_jpeg], do: "jpg"
+  defp imgix_format_atom(:progressive_jpeg), do: "pjpg"
   defp imgix_format_atom(:png), do: "png"
   defp imgix_format_atom(:webp), do: "webp"
   defp imgix_format_atom(:avif), do: "avif"
@@ -2950,14 +2971,18 @@ defmodule Image.Components.URL do
 
   defp imagekit_format(nil), do: []
 
+  # ImageKit's JPEG is baseline unless `pr-true` (measured on the live CDN).
   defp imagekit_format(%Operations.Format{} = f) do
+    progressive = if jpeg_scan(f) == :progressive, do: "true"
+
     []
     |> ik_opt("f", imagekit_format_atom(f.type))
     |> ik_opt_unless_default("q", f.quality, 80)
+    |> ik_opt("pr", progressive)
   end
 
   defp imagekit_format_atom(:auto), do: "auto"
-  defp imagekit_format_atom(:jpeg), do: "jpg"
+  defp imagekit_format_atom(type) when type in [:jpeg, :baseline_jpeg], do: "jpg"
   defp imagekit_format_atom(:png), do: "png"
   defp imagekit_format_atom(:webp), do: "webp"
   defp imagekit_format_atom(:avif), do: "avif"

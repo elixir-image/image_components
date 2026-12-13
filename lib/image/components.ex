@@ -118,9 +118,9 @@ defmodule Image.Components do
   # IIIF format.
   @source_formats %{
     cloudflare: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
-    cloudinary: [:auto, :avif, :webp, :jpeg, :png],
+    cloudinary: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
     imgix: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
-    imagekit: [:auto, :avif, :webp, :jpeg, :png],
+    imagekit: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
     iiif: [:auto, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2]
   }
 
@@ -244,8 +244,10 @@ defmodule Image.Components do
   * `format` — `:auto`, `:jpeg`, `:png`, `:webp`, `:avif`. `:auto`
     lets the CDN choose from the browser's `Accept` header, as does a
     `quality` with no `format`. Without either, no format is asked for.
-    Cloudflare and imgix also take `:baseline_jpeg`, Cloudflare `:json`,
-    and IIIF `:gif`, `:tiff`, `:jp2` and `:pdf`. A format the provider
+    `:baseline_jpeg` is a JPEG that is never progressive; imgix has
+    none, so it writes `jpg`, which is progressive above 128x128.
+    Cloudflare also takes `:json`, and IIIF `:gif`, `:tiff`, `:jp2` and
+    `:pdf`. A format the provider
     has no URL for is left out, or is a JPEG on IIIF, whose URL always
     names one. Optional.
 

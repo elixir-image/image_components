@@ -555,6 +555,7 @@ defmodule Image.ComponentsTest do
       assert source_types(provider: :iiif, formats: [:avif, :webp]) == ["image/webp"]
 
       assert source_types(provider: :cloudinary, formats: [:baseline_jpeg, :gif, :png]) == [
+               "image/jpeg",
                "image/png"
              ]
 

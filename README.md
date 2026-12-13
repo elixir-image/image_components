@@ -282,6 +282,8 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 |---|---|---|---|---|---|
 | `Resize` | ✓ | ✓ | ✓ (`:crop` ≈ `fit=min`) | ✓ (`:crop` enlarges) | ✓ (no crop or pad) |
 | `Format` | ✓ | ✓ | ✓ | ✓ | ✓ (`:auto` falls back) |
+| Progressive JPEG | ≈ | ✓ | ✓ | ✓ | — |
+| Baseline JPEG | ✓ | ✓ | ≈ | ✓ | ✓ |
 | Compass `gravity` | ✓ | ✓ | ✓ | ✓ | — |
 | `{:xy, x, y}` gravity | ✓ | — | — | — | — |
 | `{:focal, x, y}` gravity | — | — | ✓ | — | — |
