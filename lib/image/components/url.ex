@@ -40,6 +40,22 @@ defmodule Image.Components.URL do
   of them, so a pipeline it parsed from a URL loses them when it is
   written back.
 
+  ## Relative sizes
+
+  `image_plug` reads a side below 1 in a Cloudinary, imgix or ImageKit
+  URL as a fraction of the image's own side, `{:relative, 0.5, _}`, and
+  it is written so for those three (`w_0.5`, `w=0.5`, `w-0.5`). imgix
+  and ImageKit have no fraction above the whole side, so a larger one
+  is written as the whole. Cloudinary's sides are both relative or both
+  in pixels, so of one each the relative one is left out, and the
+  placement of a crop is written only where it is of the same kind.
+  IIIF writes one fraction for both sides, `pct:50`, the smaller of two.
+  Cloudflare has none, so the side is left out. A side that is a ratio
+  of a relative one is ImageKit's `ar-`, and is left out elsewhere.
+
+  The offset of a padded image in its box (`:pad_x` and `:pad_y`) is
+  Cloudinary's `x_` and `y_`. No other provider has one.
+
   ## Rotation and the resize
 
   An `Ops.Rotate` with `before_resize: true` turns the image before it
@@ -566,6 +582,7 @@ defmodule Image.Components.URL do
     size =
       pipeline
       |> iiif_rotated_resize()
+      |> iiif_sides()
       |> iiif_device_pixels()
       |> iiif_size()
 
@@ -1110,12 +1127,26 @@ defmodule Image.Components.URL do
 
   defp cloudflare_resize(%Ops.Resize{} = r) do
     []
-    |> opt("width", r.width)
-    |> opt("height", r.height)
+    |> opt("width", whole_side(r.width))
+    |> opt("height", whole_side(r.height))
     |> opt_unless_default("fit", cloudflare_fit(r.fit), "scale-down")
     |> opt_unless_default("gravity", cloudflare_gravity(focal_gravity(r.gravity)), "center")
     |> opt_unless_default("dpr", r.dpr, 1)
     |> opt_unless_default("face-zoom", r.face_zoom, 0.0)
+  end
+
+  # A side in pixels, or `:auto`; `nil` for one relative to the image.
+  defp whole_side(side) when is_tuple(side) do
+    nil
+  end
+
+  defp whole_side(side) do
+    side
+  end
+
+  # A fraction in the form that the providers read as one, with a point.
+  defp decimal(number) do
+    :erlang.float_to_binary(number / 1, [:compact, decimals: 5])
   end
 
   # Each fit under its own name. `scale-down` is Cloudflare's default,
@@ -1750,11 +1781,21 @@ defmodule Image.Components.URL do
       %Ops.Resize{width: width, height: height} = resize
       when not is_nil(width) or not is_nil(height) ->
         rotate = rotation_after_resize(%Pipeline{ops: stage})
-        crop = %{resize | fit: :extract, gravity: :center, background: nil}
+
+        crop = %{
+          resize
+          | fit: :extract,
+            width: cut_side(width),
+            height: cut_side(height),
+            gravity: :center,
+            background: nil
+        }
 
         pad = %{
           resize
           | fit: :pad_unscaled,
+            width: padded_side(width),
+            height: padded_side(height),
             gravity: :center,
             background: background_color(background, resize)
         }
@@ -1766,6 +1807,24 @@ defmodule Image.Components.URL do
       _other ->
         [stage]
     end
+  end
+
+  # A relative side is one of the original for the crop, which cannot cut
+  # more than there is, and one of the cut image for the pad.
+  defp cut_side({:relative, fraction, rounding}) do
+    {:relative, min(fraction, 1), rounding}
+  end
+
+  defp cut_side(side) do
+    side
+  end
+
+  defp padded_side({:relative, fraction, rounding}) do
+    {:relative, max(fraction, 1), rounding}
+  end
+
+  defp padded_side(side) do
+    side
   end
 
   # Cloudinary turns an image upright from its EXIF orientation unless
@@ -1831,21 +1890,136 @@ defmodule Image.Components.URL do
   defp cloudinary_resize(nil), do: []
 
   defp cloudinary_resize(%Ops.Resize{} = resize) do
-    r = %{resize | gravity: cloudinary_placement(resize)}
+    sized = cloudinary_sides(resize)
+    r = %{sized | gravity: cloudinary_placement(sized)}
+    {x, y} = cloudinary_point(r, relative_sides?(r))
 
     []
-    |> cl_opt("w", r.width)
-    |> cl_opt("h", r.height)
+    |> cl_opt("w", cloudinary_side(r.width))
+    |> cl_opt("h", cloudinary_side(r.height))
     |> cl_opt_unless_default("dpr", r.dpr, 1)
     |> cl_opt("c", cloudinary_crop(r))
     |> cl_opt_unless_default("g", cloudinary_gravity(r.gravity), "center")
-    |> cl_opt("x", pixel_x(r.gravity) || extract_offset(r, 0))
-    |> cl_opt("y", pixel_y(r.gravity) || extract_offset(r, 1))
+    |> cl_opt("x", x)
+    |> cl_opt("y", y)
     # `z_<float>` is only valid in Cloudinary's URL grammar when
     # paired with `g_face` — emitting `z_` alone causes the parser
     # to treat the rest of the path as malformed and return
     # `source_not_found`. Gate on gravity to avoid that.
     |> cl_opt_unless_default("z", cloudinary_face_zoom(r.gravity, r.face_zoom), nil)
+  end
+
+  # Cloudinary reads both sides as fractions when one is, so of a fraction
+  # and a size in pixels the fraction is left out.
+  defp cloudinary_sides(%Ops.Resize{width: width, height: height} = resize) do
+    case {fraction_or_pixels(width), fraction_or_pixels(height)} do
+      {{:relative, _, _}, height} when is_number(height) -> %{resize | width: nil}
+      {width, {:relative, _, _}} when is_number(width) -> %{resize | height: nil}
+      {width, height} -> %{resize | width: width, height: height}
+    end
+  end
+
+  defp fraction_or_pixels({:relative, fraction, _rounding} = side)
+       when is_number(fraction) and fraction > 0 do
+    side
+  end
+
+  defp fraction_or_pixels(side) do
+    whole_side(side)
+  end
+
+  defp relative_sides?(%Ops.Resize{width: width, height: height}) do
+    is_tuple(width) or is_tuple(height)
+  end
+
+  # A size with a point is a fraction, so one in pixels is a whole number.
+  # A fraction below 0.01 is the whole side.
+  defp cloudinary_side({:relative, fraction, _rounding}) do
+    fraction
+    |> max(0.01)
+    |> min(@max_multiplier)
+    |> decimal()
+  end
+
+  defp cloudinary_side(side) when is_float(side) do
+    side
+    |> round()
+    |> max(1)
+  end
+
+  defp cloudinary_side(side) do
+    side
+  end
+
+  # `x_` and `y_`: a point to crop around, the corner of a crop, or the
+  # offset of a padded image. Measured on the live CDN: they are fractions
+  # when the sides are and pixels when the sides are, and one of the other
+  # kind is an error or another picture.
+  defp cloudinary_point(%Ops.Resize{gravity: {:pixel, _x, _y} = gravity}, false) do
+    {pixel_x(gravity), pixel_y(gravity)}
+  end
+
+  defp cloudinary_point(%Ops.Resize{gravity: {:focal, x, y}}, true) do
+    {decimal(unit(x)), decimal(unit(y))}
+  end
+
+  defp cloudinary_point(
+         %Ops.Resize{fit: :extract, gravity: {:crop_offset, _, _} = gravity},
+         false
+       ) do
+    {crop_coordinate(gravity, :crop_offset, 0), crop_coordinate(gravity, :crop_offset, 1)}
+  end
+
+  defp cloudinary_point(%Ops.Resize{fit: :extract, gravity: {:crop_offset, x, y}}, true) do
+    point = {cloudinary_offset(x, true), cloudinary_offset(y, true)}
+
+    if is_nil(elem(point, 0)) or is_nil(elem(point, 1)) do
+      {nil, nil}
+    else
+      point
+    end
+  end
+
+  defp cloudinary_point(%Ops.Resize{fit: fit, pad_x: pad_x, pad_y: pad_y}, relative?)
+       when fit in [:pad, :pad_scale_down, :pad_unscaled] do
+    {pad_offset(pad_x, relative?), pad_offset(pad_y, relative?)}
+  end
+
+  defp cloudinary_point(_resize, _relative?) do
+    {nil, nil}
+  end
+
+  defp pad_offset({_align, offset}, relative?) do
+    case cloudinary_offset(offset, relative?) do
+      none when none in [0, "0.0", "-0.0"] -> nil
+      written -> written
+    end
+  end
+
+  defp pad_offset(_position, _relative?) do
+    nil
+  end
+
+  defp cloudinary_offset({:relative, fraction}, true) when is_number(fraction) do
+    decimal(bounded(fraction))
+  end
+
+  defp cloudinary_offset(0, true) do
+    0
+  end
+
+  defp cloudinary_offset(pixels, false) when is_integer(pixels) do
+    pixels
+  end
+
+  defp cloudinary_offset(_offset, _relative?) do
+    nil
+  end
+
+  defp unit(coordinate) do
+    coordinate
+    |> max(0)
+    |> min(1)
   end
 
   # Cloudinary answers 400 to a gravity that looks at the image, or names a
@@ -1854,18 +2028,33 @@ defmodule Image.Components.URL do
   # the image in a pad too, and is accepted with every fit.
   defp cloudinary_placement(%Ops.Resize{fit: fit, width: width, height: height, gravity: gravity})
        when fit in @cloudinary_crops and (not is_nil(width) or not is_nil(height)) do
-    gravity
+    same_kind(gravity, is_tuple(width) or is_tuple(height))
   end
 
   defp cloudinary_placement(%Ops.Resize{gravity: gravity}) when gravity in [:auto, :face] do
     :center
   end
 
-  defp cloudinary_placement(%Ops.Resize{gravity: {:pixel, _x, _y}}) do
+  defp cloudinary_placement(%Ops.Resize{gravity: {form, _x, _y}}) when form in [:pixel, :focal] do
     :center
   end
 
   defp cloudinary_placement(%Ops.Resize{gravity: gravity}) do
+    gravity
+  end
+
+  # A point in pixels says nothing with relative sides, and a relative one
+  # nothing with sides in pixels.
+  defp same_kind({:pixel, _x, _y}, true) do
+    :center
+  end
+
+  defp same_kind({:focal, x, y}, relative?)
+       when not relative? or not is_number(x) or not is_number(y) do
+    :center
+  end
+
+  defp same_kind(gravity, _relative?) do
     gravity
   end
 
@@ -1919,6 +2108,10 @@ defmodule Image.Components.URL do
   defp cloudinary_gravity(:west), do: "west"
 
   defp cloudinary_gravity({:pixel, x, y}) when is_pixel(x) and is_pixel(y) do
+    "xy_center"
+  end
+
+  defp cloudinary_gravity({:focal, _x, _y}) do
     "xy_center"
   end
 
@@ -2119,13 +2312,30 @@ defmodule Image.Components.URL do
     gravity = focal_gravity(r.gravity)
 
     []
-    |> qs("w", r.width)
-    |> qs("h", r.height)
+    |> qs("w", imgix_side(r.width))
+    |> qs("h", imgix_side(r.height))
     |> qs_unless_default("dpr", r.dpr, 1)
     |> qs_unless_default("fit", imgix_fit(r.fit), "clip")
     |> qs("crop", imgix_crop(gravity))
     |> qs("fp-x", focal_x(gravity))
     |> qs("fp-y", focal_y(gravity))
+  end
+
+  # A side of 1 is the whole of the image's and one above it is in pixels.
+  defp imgix_side({:relative, fraction, _rounding}) when is_number(fraction) and fraction > 0 do
+    part_of_side(fraction, 1)
+  end
+
+  defp imgix_side(side) do
+    whole_side(side)
+  end
+
+  # Below the smallest of these the live CDNs give the whole side, or none.
+  defp part_of_side(fraction, most) do
+    fraction
+    |> max(0.001)
+    |> min(most)
+    |> decimal()
   end
 
   defp imgix_fit(:contain), do: "clip"
@@ -2411,8 +2621,9 @@ defmodule Image.Components.URL do
     {crop_key, crop_value} = imagekit_crop(r)
 
     []
-    |> ik_opt("w", r.width)
-    |> ik_opt("h", r.height)
+    |> ik_opt("w", imagekit_side(r.width))
+    |> ik_opt("h", imagekit_side(r.height))
+    |> ik_opt("ar", imagekit_ratio(r.width, r.height))
     |> ik_opt_unless_default("dpr", r.dpr, 1)
     |> ik_opt(crop_key, crop_value)
     |> ik_opt_unless_default("fo", imagekit_focus(r.gravity), "center")
@@ -2424,6 +2635,47 @@ defmodule Image.Components.URL do
     # meaningful with `fo-face`; emitted regardless to match the
     # IR.
     |> ik_opt_unless_default("z", imagekit_face_zoom(r.face_zoom), nil)
+  end
+
+  # A side of 1 is one pixel, so the whole of the image's is the largest
+  # fraction below it, which the live CDN rounds to the whole.
+  defp imagekit_side({:relative, fraction, _rounding})
+       when is_number(fraction) and fraction > 0 do
+    part_of_side(fraction, 0.99999)
+  end
+
+  defp imagekit_side(side) do
+    whole_side(side)
+  end
+
+  defp imagekit_ratio(width, {:ratio, ratio})
+       when not is_nil(width) and is_number(ratio) and ratio > 0 do
+    {height_part, width_part} = whole_parts(ratio)
+    "#{width_part}-#{height_part}"
+  end
+
+  defp imagekit_ratio({:ratio, ratio}, height)
+       when not is_nil(height) and is_number(ratio) and ratio > 0 do
+    {width_part, height_part} = whole_parts(ratio)
+    "#{width_part}-#{height_part}"
+  end
+
+  defp imagekit_ratio(_width, _height) do
+    nil
+  end
+
+  # `ar-` takes whole numbers: the smallest that give the ratio, or the
+  # nearest to it.
+  defp whole_parts(ratio) do
+    ratio =
+      ratio
+      |> max(0.001)
+      |> min(1000)
+
+    error = fn part -> abs(max(round(ratio * part), 1) / part - ratio) end
+    part = Enum.find(1..1000, &(error.(&1) < 1.0e-9)) || Enum.min_by(1..1000, error)
+
+    {max(round(ratio * part), 1), part}
   end
 
   # A crop placed in pixels needs a box to crop to. With one dimension
@@ -2489,16 +2741,6 @@ defmodule Image.Components.URL do
   end
 
   defp crop_coordinate(_gravity, _form, _index) do
-    nil
-  end
-
-  # Cloudinary places a `c_crop` region by its top-left corner in the
-  # original with `x_`/`y_` and no gravity.
-  defp extract_offset(%Ops.Resize{fit: :extract, gravity: gravity}, index) do
-    crop_coordinate(gravity, :crop_offset, index)
-  end
-
-  defp extract_offset(_resize, _index) do
     nil
   end
 
@@ -2696,6 +2938,57 @@ defmodule Image.Components.URL do
 
   defp quarter_turn_before_resize?(_resize, _rotate) do
     false
+  end
+
+  # IIIF has sides in whole pixels, or one percentage for both. The smaller
+  # of two fractions fits the image inside both, as `!w,h` does.
+  defp iiif_sides(%Ops.Resize{width: width, height: height} = resize) do
+    case {iiif_side(width), iiif_side(height)} do
+      {nil, nil} -> %{resize | width: nil, height: nil, size_pct: iiif_percent(resize)}
+      {width, height} -> %{resize | width: width, height: height}
+    end
+  end
+
+  defp iiif_sides(resize) do
+    resize
+  end
+
+  defp iiif_side(side) when is_number(side) do
+    side
+    |> round()
+    |> max(1)
+  end
+
+  defp iiif_side(_side) do
+    nil
+  end
+
+  defp iiif_percent(%Ops.Resize{width: width, height: height, size_pct: percent} = resize) do
+    fractions = for {:relative, fraction, _} <- [width, height], is_number(fraction), do: fraction
+
+    case fractions do
+      [] ->
+        percent
+
+      [_ | _] ->
+        percent_within(Enum.min(fractions) * 100 * density(resize), iiif_upscale?(resize))
+    end
+  end
+
+  defp density(%Ops.Resize{dpr: dpr}) when is_number(dpr) and dpr > 1 do
+    dpr
+  end
+
+  defp density(_resize) do
+    1
+  end
+
+  defp percent_within(percent, true) do
+    percent
+  end
+
+  defp percent_within(percent, false) do
+    min(percent, 100)
   end
 
   # IIIF has no device-pixel ratio, so the size is written in device pixels.

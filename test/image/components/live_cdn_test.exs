@@ -588,6 +588,59 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "a relative side" do
+    for provider <- [:cloudinary, :imgix, :imagekit] do
+      test "is that part of the image on #{provider}" do
+        {width, height} = size_of(unquote(provider), [])
+        {:ok, half, _} = fetch_image(demo_url(unquote(provider), resize_by(0.5, 0.25)))
+        {:ok, wide, _} = fetch_image(demo_url(unquote(provider), resize_by(1, 0.5)))
+
+        assert_in_delta Image.width(half), width / 2, 1
+        assert_in_delta Image.height(half), height / 4, 1
+        assert_in_delta Image.width(wide), width, 1
+        assert_in_delta Image.height(wide), height / 2, 1
+      end
+    end
+
+    defp size_of(provider, ops) do
+      pipeline = %Pipeline{ops: ops, output: %Ops.Format{type: :jpeg}}
+      {:ok, image, _content_type} = fetch_image(demo_url(provider, pipeline))
+      {Image.width(image), Image.height(image)}
+    end
+
+    defp resize_by(width, height) do
+      resize = %Ops.Resize{
+        width: {:relative, width, :nearest},
+        height: {:relative, height, :nearest},
+        fit: :cover
+      }
+
+      %Pipeline{ops: [resize], output: %Ops.Format{type: :jpeg}}
+    end
+  end
+
+  describe "a padded image on Cloudinary" do
+    test "is moved by its offset" do
+      # The image is 300 by 200 in a box of 300 by 300.
+      assert padding_above(gravity: :north) == 0
+      assert padding_above(gravity: :north, pad_y: {:start, 20}) == 20
+      assert padding_above(pad_y: {:center_up, 20}) == 70
+      assert padding_above(gravity: :south, pad_y: {:end, 20}) == 80
+    end
+
+    defp padding_above(fields) do
+      resize = struct!(%Ops.Resize{width: 300, height: 300, fit: :pad}, fields)
+      pipeline = %Pipeline{ops: [resize], output: %Ops.Format{type: :png}}
+      {:ok, image, _content_type} = fetch_image(demo_url(:cloudinary, pipeline))
+
+      Enum.find(0..299, fn row ->
+        image
+        |> Image.get_pixel!(150, row)
+        |> Enum.take(3) != [255, 255, 255]
+      end)
+    end
+  end
+
   describe "Cloudinary effects" do
     test "are all applied, with a trim and with each other" do
       grey = mean_of(%{width: 200, saturation: 0.0})

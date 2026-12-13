@@ -42,6 +42,10 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 ### Fixed
 
+* A pipeline with a side relative to the image, as image_plug reads Cloudinary `w_0.5`, imgix `w=0.5` and ImageKit `w-0.5`, is written on every provider that has one, where it raised.
+
+* `URL.cloudinary/2` writes the offset of a padded image, so `c_pad,g_north,y_20` keeps its `y_20`.
+
 * An imgix or Cloudinary `brightness`, `contrast`, `saturation` or `gamma` that image_plug read from a URL is written back unchanged, where `bri=20` became `bri=10`, and is converted for another CDN.
 
 * `saturation={0}` on Cloudinary is `e_grayscale`, close to the grey the other CDNs give, where it was `e_saturation:-100`, which is far from it.

@@ -1094,6 +1094,180 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "a side relative to the image" do
+    test "is a fraction on the providers that have one and a percentage on IIIF" do
+      for {sides, cloudinary, imgix, imagekit, iiif} <- [
+            {[width: 0.5], "w_0.5,c_fill", "w=0.5&fit=crop", "w-0.5", "^pct:50"},
+            {[height: 0.5], "h_0.5,c_fill", "h=0.5&fit=crop", "h-0.5", "^pct:50"},
+            {[width: 0.5, height: 0.25], "w_0.5,h_0.25,c_fill", "w=0.5&h=0.25&fit=crop",
+             "w-0.5,h-0.25", "^pct:25"},
+            {[width: 1, height: 0.5], "w_1.0,h_0.5,c_fill", "w=1.0&h=0.5&fit=crop",
+             "w-0.99999,h-0.5", "^pct:50"},
+            {[width: 1.5], "w_1.5,c_fill", "w=1.0&fit=crop", "w-0.99999", "^pct:150"}
+          ] do
+        resize = relative_resize(sides, fit: :cover)
+
+        assert effect_url(:cloudinary, resize) == "/demo/image/upload/#{cloudinary}/x.jpg"
+        assert effect_url(:imgix, resize) == "/x.jpg?#{imgix}"
+        assert effect_url(:imagekit, resize) == "/demo/tr:#{imagekit}/x.jpg"
+        assert effect_url(:iiif, resize) == "/iiif/3/x.jpg/full/#{iiif}/0/default.jpg"
+        assert effect_url(:cloudflare, resize) == "/cdn-cgi/image/fit=cover/x.jpg"
+      end
+    end
+
+    test "is left out beside one in pixels where the provider cannot mix them" do
+      resize = %Ops.Resize{width: {:relative, 0.5, :nearest}, height: 200, fit: :cover}
+
+      assert effect_url(:cloudinary, resize) == "/demo/image/upload/h_200,c_fill/x.jpg"
+      assert effect_url(:cloudflare, resize) == "/cdn-cgi/image/height=200,fit=cover/x.jpg"
+      assert effect_url(:iiif, resize) == "/iiif/3/x.jpg/full/^,200/0/default.jpg"
+      assert effect_url(:imgix, resize) == "/x.jpg?w=0.5&h=200&fit=crop"
+      assert effect_url(:imagekit, resize) == "/demo/tr:w-0.5,h-200/x.jpg"
+    end
+
+    test "that enlarges is the whole image on IIIF where the fit does not" do
+      resize = relative_resize([width: 0.8], fit: :scale_down, dpr: 2)
+      assert effect_url(:iiif, resize) == "/iiif/3/x.jpg/full/pct:100/0/default.jpg"
+    end
+
+    test "and a ratio to it is ImageKit's ar, and left out elsewhere" do
+      for {width, height, imagekit} <- [
+            {{:relative, 0.5, :nearest}, {:ratio, 9 / 16}, "w-0.5,ar-16-9"},
+            {{:ratio, 16 / 9}, {:relative, 0.5, :nearest}, "h-0.5,ar-16-9"},
+            {{:relative, 0.5, :nearest}, {:ratio, 1}, "w-0.5,ar-1-1"}
+          ] do
+        resize = %Ops.Resize{width: width, height: height, fit: :cover}
+
+        assert effect_url(:imagekit, resize) == "/demo/tr:#{imagekit}/x.jpg"
+        assert effect_url(:cloudinary, resize) =~ ~r"/[wh]_0.5,c_fill/"
+        assert effect_url(:imgix, resize) =~ ~r"\?[wh]=0.5&fit=crop$"
+      end
+    end
+
+    test "has a relative place for a crop on Cloudinary, and one in pixels says nothing" do
+      for {fit, gravity, options} <- [
+            {:cover, {:focal, 0.1, 0.25}, "c_fill,g_xy_center,x_0.1,y_0.25"},
+            {:cover, {:pixel, 10, 20}, "c_fill"},
+            {:extract, {:crop_offset, {:relative, 0.1}, 0}, "c_crop,x_0.1,y_0"},
+            {:extract, {:crop_offset, 10, 20}, "c_crop"},
+            {:scale_down, {:focal, 0.1, 0.25}, "c_limit"}
+          ] do
+        resize = relative_resize([width: 0.5, height: 0.5], fit: fit, gravity: gravity)
+
+        assert effect_url(:cloudinary, resize) ==
+                 "/demo/image/upload/w_0.5,h_0.5,#{options}/x.jpg"
+      end
+
+      for {fit, gravity, options} <- [
+            {:cover, {:focal, 0.1, 0.25}, "c_fill"},
+            {:extract, {:crop_offset, {:relative, 0.1}, 0}, "c_crop"}
+          ] do
+        resize = %Ops.Resize{width: 300, height: 200, fit: fit, gravity: gravity}
+
+        assert effect_url(:cloudinary, resize) ==
+                 "/demo/image/upload/w_300,h_200,#{options}/x.jpg"
+      end
+    end
+
+    test "is cut and then padded by Cloudinary's :pad_extract" do
+      resize = relative_resize([width: 0.5, height: 1.5], fit: :pad_extract)
+
+      assert effect_url(:cloudinary, resize) ==
+               "/demo/image/upload/w_0.5,h_1.0,c_crop/w_1.0,h_1.5,c_mpad,b_white/x.jpg"
+    end
+
+    test "in pixels with a fraction is whole on Cloudinary, which reads a point as a fraction" do
+      resize = %Ops.Resize{width: 300.5, height: 0.4}
+      assert effect_url(:cloudinary, resize) == "/demo/image/upload/w_301,h_1,c_fit/x.jpg"
+    end
+
+    test "never raises" do
+      sides = [
+        nil,
+        300,
+        300.5,
+        :auto,
+        {:ratio, 1.5},
+        {:ratio, 0},
+        {:ratio, nil},
+        {:relative, 0.5, :down},
+        {:relative, 0, :nearest},
+        {:relative, 1.0e-300, :nearest},
+        {:relative, 1.0e300, :nearest},
+        {:relative, nil, :nearest}
+      ]
+
+      gravities = [
+        :north,
+        {:focal, 2, -1},
+        {:focal, nil, 0.5},
+        {:pixel, 1, 2},
+        {:crop_offset, {:relative, 1.0e300}, 5}
+      ]
+
+      for width <- sides,
+          height <- sides,
+          fit <- [:contain, :cover, :extract, :pad, :pad_extract],
+          gravity <- gravities,
+          provider <- [:cloudflare, :cloudinary, :imgix, :imagekit, :iiif] do
+        resize = %Ops.Resize{
+          width: width,
+          height: height,
+          fit: fit,
+          gravity: gravity,
+          dpr: 2,
+          pad_x: {:start, {:relative, 1.0e300}},
+          pad_y: {:center, nil}
+        }
+
+        assert effect_url(provider, resize) =~ "x"
+      end
+    end
+
+    defp relative_resize(sides, options) do
+      relative = for {side, fraction} <- sides, do: {side, {:relative, fraction, :nearest}}
+      struct!(Ops.Resize, relative ++ options)
+    end
+  end
+
+  describe "the offset of a padded image" do
+    test "is Cloudinary's x and y, and no other provider has one" do
+      for {fit, mode} <- [pad: "pad", pad_scale_down: "lpad", pad_unscaled: "mpad"] do
+        resize = %Ops.Resize{
+          width: 300,
+          height: 200,
+          fit: fit,
+          gravity: :north,
+          pad_x: {:center_up, -15},
+          pad_y: {:start, 20}
+        }
+
+        assert effect_url(:cloudinary, resize) ==
+                 "/demo/image/upload/w_300,h_200,c_#{mode},g_north,x_-15,y_20,b_white/x.jpg"
+
+        for provider <- [:cloudflare, :imgix, :imagekit, :iiif] do
+          assert effect_url(provider, resize) ==
+                   effect_url(provider, %{resize | pad_x: {:center, 0}, pad_y: {:start, 0}})
+        end
+      end
+    end
+
+    test "is left out when it is none, or of another kind than the sides" do
+      for {width, pad_x, options} <- [
+            {300, {:center_up, 0}, "w_300,c_pad"},
+            {300, {:center_up, {:relative, 0.1}}, "w_300,c_pad"},
+            {{:relative, 0.5, :down}, {:center_up, {:relative, -0.1}}, "w_0.5,c_pad,x_-0.1"},
+            {{:relative, 0.5, :down}, {:center_up, {:relative, 0.0}}, "w_0.5,c_pad"},
+            {{:relative, 0.5, :down}, {:center_up, 10}, "w_0.5,c_pad"}
+          ] do
+        resize = %Ops.Resize{width: width, fit: :pad, pad_x: pad_x}
+
+        assert effect_url(:cloudinary, resize) ==
+                 "/demo/image/upload/#{options},b_white/x.jpg"
+      end
+    end
+  end
+
   describe "orientation" do
     test "is a_ignore on Cloudinary only for orientation 1" do
       ignore = %Pipeline{ops: [%Ops.Orientation{value: 1}, %Ops.Resize{width: 400}]}

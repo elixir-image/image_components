@@ -278,6 +278,29 @@ defmodule Image.Components.RoundTripTest do
     end
   end
 
+  describe "a size read from a URL" do
+    test "is written back with its relative sides and padding offset" do
+      for {provider, options} <- [
+            {:cloudinary, "w_300,h_273,c_pad,g_north,y_20,b_white"},
+            {:cloudinary, "w_300,h_200,c_lpad,g_south_east,x_10,y_-5,b_white"},
+            {:cloudinary, "w_300,h_200,c_mpad,x_7,b_white"},
+            {:cloudinary, "w_0.5,h_0.5,c_pad,x_0.1,b_white"},
+            {:cloudinary, "w_0.5,h_0.25,c_fill"},
+            {:cloudinary, "w_0.5,h_0.25,c_fill,g_xy_center,x_0.1,y_0.2"},
+            {:cloudinary, "w_0.5,h_0.5,dpr_2,c_scale"},
+            {:cloudinary, "w_0.5,h_0.5,c_crop,x_0.1,y_0.2"},
+            {:imgix, "w=0.5"},
+            {:imgix, "w=0.33333&h=200&fit=crop"},
+            {:imagekit, "w-0.5"},
+            {:imagekit, "w-0.5,ar-16-9"},
+            {:imagekit, "h-0.25,ar-3-2"},
+            {:imagekit, "w-0.5,h-200"}
+          ] do
+        assert_written_back(provider, options)
+      end
+    end
+  end
+
   # Every value of `Ops.Resize.gravity()` through every projector.
   # These start from the URL: each level of each provider's blur, sharpen and
   # adjustments is written back as it was read.
