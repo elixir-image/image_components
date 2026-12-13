@@ -73,7 +73,7 @@ defmodule Image.Components.IIIF do
   alias Image.Components.Style
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   @default_tile_size 512
   @default_viewer_width 800
@@ -476,15 +476,15 @@ defmodule Image.Components.IIIF do
 
     # The box the viewer shows it in, at this width. A bare width would be an
     # error for an image narrower than it.
-    fallback_box = %Ops.Resize{
+    fallback_box = %Operations.Resize{
       width: fallback_size,
       height: max(div(fallback_size * height, width), 1),
       fit: :scale_down
     }
 
     fallback_pipeline = %Pipeline{
-      ops: [fallback_box],
-      output: %Ops.Format{}
+      operations: [fallback_box],
+      output: %Operations.Format{}
     }
 
     fallback_url =

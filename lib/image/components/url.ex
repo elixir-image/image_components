@@ -53,13 +53,13 @@ defmodule Image.Components.URL do
   Cloudflare has none, so the side is left out. A side that is a ratio
   of a relative one is ImageKit's `ar-`, and is left out elsewhere.
 
-  The offset of a padded image in its box (`:pad_x` and `:pad_y`) is
+  The offset of a padded image in its box (`:x_position` and `:y_position`) is
   Cloudinary's `x_` and `y_`, as is the offset of the box an `:extract`
   cuts from where its gravity puts it. No other provider has one.
 
   ## Rotation and the resize
 
-  An `Ops.Rotate` with `before_resize: true` turns the image before it
+  An `Operations.Rotate` with `before_resize: true` turns the image before it
   is resized, so the resize's width and height are those of the turned
   image; with `before_resize: false` it turns the resized image.
   Cloudinary and ImageKit rotate before resizing when the rotation is
@@ -74,7 +74,7 @@ defmodule Image.Components.URL do
 
   ## Stages
 
-  A pipeline divided by `Ops.Stage` is a chained transformation, each
+  A pipeline divided by `Operations.Stage` is a chained transformation, each
   stage applied to the result of the one before, as image_plug reads a
   Cloudinary `/` or ImageKit `:` chain. Cloudinary and ImageKit write
   each stage in order, with the output settings in the first. Cloudflare,
@@ -82,7 +82,7 @@ defmodule Image.Components.URL do
   a stage after a resize that sizes the image is a rotation after the
   resize, and of any other op only the first of its kind is written.
 
-  An `Ops.Orientation` replaces the EXIF orientation the CDN turns the
+  An `Operations.Orientation` replaces the EXIF orientation the CDN turns the
   image upright from: imgix writes it as `orient=N`, which turns the
   frame, and Cloudinary has a form only for orientation `1`, written
   `a_ignore` as a step of its own. Cloudflare, ImageKit and IIIF have
@@ -116,7 +116,7 @@ defmodule Image.Components.URL do
       which is close to the grey the other providers give, where its
       `e_saturation:-100` is far from it.
 
-      An `Ops.Adjust` that `image_plug` read from a Cloudinary or
+      An `Operations.Adjust` that `image_plug` read from a Cloudinary or
       imgix URL (its `:method` is `:hsl` or `:display_p3`) has that
       provider's own strengths. They are written back to the same
       provider as they were read, `con=40` as `con=40`, and converted
@@ -137,7 +137,7 @@ defmodule Image.Components.URL do
       `image_plug`.
 
   An output format of `:auto`, the default of
-  `Image.Plug.Pipeline.Ops.Format`, is each provider's content
+  `Image.Plug.Pipeline.Operations.Format`, is each provider's content
   negotiation, by which it answers with AVIF or WebP where the browser's
   `Accept` header allows: Cloudflare `format=auto`, Cloudinary `f_auto`,
   imgix `auto=format,compress` and ImageKit `f-auto`. A pipeline with no
@@ -214,15 +214,15 @@ defmodule Image.Components.URL do
   ## Examples
 
       iex> alias Image.Plug.Pipeline
-      iex> alias Image.Plug.Pipeline.Ops
-      iex> p = %Pipeline{ops: [%Ops.Resize{width: 600}], output: %Ops.Format{type: :webp, quality: 80}}
+      iex> alias Image.Plug.Pipeline.Operations
+      iex> p = %Pipeline{operations: [%Operations.Resize{width: 600}], output: %Operations.Format{type: :webp, quality: 80}}
       iex> Image.Components.URL.cloudflare(p, source_path: "/sample.jpg")
       "/cdn-cgi/image/width=600,fit=contain,format=webp,quality=80/sample.jpg"
 
   """
 
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   @typedoc """
   Per-builder options, shared across the projectors. `:host`,
@@ -344,8 +344,8 @@ defmodule Image.Components.URL do
   ### Example
 
       iex> alias Image.Plug.Pipeline
-      iex> alias Image.Plug.Pipeline.Ops
-      iex> p = %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
+      iex> alias Image.Plug.Pipeline.Operations
+      iex> p = %Pipeline{operations: [%Operations.Resize{width: 200}], output: nil}
       iex> Image.Components.URL.cloudflare(p, source_path: "/abc.jpg")
       "/cdn-cgi/image/width=200,fit=contain/abc.jpg"
 
@@ -399,8 +399,8 @@ defmodule Image.Components.URL do
   ### Example
 
       iex> alias Image.Plug.Pipeline
-      iex> alias Image.Plug.Pipeline.Ops
-      iex> p = %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
+      iex> alias Image.Plug.Pipeline.Operations
+      iex> p = %Pipeline{operations: [%Operations.Resize{width: 200}], output: nil}
       iex> Image.Components.URL.cloudinary(p, source_path: "/abc.jpg")
       "/demo/image/upload/w_200/abc.jpg"
 
@@ -409,7 +409,7 @@ defmodule Image.Components.URL do
   def cloudinary(%Pipeline{} = pipeline, options \\ []) do
     options_segment =
       [
-        cloudinary_orientation(find_op(pipeline, Ops.Orientation)),
+        cloudinary_orientation(find_op(pipeline, Operations.Orientation)),
         chained_segment(cloudinary_pad_extract(pipeline), &cloudinary_components/1, "/")
       ]
       |> Enum.reject(&(&1 == ""))
@@ -452,8 +452,8 @@ defmodule Image.Components.URL do
   ### Example
 
       iex> alias Image.Plug.Pipeline
-      iex> alias Image.Plug.Pipeline.Ops
-      iex> p = %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
+      iex> alias Image.Plug.Pipeline.Operations
+      iex> p = %Pipeline{operations: [%Operations.Resize{width: 200}], output: nil}
       iex> Image.Components.URL.imgix(p, source_path: "/abc.jpg")
       "/abc.jpg?w=200"
 
@@ -504,8 +504,8 @@ defmodule Image.Components.URL do
   ### Example
 
       iex> alias Image.Plug.Pipeline
-      iex> alias Image.Plug.Pipeline.Ops
-      iex> p = %Pipeline{ops: [%Ops.Resize{width: 200}], output: nil}
+      iex> alias Image.Plug.Pipeline.Operations
+      iex> p = %Pipeline{operations: [%Operations.Resize{width: 200}], output: nil}
       iex> Image.Components.URL.imagekit(p, source_path: "/abc.jpg")
       "/demo/tr:w-200/abc.jpg"
 
@@ -564,13 +564,13 @@ defmodule Image.Components.URL do
   ### Examples
 
       iex> alias Image.Plug.Pipeline
-      iex> alias Image.Plug.Pipeline.Ops
-      iex> p = %Pipeline{ops: [%Ops.Resize{width: 600}], output: %Ops.Format{type: :jpeg, quality: 80}}
+      iex> alias Image.Plug.Pipeline.Operations
+      iex> p = %Pipeline{operations: [%Operations.Resize{width: 600}], output: %Operations.Format{type: :jpeg, quality: 80}}
       iex> Image.Components.URL.iiif(p, source_path: "/cat.jpg", host: "https://iiif.example.org")
       "https://iiif.example.org/iiif/3/cat.jpg/full/^600,/0/default.jpg"
 
       iex> alias Image.Plug.Pipeline
-      iex> Image.Components.URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/cat.jpg")
+      iex> Image.Components.URL.iiif(%Pipeline{operations: [], output: nil}, source_path: "/cat.jpg")
       "/iiif/3/cat.jpg/full/max/0/default.jpg"
 
   """
@@ -582,7 +582,7 @@ defmodule Image.Components.URL do
     prefix = text_option(options, :iiif_prefix, "/iiif/3")
     fmt_default = Keyword.get(options, :iiif_format, :jpeg)
 
-    region = iiif_region(find_op(pipeline, Ops.Crop))
+    region = iiif_region(find_op(pipeline, Operations.Crop))
 
     size =
       pipeline
@@ -590,7 +590,7 @@ defmodule Image.Components.URL do
       |> iiif_sides()
       |> iiif_size()
 
-    rotation = iiif_rotation(find_op(pipeline, Ops.Rotate))
+    rotation = iiif_rotation(find_op(pipeline, Operations.Rotate))
     quality = iiif_quality(pipeline)
     format = iiif_format_extension(pipeline.output, fmt_default)
 
@@ -798,21 +798,21 @@ defmodule Image.Components.URL do
   defp trim_leading_slash(s), do: s
 
   defp find_op(pipeline, module) do
-    Enum.find(pipeline.ops, fn op -> op.__struct__ == module end)
+    Enum.find(pipeline.operations, fn op -> op.__struct__ == module end)
   end
 
   # Cloudinary and ImageKit chain transformations, each applied to the
-  # result of the one before: the pipeline's stages, as `Ops.Stage`
+  # result of the one before: the pipeline's stages, as `Operations.Stage`
   # divides them, are written in order and joined by `separator`. The
   # output settings belong to the whole delivery and go in the first.
   # `stage_components` gives a stage as the lists of options it takes to
   # write it, one for each chained transformation.
   defp chained_segment(pipeline, stage_components, separator) do
-    pipeline.ops
+    pipeline.operations
     |> chain_stages()
     |> Enum.with_index()
     |> Enum.map(fn {ops, index} ->
-      %{pipeline | ops: ops, output: stage_output(pipeline, index)}
+      %{pipeline | operations: ops, output: stage_output(pipeline, index)}
     end)
     |> Enum.flat_map(stage_components)
     |> Enum.map(&Enum.join(&1, ","))
@@ -840,14 +840,14 @@ defmodule Image.Components.URL do
 
   defp split_stages(ops) do
     ops
-    |> Enum.chunk_by(&match?(%Ops.Stage{}, &1))
-    |> Enum.reject(&match?([%Ops.Stage{} | _], &1))
+    |> Enum.chunk_by(&match?(%Operations.Stage{}, &1))
+    |> Enum.reject(&match?([%Operations.Stage{} | _], &1))
   end
 
   # With one side `:pad_extract` has no box to pad to or cut by, and is a
   # plain resize, as on the live ImageKit and in image_plug. ImageKit's own
   # URL says so without this.
-  defp without_box(%Ops.Resize{fit: :pad_extract, width: width, height: height} = resize)
+  defp without_box(%Operations.Resize{fit: :pad_extract, width: width, height: height} = resize)
        when is_nil(width) != is_nil(height) do
     %{resize | fit: :contain, gravity: :center}
   end
@@ -857,8 +857,8 @@ defmodule Image.Components.URL do
   end
 
   defp split_rotation(ops) do
-    case rotation_after_resize(%Pipeline{ops: ops}) do
-      %Ops.Rotate{} = rotate -> [List.delete(ops, rotate), [rotate]]
+    case rotation_after_resize(%Pipeline{operations: ops}) do
+      %Operations.Rotate{} = rotate -> [List.delete(ops, rotate), [rotate]]
       nil -> [ops]
     end
   end
@@ -867,20 +867,20 @@ defmodule Image.Components.URL do
   # into one, and a rotation in a stage after a resize that sizes the
   # image is a rotation after the resize. The first op of each kind is
   # the one written.
-  defp single_stage(%Pipeline{ops: ops} = pipeline) do
+  defp single_stage(%Pipeline{operations: ops} = pipeline) do
     {ops, _sized?} =
       ops
       |> Enum.map(&without_box/1)
       |> split_stages()
       |> Enum.flat_map_reduce(false, fn stage, sized? ->
-        resize = Enum.find(stage, &match?(%Ops.Resize{}, &1))
+        resize = Enum.find(stage, &match?(%Operations.Resize{}, &1))
         {Enum.map(stage, &after_sizing(&1, sized?)), sized? or sizes?(resize)}
       end)
 
-    %{pipeline | ops: ops}
+    %{pipeline | operations: ops}
   end
 
-  defp after_sizing(%Ops.Rotate{} = rotate, true) do
+  defp after_sizing(%Operations.Rotate{} = rotate, true) do
     %{rotate | before_resize: false}
   end
 
@@ -891,15 +891,16 @@ defmodule Image.Components.URL do
   # The pipeline's rotation when it follows a resize that sizes the
   # image; `nil` otherwise.
   defp rotation_after_resize(pipeline) do
-    rotate = find_op(pipeline, Ops.Rotate)
-    resize = find_op(pipeline, Ops.Resize)
+    rotate = find_op(pipeline, Operations.Rotate)
+    resize = find_op(pipeline, Operations.Resize)
 
     if after_resize?(rotate) and sizes?(resize) do
       rotate
     end
   end
 
-  defp after_resize?(%Ops.Rotate{before_resize: false, angle: angle}) when is_number(angle) do
+  defp after_resize?(%Operations.Rotate{before_resize: false, angle: angle})
+       when is_number(angle) do
     not is_nil(rotation(angle))
   end
 
@@ -907,11 +908,11 @@ defmodule Image.Components.URL do
     false
   end
 
-  defp sizes?(%Ops.Resize{width: nil, height: nil, size_pct: nil}) do
+  defp sizes?(%Operations.Resize{width: nil, height: nil, size_pct: nil}) do
     false
   end
 
-  defp sizes?(%Ops.Resize{}) do
+  defp sizes?(%Operations.Resize{}) do
     true
   end
 
@@ -925,25 +926,25 @@ defmodule Image.Components.URL do
   # gravity turned with the image, so the pipeline is rewritten that way.
   defp rotate_before_resize(pipeline) do
     case rotation_after_resize(pipeline) do
-      %Ops.Rotate{angle: angle} = rotate when is_number(angle) ->
-        resize = find_op(pipeline, Ops.Resize)
+      %Operations.Rotate{angle: angle} = rotate when is_number(angle) ->
+        resize = find_op(pipeline, Operations.Resize)
         turned = turn_resize(resize, rotation(angle))
 
         ops =
-          Enum.map(pipeline.ops, fn
+          Enum.map(pipeline.operations, fn
             ^rotate -> %{rotate | before_resize: true}
             ^resize -> turned
             op -> op
           end)
 
-        %{pipeline | ops: ops}
+        %{pipeline | operations: ops}
 
       nil ->
         pipeline
     end
   end
 
-  defp turn_resize(%Ops.Resize{} = resize, degrees) when degrees in [90, 270] do
+  defp turn_resize(%Operations.Resize{} = resize, degrees) when degrees in [90, 270] do
     %{
       resize
       | width: resize.height,
@@ -952,7 +953,7 @@ defmodule Image.Components.URL do
     }
   end
 
-  defp turn_resize(%Ops.Resize{} = resize, 180) do
+  defp turn_resize(%Operations.Resize{} = resize, 180) do
     %{resize | gravity: turn_gravity(resize.gravity, 180)}
   end
 
@@ -1129,20 +1130,23 @@ defmodule Image.Components.URL do
     pipeline = rotate_before_resize(pipeline)
 
     [
-      cloudflare_resize(find_op(pipeline, Ops.Resize)),
+      cloudflare_resize(find_op(pipeline, Operations.Resize)),
       cloudflare_format(pipeline.output),
-      cloudflare_adjust(find_op(pipeline, Ops.Adjust)),
+      cloudflare_adjust(find_op(pipeline, Operations.Adjust)),
       cloudflare_blur_sharpen(pipeline),
-      cloudflare_rotate(find_op(pipeline, Ops.Rotate)),
-      cloudflare_trim(find_op(pipeline, Ops.Trim)),
-      cloudflare_background(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize))
+      cloudflare_rotate(find_op(pipeline, Operations.Rotate)),
+      cloudflare_trim(find_op(pipeline, Operations.Trim)),
+      cloudflare_background(
+        find_op(pipeline, Operations.Background),
+        find_op(pipeline, Operations.Resize)
+      )
     ]
     |> Enum.concat()
   end
 
   defp cloudflare_resize(nil), do: []
 
-  defp cloudflare_resize(%Ops.Resize{} = r) do
+  defp cloudflare_resize(%Operations.Resize{} = r) do
     []
     |> opt("width", whole_side(r.width))
     |> opt("height", whole_side(r.height))
@@ -1197,7 +1201,7 @@ defmodule Image.Components.URL do
   # `Accept` header, and ImageKit (`f-auto`) does as its account is set.
   defp cloudflare_format(nil), do: []
 
-  defp cloudflare_format(%Ops.Format{} = f) do
+  defp cloudflare_format(%Operations.Format{} = f) do
     []
     |> opt("format", cloudflare_format_atom(f.type))
     |> opt_unless_default("quality", f.quality, 85)
@@ -1216,7 +1220,7 @@ defmodule Image.Components.URL do
 
   defp cloudflare_adjust(nil), do: []
 
-  defp cloudflare_adjust(%Ops.Adjust{} = adjust) do
+  defp cloudflare_adjust(%Operations.Adjust{} = adjust) do
     # Cloudflare takes brightness/contrast/saturation/gamma as raw
     # multipliers where 1.0 means "no change" (the same units as the
     # IR). Cloudinary and imgix want centred percentages — handled
@@ -1234,7 +1238,7 @@ defmodule Image.Components.URL do
   # the strengths of that CDN, so the percentage in the URL is
   # `(strength - 1) * 100`. These are the multipliers that the builders
   # would write as that percentage, for a URL of another CDN.
-  defp common_adjust(%Ops.Adjust{method: :display_p3} = adjust) do
+  defp common_adjust(%Operations.Adjust{method: :display_p3} = adjust) do
     %{
       adjust
       | brightness: common_brightness(adjust.brightness),
@@ -1242,7 +1246,7 @@ defmodule Image.Components.URL do
     }
   end
 
-  defp common_adjust(%Ops.Adjust{method: :hsl} = adjust) do
+  defp common_adjust(%Operations.Adjust{method: :hsl} = adjust) do
     %{adjust | contrast: common_contrast(adjust.contrast)}
   end
 
@@ -1320,8 +1324,8 @@ defmodule Image.Components.URL do
 
   defp cloudflare_blur_sharpen(pipeline) do
     []
-    |> opt("blur", cloudflare_blur(blur_sigma(find_op(pipeline, Ops.Blur))))
-    |> opt("sharpen", cloudflare_sharpen(sharpen_sigma(find_op(pipeline, Ops.Sharpen))))
+    |> opt("blur", cloudflare_blur(blur_sigma(find_op(pipeline, Operations.Blur))))
+    |> opt("sharpen", cloudflare_sharpen(sharpen_sigma(find_op(pipeline, Operations.Sharpen))))
   end
 
   # `blur=N` is a triangular kernel of radius N, a whole number up to 250,
@@ -1346,7 +1350,7 @@ defmodule Image.Components.URL do
   end
 
   # Cloudflare documents only quarter turns.
-  defp cloudflare_rotate(%Ops.Rotate{angle: angle}) do
+  defp cloudflare_rotate(%Operations.Rotate{angle: angle}) do
     degrees = rotation(angle)
 
     if degrees in [90, 180, 270] do
@@ -1362,11 +1366,11 @@ defmodule Image.Components.URL do
 
   # Cloudflare trims a border it detects, or given edges as
   # `top;right;bottom;left`.
-  defp cloudflare_trim(%Ops.Trim{mode: :border}) do
+  defp cloudflare_trim(%Operations.Trim{mode: :border}) do
     opt([], "trim", "border")
   end
 
-  defp cloudflare_trim(%Ops.Trim{mode: :explicit} = trim) do
+  defp cloudflare_trim(%Operations.Trim{mode: :explicit} = trim) do
     edges = [trim.top, trim.right, trim.bottom, trim.left]
 
     if Enum.all?(edges, &is_pixel/1) do
@@ -1440,11 +1444,11 @@ defmodule Image.Components.URL do
   # The sigma by which `Image.blur/2` blurs as the op does, or 0 for none.
   # It cuts off the tail of the Gaussian, so it spreads about 0.85 times as
   # far as a whole one, which is what Cloudinary and imgix blur by.
-  defp blur_sigma(%Ops.Blur{mask: :full, sigma: sigma}) do
+  defp blur_sigma(%Operations.Blur{mask: :full, sigma: sigma}) do
     strength(sigma) / 0.85
   end
 
-  defp blur_sigma(%Ops.Blur{sigma: sigma}) do
+  defp blur_sigma(%Operations.Blur{sigma: sigma}) do
     strength(sigma)
   end
 
@@ -1464,15 +1468,15 @@ defmodule Image.Components.URL do
   #   is the sigma.
   #
   # * otherwise it is about the amount times the reach of the Gaussian.
-  defp sharpen_sigma(%Ops.Sharpen{method: :unsharp_mask, average: :box} = sharpen) do
+  defp sharpen_sigma(%Operations.Sharpen{method: :unsharp_mask, average: :box} = sharpen) do
     strength(sharpen.amount)
   end
 
-  defp sharpen_sigma(%Ops.Sharpen{method: :unsharp_mask, light: :linear} = sharpen) do
+  defp sharpen_sigma(%Operations.Sharpen{method: :unsharp_mask, light: :linear} = sharpen) do
     strength(sharpen.amount) * 2.5
   end
 
-  defp sharpen_sigma(%Ops.Sharpen{method: :unsharp_mask} = sharpen) do
+  defp sharpen_sigma(%Operations.Sharpen{method: :unsharp_mask} = sharpen) do
     sigma = strength(sharpen.sigma)
     amount = strength(sharpen.amount)
 
@@ -1483,7 +1487,7 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp sharpen_sigma(%Ops.Sharpen{sigma: sigma}) do
+  defp sharpen_sigma(%Operations.Sharpen{sigma: sigma}) do
     strength(sigma)
   end
 
@@ -1532,7 +1536,7 @@ defmodule Image.Components.URL do
   end
 
   # Whether a resize pads the image to its box.
-  defp pads?(%Ops.Resize{fit: fit}) do
+  defp pads?(%Operations.Resize{fit: fit}) do
     fit in @pad_fits
   end
 
@@ -1550,7 +1554,7 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp op_color(%Ops.Background{color: color}) do
+  defp op_color(%Operations.Background{color: color}) do
     color
   end
 
@@ -1717,7 +1721,7 @@ defmodule Image.Components.URL do
       |> Enum.split(1)
 
     [
-      cloudinary_trim(find_op(pipeline, Ops.Trim)),
+      cloudinary_trim(find_op(pipeline, Operations.Trim)),
       cloudinary_sizing(pipeline, effect)
       | Enum.map(effects, &[&1])
     ]
@@ -1726,22 +1730,22 @@ defmodule Image.Components.URL do
   end
 
   defp cloudinary_sizing(pipeline, effect) do
-    resize = find_op(pipeline, Ops.Resize)
+    resize = find_op(pipeline, Operations.Resize)
 
     [
       cloudinary_resize(resize),
       effect,
-      cloudinary_rotate(find_op(pipeline, Ops.Rotate)),
-      cloudinary_background(find_op(pipeline, Ops.Background), resize)
+      cloudinary_rotate(find_op(pipeline, Operations.Rotate)),
+      cloudinary_background(find_op(pipeline, Operations.Background), resize)
     ]
     |> Enum.concat()
   end
 
   defp cloudinary_effects(pipeline) do
     [
-      cloudinary_adjust_effects(find_op(pipeline, Ops.Adjust)),
+      cloudinary_adjust_effects(find_op(pipeline, Operations.Adjust)),
       cloudinary_blur_sharpen(pipeline),
-      cloudinary_vignette(find_op(pipeline, Ops.Vignette))
+      cloudinary_vignette(find_op(pipeline, Operations.Vignette))
     ]
     |> Enum.concat()
   end
@@ -1755,7 +1759,7 @@ defmodule Image.Components.URL do
   end
 
   # A strength of 0 is a vignette with a sharp edge, not none.
-  defp cloudinary_vignette(%Ops.Vignette{strength: strength})
+  defp cloudinary_vignette(%Operations.Vignette{strength: strength})
        when is_number(strength) and strength >= 0 do
     ["e_vignette:#{round(min(strength, 1) * 100)}"]
   end
@@ -1766,7 +1770,7 @@ defmodule Image.Components.URL do
 
   # Cloudinary's degrees are whole. A `.` separates turns made one after the
   # other, so `a_22.5` turns by 22 and then by 5.
-  defp cloudinary_rotate(%Ops.Rotate{angle: angle}) when is_number(angle) do
+  defp cloudinary_rotate(%Operations.Rotate{angle: angle}) when is_number(angle) do
     degrees = rotation(angle) || 0
     cl_opt([], "a", rotation(round(degrees)))
   end
@@ -1781,24 +1785,24 @@ defmodule Image.Components.URL do
   # `c_mpad`, which pads where it is smaller. The crop's stage keeps the stage's other
   # ops; a rotation after the resize follows the pad.
   defp cloudinary_pad_extract(pipeline) do
-    background = find_op(pipeline, Ops.Background)
+    background = find_op(pipeline, Operations.Background)
 
     ops =
-      pipeline.ops
+      pipeline.operations
       |> Enum.map(&without_box/1)
       |> split_stages()
       |> Enum.flat_map(&pad_extract_stages(&1, background))
-      |> Enum.intersperse([%Ops.Stage{}])
+      |> Enum.intersperse([%Operations.Stage{}])
       |> Enum.concat()
 
-    %{pipeline | ops: ops}
+    %{pipeline | operations: ops}
   end
 
   defp pad_extract_stages(stage, background) do
-    case Enum.find(stage, &match?(%Ops.Resize{fit: :pad_extract}, &1)) do
-      %Ops.Resize{width: width, height: height} = resize
+    case Enum.find(stage, &match?(%Operations.Resize{fit: :pad_extract}, &1)) do
+      %Operations.Resize{width: width, height: height} = resize
       when not is_nil(width) or not is_nil(height) ->
-        rotate = rotation_after_resize(%Pipeline{ops: stage})
+        rotate = rotation_after_resize(%Pipeline{operations: stage})
 
         crop = %{
           resize
@@ -1806,8 +1810,8 @@ defmodule Image.Components.URL do
             width: cut_side(width),
             height: cut_side(height),
             gravity: cut_placement(resize),
-            pad_x: {:center, 0},
-            pad_y: {:center, 0},
+            x_position: {:center, 0},
+            y_position: {:center, 0},
             background: nil
         }
 
@@ -1832,7 +1836,7 @@ defmodule Image.Components.URL do
   # ImageKit cuts a section short where it runs past the right or bottom
   # edge, and so does a `c_crop` placed by its corner. One placed by its
   # centre is moved back into the image instead, so the corner is written.
-  defp cut_placement(%Ops.Resize{gravity: {:crop_center, x, y}} = resize)
+  defp cut_placement(%Operations.Resize{gravity: {:crop_center, x, y}} = resize)
        when is_pixel(x) and is_pixel(y) do
     case {cut_corner(x, resize.width, resize), cut_corner(y, resize.height, resize)} do
       {left, top} when is_integer(left) and is_integer(top) -> {:crop_offset, left, top}
@@ -1840,7 +1844,7 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp cut_placement(%Ops.Resize{gravity: gravity}) do
+  defp cut_placement(%Operations.Resize{gravity: gravity}) do
     gravity
   end
 
@@ -1861,7 +1865,7 @@ defmodule Image.Components.URL do
     |> max(1)
   end
 
-  defp density(%Ops.Resize{dpr: dpr}) when is_number(dpr) and dpr > 0 do
+  defp density(%Operations.Resize{dpr: dpr}) when is_number(dpr) and dpr > 0 do
     min(dpr, @max_multiplier)
   end
 
@@ -1891,7 +1895,7 @@ defmodule Image.Components.URL do
   # told `a_ignore`, which is orientation 1; it has no form for the other
   # orientations. The step stands alone, ahead of the others, so it does
   # not change which step a rotation is in.
-  defp cloudinary_orientation(%Ops.Orientation{value: 1}) do
+  defp cloudinary_orientation(%Operations.Orientation{value: 1}) do
     "a_ignore"
   end
 
@@ -1933,7 +1937,7 @@ defmodule Image.Components.URL do
   # Cloudinary's `e_trim` takes a tolerance in `0..100`, a trim threshold
   # of `div(tolerance * 255, 100)`, so the threshold is written as the
   # smallest tolerance that reaches it. Its colour is bare hex.
-  defp cloudinary_trim(%Ops.Trim{mode: :border, threshold: threshold, color: color})
+  defp cloudinary_trim(%Operations.Trim{mode: :border, threshold: threshold, color: color})
        when is_integer(threshold) and threshold >= 0 do
     tolerance = min(div(threshold * 100 + 254, 255), 100)
 
@@ -1949,7 +1953,7 @@ defmodule Image.Components.URL do
 
   defp cloudinary_resize(nil), do: []
 
-  defp cloudinary_resize(%Ops.Resize{} = resize) do
+  defp cloudinary_resize(%Operations.Resize{} = resize) do
     sized = cloudinary_sides(resize)
     r = %{sized | gravity: cloudinary_placement(sized)}
     {x, y} = cloudinary_point(r, relative_sides?(r))
@@ -1971,7 +1975,7 @@ defmodule Image.Components.URL do
 
   # Cloudinary reads both sides as fractions when one is, so of a fraction
   # and a size in pixels the fraction is left out.
-  defp cloudinary_sides(%Ops.Resize{width: width, height: height} = resize) do
+  defp cloudinary_sides(%Operations.Resize{width: width, height: height} = resize) do
     case {fraction_or_pixels(width), fraction_or_pixels(height)} do
       {{:relative, _, _}, height} when is_number(height) -> %{resize | width: nil}
       {width, {:relative, _, _}} when is_number(width) -> %{resize | height: nil}
@@ -1988,7 +1992,7 @@ defmodule Image.Components.URL do
     whole_side(side)
   end
 
-  defp relative_sides?(%Ops.Resize{width: width, height: height}) do
+  defp relative_sides?(%Operations.Resize{width: width, height: height}) do
     is_tuple(width) or is_tuple(height)
   end
 
@@ -2015,22 +2019,22 @@ defmodule Image.Components.URL do
   # offset of a padded image. Measured on the live CDN: they are fractions
   # when the sides are and pixels when the sides are, and one of the other
   # kind is an error or another picture.
-  defp cloudinary_point(%Ops.Resize{gravity: {:pixel, _x, _y} = gravity}, false) do
+  defp cloudinary_point(%Operations.Resize{gravity: {:pixel, _x, _y} = gravity}, false) do
     {pixel_x(gravity), pixel_y(gravity)}
   end
 
-  defp cloudinary_point(%Ops.Resize{gravity: {:focal, x, y}}, true) do
+  defp cloudinary_point(%Operations.Resize{gravity: {:focal, x, y}}, true) do
     {decimal(unit(x)), decimal(unit(y))}
   end
 
   defp cloudinary_point(
-         %Ops.Resize{fit: :extract, gravity: {:crop_offset, _, _} = gravity},
+         %Operations.Resize{fit: :extract, gravity: {:crop_offset, _, _} = gravity},
          false
        ) do
     {crop_coordinate(gravity, :crop_offset, 0), crop_coordinate(gravity, :crop_offset, 1)}
   end
 
-  defp cloudinary_point(%Ops.Resize{fit: :extract, gravity: {:crop_offset, x, y}}, true) do
+  defp cloudinary_point(%Operations.Resize{fit: :extract, gravity: {:crop_offset, x, y}}, true) do
     point = {cloudinary_offset(x, true), cloudinary_offset(y, true)}
 
     if is_nil(elem(point, 0)) or is_nil(elem(point, 1)) do
@@ -2040,18 +2044,25 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp cloudinary_point(%Ops.Resize{fit: fit, pad_x: pad_x, pad_y: pad_y}, relative?)
+  defp cloudinary_point(
+         %Operations.Resize{fit: fit, x_position: x_position, y_position: y_position},
+         relative?
+       )
        when fit in [:pad, :pad_scale_down, :pad_unscaled] do
-    {pad_offset(pad_x, relative?), pad_offset(pad_y, relative?)}
+    {pad_offset(x_position, relative?), pad_offset(y_position, relative?)}
   end
 
   # The offsets of an `:extract` move its box from where the gravity puts it.
   # Measured on the live CDN: with a negative one, the box is at the top left
   # whatever the gravity, so that is the only place one is written.
-  defp cloudinary_point(%Ops.Resize{fit: :extract, pad_x: pad_x, pad_y: pad_y}, relative?) do
-    point = {pad_offset(pad_x, relative?), pad_offset(pad_y, relative?)}
+  defp cloudinary_point(
+         %Operations.Resize{fit: :extract, x_position: x_position, y_position: y_position},
+         relative?
+       ) do
+    point = {pad_offset(x_position, relative?), pad_offset(y_position, relative?)}
 
-    if negative_offset?(point) and not match?({{:start, _}, {:start, _}}, {pad_x, pad_y}) do
+    if negative_offset?(point) and
+         not match?({{:start, _}, {:start, _}}, {x_position, y_position}) do
       {nil, nil}
     else
       point
@@ -2115,20 +2126,27 @@ defmodule Image.Components.URL do
   # point in it, unless the fit crops to a size. No other fit cuts anything
   # for the gravity to choose, so it is left out. A compass gravity places
   # the image in a pad too, and is accepted with every fit.
-  defp cloudinary_placement(%Ops.Resize{fit: fit, width: width, height: height, gravity: gravity})
+  defp cloudinary_placement(%Operations.Resize{
+         fit: fit,
+         width: width,
+         height: height,
+         gravity: gravity
+       })
        when fit in @cloudinary_crops and (not is_nil(width) or not is_nil(height)) do
     same_kind(gravity, is_tuple(width) or is_tuple(height))
   end
 
-  defp cloudinary_placement(%Ops.Resize{gravity: gravity}) when gravity in [:auto, :face] do
+  defp cloudinary_placement(%Operations.Resize{gravity: gravity})
+       when gravity in [:auto, :face] do
     :center
   end
 
-  defp cloudinary_placement(%Ops.Resize{gravity: {form, _x, _y}}) when form in [:pixel, :focal] do
+  defp cloudinary_placement(%Operations.Resize{gravity: {form, _x, _y}})
+       when form in [:pixel, :focal] do
     :center
   end
 
-  defp cloudinary_placement(%Ops.Resize{gravity: gravity}) do
+  defp cloudinary_placement(%Operations.Resize{gravity: gravity}) do
     gravity
   end
 
@@ -2156,12 +2174,12 @@ defmodule Image.Components.URL do
   # Cloudinary's default is `c_scale`, which stretches to both
   # dimensions, so `:contain` is written as `c_fit`; with one dimension
   # they are the same and neither is written.
-  defp cloudinary_crop(%Ops.Resize{fit: :contain, width: width, height: height})
+  defp cloudinary_crop(%Operations.Resize{fit: :contain, width: width, height: height})
        when is_nil(width) or is_nil(height) do
     nil
   end
 
-  defp cloudinary_crop(%Ops.Resize{fit: fit}) do
+  defp cloudinary_crop(%Operations.Resize{fit: fit}) do
     cloudinary_fit(fit)
   end
 
@@ -2208,7 +2226,7 @@ defmodule Image.Components.URL do
 
   defp cloudinary_format(nil), do: []
 
-  defp cloudinary_format(%Ops.Format{} = f) do
+  defp cloudinary_format(%Operations.Format{} = f) do
     []
     |> cl_opt("f", cloudinary_format_atom(f.type))
     |> cl_opt_unless_default("q", f.quality, 85)
@@ -2225,7 +2243,7 @@ defmodule Image.Components.URL do
 
   # Cloudinary's own strengths, in the order image_plug applies them. The
   # live CDN goes on past the documented 100 for the first two.
-  defp cloudinary_adjust_effects(%Ops.Adjust{method: :hsl} = a) do
+  defp cloudinary_adjust_effects(%Operations.Adjust{method: :hsl} = a) do
     []
     |> Kernel.++(cloudinary_effect("brightness", centered_percent(a.brightness, -99..1_000_000)))
     |> Kernel.++(
@@ -2235,7 +2253,7 @@ defmodule Image.Components.URL do
     |> Kernel.++(cloudinary_effect("gamma", centered_percent(a.gamma, -50..150)))
   end
 
-  defp cloudinary_adjust_effects(%Ops.Adjust{} = adjust) do
+  defp cloudinary_adjust_effects(%Operations.Adjust{} = adjust) do
     a = common_adjust(adjust)
 
     []
@@ -2290,13 +2308,13 @@ defmodule Image.Components.URL do
   end
 
   defp cloudinary_blur_sharpen(pipeline) do
-    blur = level(blur_sigma(find_op(pipeline, Ops.Blur)), 85, 2000)
+    blur = level(blur_sigma(find_op(pipeline, Operations.Blur)), 85, 2000)
 
-    cloudinary_effect("blur", blur) ++ cloudinary_sharpen(find_op(pipeline, Ops.Sharpen))
+    cloudinary_effect("blur", blur) ++ cloudinary_sharpen(find_op(pipeline, Operations.Sharpen))
   end
 
   # An `e_sharpen` with no level is a mask of its own, not one of the levels.
-  defp cloudinary_sharpen(%Ops.Sharpen{
+  defp cloudinary_sharpen(%Operations.Sharpen{
          method: :unsharp_mask,
          average: :gaussian,
          light: :encoded,
@@ -2365,16 +2383,18 @@ defmodule Image.Components.URL do
 
   defp imgix_options(pipeline) do
     [
-      imgix_resize(find_op(pipeline, Ops.Resize)),
+      imgix_resize(find_op(pipeline, Operations.Resize)),
       imgix_format(pipeline.output),
-      imgix_adjust(find_op(pipeline, Ops.Adjust)),
+      imgix_adjust(find_op(pipeline, Operations.Adjust)),
       imgix_blur_sharpen(pipeline),
-      imgix_orientation(find_op(pipeline, Ops.Orientation)),
-      imgix_rotate(find_op(pipeline, Ops.Rotate)),
-      imgix_trim(find_op(pipeline, Ops.Trim)),
-      imgix_background(find_op(pipeline, Ops.Background)),
-      imgix_fill(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize)),
-      imgix_tint(find_op(pipeline, Ops.Tint) || adjust_tint(find_op(pipeline, Ops.Adjust)))
+      imgix_orientation(find_op(pipeline, Operations.Orientation)),
+      imgix_rotate(find_op(pipeline, Operations.Rotate)),
+      imgix_trim(find_op(pipeline, Operations.Trim)),
+      imgix_background(find_op(pipeline, Operations.Background)),
+      imgix_fill(find_op(pipeline, Operations.Background), find_op(pipeline, Operations.Resize)),
+      imgix_tint(
+        find_op(pipeline, Operations.Tint) || adjust_tint(find_op(pipeline, Operations.Adjust))
+      )
     ]
     |> Enum.concat()
   end
@@ -2383,7 +2403,7 @@ defmodule Image.Components.URL do
   # op — it produces a luminance-tinted monochrome. Its strength is the
   # alpha of `AARRGGBB` (measured on the live CDN: `00` is no tint and
   # `FF` the same as no alpha).
-  defp imgix_tint(%Ops.Tint{color: color} = tint) do
+  defp imgix_tint(%Operations.Tint{color: color} = tint) do
     with rgb when is_binary(rgb) <- rgb_hex(color),
          alpha when alpha > 0 <- tint_alpha(Map.get(tint, :strength)) do
       qs([], "monochrome", imgix_color({:hex, rgb, alpha}))
@@ -2410,7 +2430,7 @@ defmodule Image.Components.URL do
 
   # image_plug's normaliser moves an imgix tint into the adjustment of its
   # stage.
-  defp adjust_tint(%Ops.Adjust{} = adjust) do
+  defp adjust_tint(%Operations.Adjust{} = adjust) do
     Map.get(adjust, :tint)
   end
 
@@ -2420,7 +2440,7 @@ defmodule Image.Components.URL do
 
   defp imgix_resize(nil), do: []
 
-  defp imgix_resize(%Ops.Resize{} = r) do
+  defp imgix_resize(%Operations.Resize{} = r) do
     gravity = focal_gravity(r.gravity)
 
     []
@@ -2482,11 +2502,11 @@ defmodule Image.Components.URL do
 
   defp imgix_format(nil), do: []
 
-  defp imgix_format(%Ops.Format{type: :auto, quality: q}) do
+  defp imgix_format(%Operations.Format{type: :auto, quality: q}) do
     [{"auto", "format,compress"}] |> qs_unless_default("q", q, 75)
   end
 
-  defp imgix_format(%Ops.Format{} = f) do
+  defp imgix_format(%Operations.Format{} = f) do
     []
     |> qs("fm", imgix_format_atom(f.type))
     |> qs_unless_default("q", f.quality, 75)
@@ -2503,7 +2523,7 @@ defmodule Image.Components.URL do
 
   # imgix's own strengths. The live CDN reads decimals, and goes on past the
   # documented -100 and 100.
-  defp imgix_adjust(%Ops.Adjust{method: :display_p3} = a) do
+  defp imgix_adjust(%Operations.Adjust{method: :display_p3} = a) do
     []
     |> qs("bri", exact_percent(a.brightness))
     |> qs("con", exact_percent(a.contrast))
@@ -2511,7 +2531,7 @@ defmodule Image.Components.URL do
     |> qs("gam", exact_percent(a.gamma))
   end
 
-  defp imgix_adjust(%Ops.Adjust{} = adjust) do
+  defp imgix_adjust(%Operations.Adjust{} = adjust) do
     a = common_adjust(adjust)
 
     []
@@ -2567,14 +2587,14 @@ defmodule Image.Components.URL do
 
   defp imgix_blur_sharpen(pipeline) do
     []
-    |> qs("blur", imgix_blur(find_op(pipeline, Ops.Blur)))
-    |> qs("sharp", imgix_sharpen(find_op(pipeline, Ops.Sharpen)))
+    |> qs("blur", imgix_blur(find_op(pipeline, Operations.Blur)))
+    |> qs("sharp", imgix_sharpen(find_op(pipeline, Operations.Sharpen)))
   end
 
   # imgix's mask reaches at most 400 pixels, so a `blur` of many hundreds
   # spreads less than a whole Gaussian of its sigma, and image_plug reads it
   # as the sigma it spreads by. The level is the one nearest to that.
-  defp imgix_blur(%Ops.Blur{mask: :full, light: :linear, sigma: sigma})
+  defp imgix_blur(%Operations.Blur{mask: :full, light: :linear, sigma: sigma})
        when is_number(sigma) and sigma > 50 do
     spread = strength(sigma)
     Enum.min_by(500..2000, &abs(imgix_spread(&1 / 10) - spread))
@@ -2593,7 +2613,7 @@ defmodule Image.Components.URL do
 
   # `sharp` is documented up to 100, though imgix goes on past it, so one
   # read from an imgix URL is written as it was.
-  defp imgix_sharpen(%Ops.Sharpen{method: :unsharp_mask, light: :linear} = sharpen) do
+  defp imgix_sharpen(%Operations.Sharpen{method: :unsharp_mask, light: :linear} = sharpen) do
     level(sharpen_sigma(sharpen), 20, 50_000)
   end
 
@@ -2603,7 +2623,7 @@ defmodule Image.Components.URL do
 
   # imgix's `orient` replaces the EXIF orientation the image is turned
   # upright from, so it turns the frame, where `rot` keeps it.
-  defp imgix_orientation(%Ops.Orientation{value: value}) when value in 1..8 do
+  defp imgix_orientation(%Operations.Orientation{value: value}) when value in 1..8 do
     qs([], "orient", value)
   end
 
@@ -2614,7 +2634,7 @@ defmodule Image.Components.URL do
   # imgix's `rot` turns counter-clockwise, and zooms so the rotated
   # image fills the frame, so a clockwise angle is written as its
   # complement.
-  defp imgix_rotate(%Ops.Rotate{angle: angle}) when is_number(angle) do
+  defp imgix_rotate(%Operations.Rotate{angle: angle}) when is_number(angle) do
     qs([], "rot", rotation(-angle))
   end
 
@@ -2624,7 +2644,7 @@ defmodule Image.Components.URL do
 
   # imgix trims at a fixed threshold, by the colour it detects
   # (`trim=auto`) or by one it is given (`trim=color&trimcolor=`).
-  defp imgix_trim(%Ops.Trim{mode: :border, color: color}) do
+  defp imgix_trim(%Operations.Trim{mode: :border, color: color}) do
     case rgb_hex(color) do
       nil -> qs([], "trim", "auto")
       hex -> [{"trim", "color"}, {"trimcolor", hex}]
@@ -2702,23 +2722,27 @@ defmodule Image.Components.URL do
 
   defp imagekit_options(pipeline) do
     [
-      imagekit_resize(find_op(pipeline, Ops.Resize)),
+      imagekit_resize(find_op(pipeline, Operations.Resize)),
       imagekit_format(pipeline.output),
       imagekit_blur_sharpen(pipeline),
-      imagekit_rotate(find_op(pipeline, Ops.Rotate)),
-      imagekit_background(find_op(pipeline, Ops.Background), find_op(pipeline, Ops.Resize)),
-      imagekit_trim(find_op(pipeline, Ops.Trim))
+      imagekit_rotate(find_op(pipeline, Operations.Rotate)),
+      imagekit_background(
+        find_op(pipeline, Operations.Background),
+        find_op(pipeline, Operations.Resize)
+      ),
+      imagekit_trim(find_op(pipeline, Operations.Trim))
     ]
     |> Enum.concat()
   end
 
   # ImageKit trims by the colour it detects: `t-true` at threshold 10,
   # `t-<1..99>` at another. It takes no colour.
-  defp imagekit_trim(%Ops.Trim{mode: :border, threshold: 10}) do
+  defp imagekit_trim(%Operations.Trim{mode: :border, threshold: 10}) do
     ["t-true"]
   end
 
-  defp imagekit_trim(%Ops.Trim{mode: :border, threshold: threshold}) when is_integer(threshold) do
+  defp imagekit_trim(%Operations.Trim{mode: :border, threshold: threshold})
+       when is_integer(threshold) do
     ["t-#{threshold |> max(1) |> min(99)}"]
   end
 
@@ -2728,7 +2752,7 @@ defmodule Image.Components.URL do
 
   defp imagekit_resize(nil), do: []
 
-  defp imagekit_resize(%Ops.Resize{} = resize) do
+  defp imagekit_resize(%Operations.Resize{} = resize) do
     r = %{resize | gravity: imagekit_placement(resize)}
     {crop_key, crop_value} = imagekit_crop(r)
 
@@ -2793,7 +2817,7 @@ defmodule Image.Components.URL do
   # A crop placed in pixels needs a box to crop to. With one dimension
   # nothing is cropped, and ImageKit ignores the resize when given a place
   # for it, so the place is left out. An extract cuts with either.
-  defp imagekit_placement(%Ops.Resize{
+  defp imagekit_placement(%Operations.Resize{
          fit: fit,
          width: width,
          height: height,
@@ -2804,7 +2828,7 @@ defmodule Image.Components.URL do
     :center
   end
 
-  defp imagekit_placement(%Ops.Resize{gravity: gravity}) do
+  defp imagekit_placement(%Operations.Resize{gravity: gravity}) do
     gravity
   end
 
@@ -2813,12 +2837,12 @@ defmodule Image.Components.URL do
   # `:cover`. With a single dimension, `:contain` and `:cover` give the
   # same image, so neither is written. `:crop`, a cover that never
   # enlarges, has no ImageKit form and is written as a cover.
-  defp imagekit_crop(%Ops.Resize{fit: fit, width: width, height: height})
+  defp imagekit_crop(%Operations.Resize{fit: fit, width: width, height: height})
        when fit in [:contain, :cover, :crop] and (is_nil(width) or is_nil(height)) do
     {"c", nil}
   end
 
-  defp imagekit_crop(%Ops.Resize{fit: fit}) do
+  defp imagekit_crop(%Operations.Resize{fit: fit}) do
     imagekit_fit(fit)
   end
 
@@ -2871,7 +2895,7 @@ defmodule Image.Components.URL do
 
   defp imagekit_format(nil), do: []
 
-  defp imagekit_format(%Ops.Format{} = f) do
+  defp imagekit_format(%Operations.Format{} = f) do
     []
     |> ik_opt("f", imagekit_format_atom(f.type))
     |> ik_opt_unless_default("q", f.quality, 80)
@@ -2886,8 +2910,8 @@ defmodule Image.Components.URL do
 
   defp imagekit_blur_sharpen(pipeline) do
     []
-    |> ik_opt("bl", level(blur_sigma(find_op(pipeline, Ops.Blur)), 1, 100))
-    |> ik_opt("e", imagekit_sharpen(find_op(pipeline, Ops.Sharpen)))
+    |> ik_opt("bl", level(blur_sigma(find_op(pipeline, Operations.Blur)), 1, 100))
+    |> ik_opt("e", imagekit_sharpen(find_op(pipeline, Operations.Sharpen)))
   end
 
   # `e-sharpen-N` is an integer from 1 to 10, the sigma itself. A higher
@@ -2907,7 +2931,7 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp gaussian_mask?(%Ops.Sharpen{method: method, average: average, light: light}) do
+  defp gaussian_mask?(%Operations.Sharpen{method: method, average: average, light: light}) do
     {method, average, light} == {:unsharp_mask, :gaussian, :encoded}
   end
 
@@ -2922,7 +2946,7 @@ defmodule Image.Components.URL do
     "usm-" <> Enum.map_join(numbers, "-", &format_multiplier/1)
   end
 
-  defp imagekit_rotate(%Ops.Rotate{angle: angle}) do
+  defp imagekit_rotate(%Operations.Rotate{angle: angle}) do
     ik_opt([], "rt", rotation(angle))
   end
 
@@ -3004,14 +3028,14 @@ defmodule Image.Components.URL do
     end
   end
 
-  # Region — `Ops.Crop` projects to the IIIF region segment.
+  # Region — `Operations.Crop` projects to the IIIF region segment.
   # When absent, defaults to `full`. The :cover-fit collision
   # documented in the moduledoc is NOT auto-mapped to `square`
   # (decision: drop).
   defp iiif_region(nil), do: "full"
 
   defp iiif_region(%{__struct__: mod, x: x, y: y, width: w, height: h, units: units})
-       when mod == Ops.Crop do
+       when mod == Operations.Crop do
     case units do
       :percent ->
         "pct:#{format_iiif_num(x)},#{format_iiif_num(y)},#{format_iiif_num(w)},#{format_iiif_num(h)}"
@@ -3021,7 +3045,7 @@ defmodule Image.Components.URL do
     end
   end
 
-  # Defensive — absorb a Crop op even if `Ops.Crop` is not yet
+  # Defensive — absorb a Crop op even if `Operations.Crop` is not yet
   # defined in image_plug. Lets Phase 1 ship before Phase 2 lands
   # the IR addition; it just always produces `full`.
   defp iiif_region(_), do: "full"
@@ -3033,8 +3057,8 @@ defmodule Image.Components.URL do
   # resize, as the components' does, makes the width and height those
   # of the rotated image, so they are swapped in the size segment.
   defp iiif_rotated_resize(pipeline) do
-    resize = find_op(pipeline, Ops.Resize)
-    rotate = find_op(pipeline, Ops.Rotate)
+    resize = find_op(pipeline, Operations.Resize)
+    rotate = find_op(pipeline, Operations.Rotate)
 
     if quarter_turn_before_resize?(resize, rotate) do
       %{resize | width: resize.height, height: resize.width}
@@ -3043,7 +3067,10 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp quarter_turn_before_resize?(%Ops.Resize{}, %Ops.Rotate{angle: angle, before_resize: true})
+  defp quarter_turn_before_resize?(%Operations.Resize{}, %Operations.Rotate{
+         angle: angle,
+         before_resize: true
+       })
        when is_number(angle) do
     rotation(angle) in [90, 270]
   end
@@ -3055,7 +3082,7 @@ defmodule Image.Components.URL do
   # IIIF has sides in whole pixels, or one percentage for both. It has no
   # device-pixel ratio, so they are written in device pixels. The smaller of
   # two fractions fits the image inside both, as `!w,h` does.
-  defp iiif_sides(%Ops.Resize{width: width, height: height} = resize) do
+  defp iiif_sides(%Operations.Resize{width: width, height: height} = resize) do
     case {iiif_side(width, resize), iiif_side(height, resize)} do
       {nil, nil} -> %{resize | width: nil, height: nil, size_pct: iiif_percent(resize)}
       {width, height} -> %{resize | width: width, height: height}
@@ -3074,7 +3101,7 @@ defmodule Image.Components.URL do
     nil
   end
 
-  defp iiif_percent(%Ops.Resize{width: width, height: height, size_pct: percent} = resize) do
+  defp iiif_percent(%Operations.Resize{width: width, height: height, size_pct: percent} = resize) do
     fractions = for {:relative, fraction, _} <- [width, height], is_number(fraction), do: fraction
 
     case fractions do
@@ -3098,15 +3125,16 @@ defmodule Image.Components.URL do
 
   # `:pad_unscaled` and `:pad_extract` never scale, so IIIF serves the
   # image at its own size.
-  defp iiif_size(%Ops.Resize{fit: fit}) when fit in [:pad_unscaled, :pad_extract], do: "max"
+  defp iiif_size(%Operations.Resize{fit: fit}) when fit in [:pad_unscaled, :pad_extract],
+    do: "max"
 
   # With no size there is nothing to scale to, and `^max` would ask for the
   # largest enlargement the server allows.
-  defp iiif_size(%Ops.Resize{width: nil, height: nil, size_pct: nil}) do
+  defp iiif_size(%Operations.Resize{width: nil, height: nil, size_pct: nil}) do
     "max"
   end
 
-  defp iiif_size(%Ops.Resize{} = r) do
+  defp iiif_size(%Operations.Resize{} = r) do
     upscale_prefix = if iiif_upscale?(r), do: "^", else: ""
     body = iiif_size_body(r)
     "#{upscale_prefix}#{body}"
@@ -3114,16 +3142,16 @@ defmodule Image.Components.URL do
 
   # `:scale_down`, `:crop`, `:pad`, `:extract` and `:aspect_crop` never
   # enlarge, so they never take IIIF's `^` upscale prefix.
-  defp iiif_upscale?(%Ops.Resize{fit: fit})
+  defp iiif_upscale?(%Operations.Resize{fit: fit})
        when fit in [:scale_down, :crop, :pad, :pad_scale_down, :extract, :aspect_crop] do
     false
   end
 
-  defp iiif_upscale?(%Ops.Resize{upscale?: upscale?}) do
+  defp iiif_upscale?(%Operations.Resize{upscale?: upscale?}) do
     upscale?
   end
 
-  defp iiif_size_body(%Ops.Resize{width: nil, height: nil} = r) do
+  defp iiif_size_body(%Operations.Resize{width: nil, height: nil} = r) do
     case Map.get(r, :size_pct) do
       nil -> "max"
       0 -> "max"
@@ -3135,21 +3163,21 @@ defmodule Image.Components.URL do
   # A `w,` or `,h` larger than the image is an error in IIIF. A box with one
   # very long side (`!w,99999`) should avoid that, but servers in use answer
   # it with the full-size image or an error, so the plain form is written.
-  defp iiif_size_body(%Ops.Resize{width: w, height: nil}), do: "#{w},"
-  defp iiif_size_body(%Ops.Resize{width: nil, height: h}), do: ",#{h}"
+  defp iiif_size_body(%Operations.Resize{width: w, height: nil}), do: "#{w},"
+  defp iiif_size_body(%Operations.Resize{width: nil, height: h}), do: ",#{h}"
 
-  defp iiif_size_body(%Ops.Resize{width: w, height: h, fit: :squeeze}), do: "#{w},#{h}"
+  defp iiif_size_body(%Operations.Resize{width: w, height: h, fit: :squeeze}), do: "#{w},#{h}"
 
   # IIIF's size can only fit the whole image within a box (`!w,h`) or
   # stretch it to one (`w,h`). It cannot crop or pad, so every fit
   # other than `:squeeze` fits within the box rather than distort.
-  defp iiif_size_body(%Ops.Resize{width: w, height: h}), do: "!#{w},#{h}"
+  defp iiif_size_body(%Operations.Resize{width: w, height: h}), do: "!#{w},#{h}"
 
   # Rotation — IIIF 3.0 accepts any 0..360 angle plus an optional
   # leading `!` for mirror-then-rotate. We don't currently emit
   # the mirror form (no IR for it).
   # IIIF takes `0..360`, so the angle is normalised first.
-  defp iiif_rotation(%Ops.Rotate{angle: angle}) do
+  defp iiif_rotation(%Operations.Rotate{angle: angle}) do
     angle
     |> rotation()
     |> iiif_degrees()
@@ -3179,14 +3207,14 @@ defmodule Image.Components.URL do
   end
 
   defp iiif_grayscale?(pipeline) do
-    case find_op(pipeline, Ops.Adjust) do
-      %Ops.Adjust{saturation: s} when s == +0.0 -> true
+    case find_op(pipeline, Operations.Adjust) do
+      %Operations.Adjust{saturation: s} when s == +0.0 -> true
       _ -> false
     end
   end
 
   defp iiif_bitonal?(pipeline) do
-    case find_op(pipeline, Ops.Posterize) do
+    case find_op(pipeline, Operations.Posterize) do
       %{levels: 2} -> true
       _ -> false
     end
@@ -3195,8 +3223,11 @@ defmodule Image.Components.URL do
   # Format — IIIF requires a literal extension. `:auto` falls
   # back to the configured `:iiif_format` default (jpg).
   defp iiif_format_extension(nil, default), do: iiif_format_atom(default)
-  defp iiif_format_extension(%Ops.Format{type: :auto}, default), do: iiif_format_atom(default)
-  defp iiif_format_extension(%Ops.Format{type: type}, _default), do: iiif_format_atom(type)
+
+  defp iiif_format_extension(%Operations.Format{type: :auto}, default),
+    do: iiif_format_atom(default)
+
+  defp iiif_format_extension(%Operations.Format{type: type}, _default), do: iiif_format_atom(type)
 
   defp iiif_format_atom(:jpeg), do: "jpg"
   defp iiif_format_atom(:png), do: "png"

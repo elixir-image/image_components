@@ -147,7 +147,7 @@ Each of these reaches a single CDN:
 <.image src="/cat.jpg" provider={:imgix} tint="#80a0c0" />
 ```
 
-`tint` accepts a hex string (`"#aabbcc"` or `"aabbcc"`) or an `[r, g, b]` integer list. Both forms are normalised to `[r, g, b]` before they enter the IR, so the type invariant on `Image.Plug.Pipeline.Ops.Tint.color` (`[non_neg_integer()]`) holds regardless of how the component was called.
+`tint` accepts a hex string (`"#aabbcc"` or `"aabbcc"`) or an `[r, g, b]` integer list. Both forms are normalised to `[r, g, b]` before they enter the IR, so the type invariant on `Image.Plug.Pipeline.Operations.Tint.color` (`[non_neg_integer()]`) holds regardless of how the component was called.
 
 ## `<.picture>` for content negotiation
 
@@ -174,10 +174,10 @@ If you need the URL or pipeline without going through HEEx — for example, in a
 ```elixir
 iex> alias Image.Components.URL
 iex> alias Image.Plug.Pipeline
-iex> alias Image.Plug.Pipeline.Ops
+iex> alias Image.Plug.Pipeline.Operations
 iex> pipeline = %Pipeline{
-...>   ops: [%Ops.Resize{width: 600, fit: :cover, gravity: :face, face_zoom: 0.6}],
-...>   output: %Ops.Format{type: :webp, quality: 80}
+...>   operations: [%Operations.Resize{width: 600, fit: :cover, gravity: :face, face_zoom: 0.6}],
+...>   output: %Operations.Format{type: :webp, quality: 80}
 ...> }
 iex> URL.cloudflare(pipeline, source_path: "/cat.jpg", host: "/img")
 "/img/cdn-cgi/image/width=600,fit=cover,gravity=face,face-zoom=0.6,format=webp,quality=80/cat.jpg"

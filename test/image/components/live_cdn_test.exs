@@ -36,7 +36,7 @@ defmodule Image.Components.LiveCdnTest do
 
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
   alias Vix.Vips.Operation
 
   @moduletag :live_cdn
@@ -48,8 +48,8 @@ defmodule Image.Components.LiveCdnTest do
 
     test "width=400 cover" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 400, height: 400, fit: :cover}],
-        output: %Ops.Format{type: :jpeg, quality: 75}
+        operations: [%Operations.Resize{width: 400, height: 400, fit: :cover}],
+        output: %Operations.Format{type: :jpeg, quality: 75}
       }
 
       url =
@@ -63,10 +63,10 @@ defmodule Image.Components.LiveCdnTest do
 
     test "a vignette of 0 cuts the corners to white and keeps the centre" do
       [plain, cut] =
-        for ops <- [[], [%Ops.Vignette{strength: 0.0}]] do
+        for ops <- [[], [%Operations.Vignette{strength: 0.0}]] do
           pipeline = %Pipeline{
-            ops: [%Ops.Resize{width: 300} | ops],
-            output: %Ops.Format{type: :jpeg, quality: 100}
+            operations: [%Operations.Resize{width: 300} | ops],
+            output: %Operations.Format{type: :jpeg, quality: 100}
           }
 
           {:ok, image, _content_type} = fetch_image(demo_url(:cloudinary, pipeline))
@@ -80,11 +80,11 @@ defmodule Image.Components.LiveCdnTest do
 
     test "vignette renders" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 600},
-          %Ops.Vignette{strength: 0.6}
+        operations: [
+          %Operations.Resize{width: 600},
+          %Operations.Vignette{strength: 0.6}
         ],
-        output: %Ops.Format{type: :jpeg, quality: 75}
+        output: %Operations.Format{type: :jpeg, quality: 75}
       }
 
       url =
@@ -98,11 +98,11 @@ defmodule Image.Components.LiveCdnTest do
 
     test "blur sigma=4 → e_blur:400" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 400},
-          %Ops.Blur{sigma: 4.0}
+        operations: [
+          %Operations.Resize{width: 400},
+          %Operations.Blur{sigma: 4.0}
         ],
-        output: %Ops.Format{type: :jpeg, quality: 75}
+        output: %Operations.Format{type: :jpeg, quality: 75}
       }
 
       url =
@@ -121,8 +121,8 @@ defmodule Image.Components.LiveCdnTest do
 
     test "width=400 + format=auto" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 400, height: 400, fit: :cover}],
-        output: %Ops.Format{type: :auto, quality: 80}
+        operations: [%Operations.Resize{width: 400, height: 400, fit: :cover}],
+        output: %Operations.Format{type: :auto, quality: 80}
       }
 
       url = URL.imgix(pipeline, source_path: @source, host: @host)
@@ -156,11 +156,11 @@ defmodule Image.Components.LiveCdnTest do
 
     test "monochrome tint" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 400},
-          %Ops.Tint{color: [128, 80, 200]}
+        operations: [
+          %Operations.Resize{width: 400},
+          %Operations.Tint{color: [128, 80, 200]}
         ],
-        output: %Ops.Format{type: :jpeg, quality: 75}
+        output: %Operations.Format{type: :jpeg, quality: 75}
       }
 
       url = URL.imgix(pipeline, source_path: @source, host: @host)
@@ -172,11 +172,11 @@ defmodule Image.Components.LiveCdnTest do
 
     test "centred percentage adjust effects" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 400},
-          %Ops.Adjust{brightness: 1.2, contrast: 1.3, saturation: 1.0, gamma: 1.0}
+        operations: [
+          %Operations.Resize{width: 400},
+          %Operations.Adjust{brightness: 1.2, contrast: 1.3, saturation: 1.0, gamma: 1.0}
         ],
-        output: %Ops.Format{type: :jpeg, quality: 75}
+        output: %Operations.Format{type: :jpeg, quality: 75}
       }
 
       url = URL.imgix(pipeline, source_path: @source, host: @host)
@@ -193,8 +193,8 @@ defmodule Image.Components.LiveCdnTest do
 
     test "width=400 + extract crop" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 400, height: 400, fit: :cover}],
-        output: %Ops.Format{type: :jpeg, quality: 75}
+        operations: [%Operations.Resize{width: 400, height: 400, fit: :cover}],
+        output: %Operations.Format{type: :jpeg, quality: 75}
       }
 
       url =
@@ -212,8 +212,8 @@ defmodule Image.Components.LiveCdnTest do
 
     test "format=webp + quality=70" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600}],
-        output: %Ops.Format{type: :webp, quality: 70}
+        operations: [%Operations.Resize{width: 600}],
+        output: %Operations.Format{type: :webp, quality: 70}
       }
 
       url =
@@ -246,8 +246,8 @@ defmodule Image.Components.LiveCdnTest do
         gravity = unquote(Macro.escape(gravity))
 
         pipeline = %Pipeline{
-          ops: [%Ops.Resize{width: 300, height: 60, fit: :cover, gravity: gravity}],
-          output: %Ops.Format{type: :jpeg, quality: 75}
+          operations: [%Operations.Resize{width: 300, height: 60, fit: :cover, gravity: gravity}],
+          output: %Operations.Format{type: :jpeg, quality: 75}
         }
 
         {:ok, image, content_type} = fetch_image(demo_url(unquote(provider), pipeline))
@@ -265,13 +265,13 @@ defmodule Image.Components.LiveCdnTest do
             [:aspect_crop, :scale_up, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend] do
       test "#{inspect(gravity)} is accepted with the fit #{inspect(fit)}" do
         for size <- [%{width: 300, height: 200}, %{width: 300}, %{height: 200}, %{}] do
-          resize = %Ops.Resize{
+          resize = %Operations.Resize{
             fit: unquote(fit),
             gravity: unquote(Macro.escape(gravity)),
             face_zoom: 0.7
           }
 
-          pipeline = %Pipeline{ops: [struct!(resize, size)], output: nil}
+          pipeline = %Pipeline{operations: [struct!(resize, size)], output: nil}
           assert {:ok, _image, "image/" <> _} = fetch_image(demo_url(:cloudinary, pipeline))
         end
       end
@@ -423,7 +423,7 @@ defmodule Image.Components.LiveCdnTest do
   end
 
   describe "a query on the source" do
-    @resize %Pipeline{ops: [%Ops.Resize{width: 100}], output: nil}
+    @resize %Pipeline{operations: [%Operations.Resize{width: 100}], output: nil}
 
     for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "#{provider} resizes a source with a query" do
@@ -466,7 +466,7 @@ defmodule Image.Components.LiveCdnTest do
     for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit], sigma <- [2.0, 5.0] do
       test "#{provider} blurs by a sigma of #{sigma}" do
         plain = with_effects(unquote(provider), [])
-        blurred = with_effects(unquote(provider), [%Ops.Blur{sigma: unquote(sigma)}])
+        blurred = with_effects(unquote(provider), [%Operations.Blur{sigma: unquote(sigma)}])
 
         [half, exact, double] =
           for scale <- [0.5, 1.0, 2.0] do
@@ -483,7 +483,7 @@ defmodule Image.Components.LiveCdnTest do
       test "#{provider} sharpens about as much as an unsharp mask" do
         mask = [sigma: 2.0, amount: 1 / (1 + 1 / (8 * :math.pi()))]
         plain = with_effects(unquote(provider), [])
-        op = struct!(%Ops.Sharpen{method: :unsharp_mask}, mask)
+        op = struct!(%Operations.Sharpen{method: :unsharp_mask}, mask)
         change = difference(with_effects(unquote(provider), [op]), plain)
 
         [half, double] =
@@ -507,7 +507,7 @@ defmodule Image.Components.LiveCdnTest do
         sigma <- sigmas do
       test "#{provider} sharpens by a sigma of #{sigma}" do
         plain = with_effects(unquote(provider), [])
-        sharpened = with_effects(unquote(provider), [%Ops.Sharpen{sigma: unquote(sigma)}])
+        sharpened = with_effects(unquote(provider), [%Operations.Sharpen{sigma: unquote(sigma)}])
         change = difference(sharpened, plain)
 
         [half, double] =
@@ -523,7 +523,7 @@ defmodule Image.Components.LiveCdnTest do
     for provider <- [:cloudflare, :cloudinary, :imgix], gamma <- [0.6, 1.4] do
       test "#{provider} raises each value to the power of 1 / #{gamma}" do
         plain = with_effects(unquote(provider), [])
-        adjusted = with_effects(unquote(provider), [%Ops.Adjust{gamma: unquote(gamma)}])
+        adjusted = with_effects(unquote(provider), [%Operations.Adjust{gamma: unquote(gamma)}])
 
         [reversed, exact, double] =
           for gamma <- [1 / unquote(gamma), unquote(gamma), unquote(gamma) ** 2] do
@@ -537,7 +537,10 @@ defmodule Image.Components.LiveCdnTest do
     for provider <- [:cloudflare, :cloudinary, :imgix], contrast <- [0.6, 1.7] do
       test "#{provider} spreads values from mid-grey by about #{contrast}" do
         plain = with_effects(unquote(provider), [])
-        adjusted = with_effects(unquote(provider), [%Ops.Adjust{contrast: unquote(contrast)}])
+
+        adjusted =
+          with_effects(unquote(provider), [%Operations.Adjust{contrast: unquote(contrast)}])
+
         half = 1 + (unquote(contrast) - 1) / 2
 
         [weak, about, strong] =
@@ -552,7 +555,7 @@ defmodule Image.Components.LiveCdnTest do
     for brightness <- [0.7, 1.4] do
       test "imgix moves mid-grey as a multiplier of #{brightness} does" do
         plain = with_effects(:imgix, [])
-        adjusted = with_effects(:imgix, [%Ops.Adjust{brightness: unquote(brightness)}])
+        adjusted = with_effects(:imgix, [%Operations.Adjust{brightness: unquote(brightness)}])
 
         [none, exact, double] =
           for strength <- [0, 1, 2] do
@@ -579,8 +582,8 @@ defmodule Image.Components.LiveCdnTest do
 
     defp with_effects(provider, ops) do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 300} | ops],
-        output: %Ops.Format{type: :jpeg, quality: 100}
+        operations: [%Operations.Resize{width: 300} | ops],
+        output: %Operations.Format{type: :jpeg, quality: 100}
       }
 
       {:ok, image, _content_type} = fetch_image(demo_url(provider, pipeline))
@@ -603,19 +606,19 @@ defmodule Image.Components.LiveCdnTest do
     end
 
     defp size_of(provider, ops) do
-      pipeline = %Pipeline{ops: ops, output: %Ops.Format{type: :jpeg}}
+      pipeline = %Pipeline{operations: ops, output: %Operations.Format{type: :jpeg}}
       {:ok, image, _content_type} = fetch_image(demo_url(provider, pipeline))
       {Image.width(image), Image.height(image)}
     end
 
     defp resize_by(width, height) do
-      resize = %Ops.Resize{
+      resize = %Operations.Resize{
         width: {:relative, width, :nearest},
         height: {:relative, height, :nearest},
         fit: :cover
       }
 
-      %Pipeline{ops: [resize], output: %Ops.Format{type: :jpeg}}
+      %Pipeline{operations: [resize], output: %Operations.Format{type: :jpeg}}
     end
   end
 
@@ -623,14 +626,14 @@ defmodule Image.Components.LiveCdnTest do
     test "is moved by its offset" do
       # The image is 300 by 200 in a box of 300 by 300.
       assert padding_above(gravity: :north) == 0
-      assert padding_above(gravity: :north, pad_y: {:start, 20}) == 20
-      assert padding_above(pad_y: {:center_up, 20}) == 70
-      assert padding_above(gravity: :south, pad_y: {:end, 20}) == 80
+      assert padding_above(gravity: :north, y_position: {:start, 20}) == 20
+      assert padding_above(y_position: {:center_up, 20}) == 70
+      assert padding_above(gravity: :south, y_position: {:end, 20}) == 80
     end
 
     defp padding_above(fields) do
-      resize = struct!(%Ops.Resize{width: 300, height: 300, fit: :pad}, fields)
-      pipeline = %Pipeline{ops: [resize], output: %Ops.Format{type: :png}}
+      resize = struct!(%Operations.Resize{width: 300, height: 300, fit: :pad}, fields)
+      pipeline = %Pipeline{operations: [resize], output: %Operations.Format{type: :png}}
       {:ok, image, _content_type} = fetch_image(demo_url(:cloudinary, pipeline))
 
       Enum.find(0..299, fn row ->
@@ -717,7 +720,10 @@ defmodule Image.Components.LiveCdnTest do
       test "#{provider} accepts every adjustment of #{value}" do
         for field <- [:brightness, :contrast, :saturation, :gamma] do
           pipeline = %Pipeline{
-            ops: [%Ops.Resize{width: 100}, struct!(Ops.Adjust, [{field, unquote(value)}])],
+            operations: [
+              %Operations.Resize{width: 100},
+              struct!(Operations.Adjust, [{field, unquote(value)}])
+            ],
             output: nil
           }
 
@@ -746,8 +752,10 @@ defmodule Image.Components.LiveCdnTest do
     for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "#{provider} pads with a half-transparent colour" do
         pipeline = %Pipeline{
-          ops: [%Ops.Resize{width: 300, height: 60, fit: :pad, background: "#ff000080"}],
-          output: %Ops.Format{type: :png}
+          operations: [
+            %Operations.Resize{width: 300, height: 60, fit: :pad, background: "#ff000080"}
+          ],
+          output: %Operations.Format{type: :png}
         }
 
         {:ok, image, _content_type} = fetch_image(demo_url(unquote(provider), pipeline))
@@ -801,9 +809,9 @@ defmodule Image.Components.LiveCdnTest do
       {before_resize, width, height} <- [{false, 300, 400}, {true, 400, 300}] do
     test "#{provider} rotates #{if before_resize, do: "before", else: "after"} the resize" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 400, height: 300, fit: :cover},
-          %Ops.Rotate{angle: 90, before_resize: unquote(before_resize)}
+        operations: [
+          %Operations.Resize{width: 400, height: 300, fit: :cover},
+          %Operations.Rotate{angle: 90, before_resize: unquote(before_resize)}
         ]
       }
 
@@ -816,8 +824,11 @@ defmodule Image.Components.LiveCdnTest do
   # width 400 the turned image is as tall as the plain one is wide over
   # its height, times 400.
   test "imgix orient turns the frame" do
-    plain = %Pipeline{ops: [%Ops.Resize{width: 400}]}
-    turned = %Pipeline{ops: [%Ops.Orientation{value: 6}, %Ops.Resize{width: 400}]}
+    plain = %Pipeline{operations: [%Operations.Resize{width: 400}]}
+
+    turned = %Pipeline{
+      operations: [%Operations.Orientation{value: 6}, %Operations.Resize{width: 400}]
+    }
 
     {:ok, plain_image, _} = fetch_image(demo_url(:imgix, plain))
     {:ok, turned_image, _} = fetch_image(demo_url(:imgix, turned))
@@ -827,7 +838,9 @@ defmodule Image.Components.LiveCdnTest do
   end
 
   test "Cloudinary accepts a_ignore" do
-    pipeline = %Pipeline{ops: [%Ops.Orientation{value: 1}, %Ops.Resize{width: 300}]}
+    pipeline = %Pipeline{
+      operations: [%Operations.Orientation{value: 1}, %Operations.Resize{width: 300}]
+    }
 
     {:ok, image, _} = fetch_image(demo_url(:cloudinary, pipeline))
     assert_dimensions(image, expected_width: 300, expected_height: 200)
@@ -987,20 +1000,25 @@ defmodule Image.Components.LiveCdnTest do
   test "cloudinary :extract is moved from its gravity by its offsets" do
     whole = fetch_fit(:cloudinary, 864, 576, :extract, :center)
 
-    for {gravity, pad_x, pad_y, left, top} <- [
+    for {gravity, x_position, y_position, left, top} <- [
           {:north, {:center_up, 10}, {:start, 20}, 292, 20},
           {:south_east, {:end, 10}, {:end, 20}, 554, 496},
           {:east, {:start, -5}, {:start, 7}, 0, 7}
         ] do
-      cut = fetch_fit(:cloudinary, 300, 60, :extract, gravity, pad_x: pad_x, pad_y: pad_y)
+      cut =
+        fetch_fit(:cloudinary, 300, 60, :extract, gravity,
+          x_position: x_position,
+          y_position: y_position
+        )
+
       assert closest_place(cut, whole, left, top) == {left, top}
     end
   end
 
   defp fetch_fit(provider, width, height, fit, gravity, fields \\ []) do
-    resize = %Ops.Resize{width: width, height: height, fit: fit, gravity: gravity}
+    resize = %Operations.Resize{width: width, height: height, fit: fit, gravity: gravity}
     resize = struct!(resize, fields)
-    pipeline = %Pipeline{ops: [resize], output: %Ops.Format{type: :png}}
+    pipeline = %Pipeline{operations: [resize], output: %Operations.Format{type: :png}}
     {:ok, image, _content_type} = fetch_image(demo_url(provider, pipeline))
 
     image

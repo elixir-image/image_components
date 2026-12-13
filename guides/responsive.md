@@ -76,7 +76,7 @@ defmodule MyAppWeb.Components.RetinaImage do
 
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   attr :src, :string, required: true
   attr :width, :integer, required: true
@@ -84,11 +84,11 @@ defmodule MyAppWeb.Components.RetinaImage do
 
   def retina(assigns) do
     base = %Pipeline{
-      ops: [%Ops.Resize{width: assigns.width, fit: :contain}],
-      output: %Ops.Format{type: :auto, quality: 80}
+      operations: [%Operations.Resize{width: assigns.width, fit: :contain}],
+      output: %Operations.Format{type: :auto, quality: 80}
     }
-    base_2x = put_in(base.ops, [%Ops.Resize{width: assigns.width * 2, fit: :contain}])
-    base_3x = put_in(base.ops, [%Ops.Resize{width: assigns.width * 3, fit: :contain}])
+    base_2x = put_in(base.operations, [%Operations.Resize{width: assigns.width * 2, fit: :contain}])
+    base_3x = put_in(base.operations, [%Operations.Resize{width: assigns.width * 3, fit: :contain}])
 
     assigns =
       assign(assigns, :srcset,
@@ -195,10 +195,10 @@ The browser evaluates each `<source>`'s `media` query and uses the first match. 
     media="(max-width: 768px)"
     srcset={Image.Components.URL.cloudflare(
       %Image.Plug.Pipeline{
-        ops: [%Image.Plug.Pipeline.Ops.Resize{
+        operations: [%Image.Plug.Pipeline.Operations.Resize{
           width: 600, height: 800, fit: :cover, gravity: :face, face_zoom: 0.7
         }],
-        output: %Image.Plug.Pipeline.Ops.Format{type: :auto, quality: 80}
+        output: %Image.Plug.Pipeline.Operations.Format{type: :auto, quality: 80}
       },
       source_path: "/uploads/cat.jpg"
     )}
@@ -207,10 +207,10 @@ The browser evaluates each `<source>`'s `media` query and uses the first match. 
     media="(min-width: 769px)"
     srcset={Image.Components.URL.cloudflare(
       %Image.Plug.Pipeline{
-        ops: [%Image.Plug.Pipeline.Ops.Resize{
+        operations: [%Image.Plug.Pipeline.Operations.Resize{
           width: 1600, height: 600, fit: :cover, gravity: :center
         }],
-        output: %Image.Plug.Pipeline.Ops.Format{type: :auto, quality: 80}
+        output: %Image.Plug.Pipeline.Operations.Format{type: :auto, quality: 80}
       },
       source_path: "/uploads/cat.jpg"
     )}
@@ -228,7 +228,7 @@ defmodule MyAppWeb.Components.HeroImage do
 
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   attr :src, :string, required: true
   attr :alt, :string, required: true
@@ -237,8 +237,8 @@ defmodule MyAppWeb.Components.HeroImage do
     portrait =
       URL.cloudflare(
         %Pipeline{
-          ops: [%Ops.Resize{width: 600, height: 800, fit: :cover, gravity: :face, face_zoom: 0.7}],
-          output: %Ops.Format{type: :auto, quality: 80}
+          operations: [%Operations.Resize{width: 600, height: 800, fit: :cover, gravity: :face, face_zoom: 0.7}],
+          output: %Operations.Format{type: :auto, quality: 80}
         },
         source_path: assigns.src
       )
@@ -246,8 +246,8 @@ defmodule MyAppWeb.Components.HeroImage do
     landscape =
       URL.cloudflare(
         %Pipeline{
-          ops: [%Ops.Resize{width: 1600, height: 600, fit: :cover, gravity: :center}],
-          output: %Ops.Format{type: :auto, quality: 80}
+          operations: [%Operations.Resize{width: 1600, height: 600, fit: :cover, gravity: :center}],
+          output: %Operations.Format{type: :auto, quality: 80}
         },
         source_path: assigns.src
       )

@@ -20,7 +20,7 @@ defmodule Image.Components.RoundTripTest do
 
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   alias Image.Plug.Provider.Cloudflare.Options, as: CloudflareOptions
   alias Image.Plug.Provider.Cloudinary.Options, as: CloudinaryOptions
@@ -29,7 +29,7 @@ defmodule Image.Components.RoundTripTest do
 
   @moduletag :round_trip
 
-  # Every value of `Ops.Resize.gravity()`, for the gravity table below.
+  # Every value of `Operations.Resize.gravity()`, for the gravity table below.
   @providers [:cloudflare, :cloudinary, :imgix, :imagekit]
 
   # Each relative gravity reaches one provider: Cloudflare's `XxY` is
@@ -74,7 +74,7 @@ defmodule Image.Components.RoundTripTest do
           dpr <- integer(1..3),
           background <- pad_background_generator()
         ) do
-      %Ops.Resize{
+      %Operations.Resize{
         width: width,
         height: height,
         fit: fit,
@@ -154,7 +154,7 @@ defmodule Image.Components.RoundTripTest do
           type <- member_of([:auto, :jpeg, :png, :webp, :avif]),
           quality <- integer(1..100)
         ) do
-      %Ops.Format{
+      %Operations.Format{
         type: type,
         quality: quality,
         metadata: :copyright,
@@ -170,7 +170,7 @@ defmodule Image.Components.RoundTripTest do
               resize <- resize_generator(:cloudflare),
               output <- format_generator()
             ) do
-        pipeline = %Pipeline{ops: [resize], output: output}
+        pipeline = %Pipeline{operations: [resize], output: output}
 
         url = URL.cloudflare(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_cloudflare(url)
@@ -181,13 +181,13 @@ defmodule Image.Components.RoundTripTest do
 
     property "Blur round-trips" do
       check all(sigma <- float(min: 0.5, max: 20.0)) do
-        pipeline = %Pipeline{ops: [%Ops.Blur{sigma: sigma}], output: nil}
+        pipeline = %Pipeline{operations: [%Operations.Blur{sigma: sigma}], output: nil}
         url = URL.cloudflare(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_cloudflare(url)
 
         # Cloudflare's `blur` is a whole number, so the sigma comes
         # back within its rounding.
-        assert blur = Enum.find(parsed.ops, &match?(%Ops.Blur{}, &1))
+        assert blur = Enum.find(parsed.operations, &match?(%Operations.Blur{}, &1))
         assert_in_delta blur.sigma, sigma, 1.0
       end
     end
@@ -199,7 +199,7 @@ defmodule Image.Components.RoundTripTest do
               resize <- resize_generator(:cloudinary),
               output <- format_generator()
             ) do
-        pipeline = %Pipeline{ops: [resize], output: output}
+        pipeline = %Pipeline{operations: [resize], output: output}
 
         url = URL.cloudinary(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_cloudinary(url)
@@ -210,11 +210,11 @@ defmodule Image.Components.RoundTripTest do
 
     property "Vignette round-trips" do
       check all(strength <- float(min: 0.05, max: 1.0)) do
-        pipeline = %Pipeline{ops: [%Ops.Vignette{strength: strength}], output: nil}
+        pipeline = %Pipeline{operations: [%Operations.Vignette{strength: strength}], output: nil}
         url = URL.cloudinary(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_cloudinary(url)
 
-        assert vignette = Enum.find(parsed.ops, &match?(%Ops.Vignette{}, &1))
+        assert vignette = Enum.find(parsed.operations, &match?(%Operations.Vignette{}, &1))
         # Cloudinary's vignette is N% (0..100); we project as
         # round(strength * 100), the parser inverts as N/100.
         assert_in_delta vignette.strength, strength, 0.01
@@ -228,7 +228,7 @@ defmodule Image.Components.RoundTripTest do
               resize <- resize_generator(:imgix),
               output <- format_generator()
             ) do
-        pipeline = %Pipeline{ops: [resize], output: output}
+        pipeline = %Pipeline{operations: [resize], output: output}
 
         url = URL.imgix(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_imgix(url)
@@ -242,17 +242,17 @@ defmodule Image.Components.RoundTripTest do
               brightness <- float(min: 0.5, max: 1.99),
               contrast <- float(min: 0.5, max: 1.99)
             ) do
-        adjust = %Ops.Adjust{
+        adjust = %Operations.Adjust{
           brightness: brightness,
           contrast: contrast,
           saturation: 1.0,
           gamma: 1.0
         }
 
-        url = URL.imgix(%Pipeline{ops: [adjust], output: nil}, source_path: "/x.jpg")
+        url = URL.imgix(%Pipeline{operations: [adjust], output: nil}, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_imgix(url)
 
-        assert parsed_adjust = Enum.find(parsed.ops, &match?(%Ops.Adjust{}, &1))
+        assert parsed_adjust = Enum.find(parsed.operations, &match?(%Operations.Adjust{}, &1))
         # image_plug reads `bri=N` as imgix's own strength of 1 + N / 100.
         # imgix adds it, so the URL carries half of a multiplier. See
         # url_test for the exact URLs.
@@ -268,7 +268,7 @@ defmodule Image.Components.RoundTripTest do
               resize <- resize_generator(:imagekit),
               output <- format_generator()
             ) do
-        pipeline = %Pipeline{ops: [resize], output: output}
+        pipeline = %Pipeline{operations: [resize], output: output}
 
         url = URL.imagekit(pipeline, source_path: "/x.jpg")
         assert {:ok, parsed} = parse_imagekit(url)
@@ -301,7 +301,7 @@ defmodule Image.Components.RoundTripTest do
     end
   end
 
-  # Every value of `Ops.Resize.gravity()` through every projector.
+  # Every value of `Operations.Resize.gravity()` through every projector.
   # These start from the URL: each level of each provider's blur, sharpen and
   # adjustments is written back as it was read.
   describe "blur, sharpen and adjustments" do
@@ -447,7 +447,7 @@ defmodule Image.Components.RoundTripTest do
     test "Cloudinary and ImageKit leave a relative gravity out of the URL" do
       for gravity <- [@slack_point, @focal_point] do
         pipeline = %Pipeline{
-          ops: [%Ops.Resize{width: 300, height: 60, fit: :cover, gravity: gravity}],
+          operations: [%Operations.Resize{width: 300, height: 60, fit: :cover, gravity: gravity}],
           output: nil
         }
 
@@ -491,64 +491,80 @@ defmodule Image.Components.RoundTripTest do
           pad: "cm-pad_resize"
         ] do
       test "writes #{inspect(fit)} as #{token} and parses it back" do
-        resize = %Ops.Resize{width: 300, height: 60, fit: unquote(fit)}
-        url = URL.imagekit(%Pipeline{ops: [resize]}, source_path: "/x.jpg")
+        resize = %Operations.Resize{width: 300, height: 60, fit: unquote(fit)}
+        url = URL.imagekit(%Pipeline{operations: [resize]}, source_path: "/x.jpg")
 
         assert url =~ unquote(token)
         assert {:ok, parsed} = parse_imagekit(url)
-        assert %Ops.Resize{fit: unquote(fit)} = find_op(parsed, Ops.Resize)
+        assert %Operations.Resize{fit: unquote(fit)} = find_op(parsed, Operations.Resize)
       end
     end
 
     test "writes no crop strategy for a cover, or for a contain with one dimension" do
       for resize <- [
-            %Ops.Resize{width: 300, height: 60, fit: :cover},
-            %Ops.Resize{width: 300, fit: :contain},
-            %Ops.Resize{height: 60, fit: :contain}
+            %Operations.Resize{width: 300, height: 60, fit: :cover},
+            %Operations.Resize{width: 300, fit: :contain},
+            %Operations.Resize{height: 60, fit: :contain}
           ] do
-        refute URL.imagekit(%Pipeline{ops: [resize]}, source_path: "/x.jpg") =~ ~r/\bcm?-/
+        refute URL.imagekit(%Pipeline{operations: [resize]}, source_path: "/x.jpg") =~ ~r/\bcm?-/
       end
     end
 
     test "places an extract by its top-left corner in the original" do
-      resize = %Ops.Resize{width: 300, height: 60, fit: :extract, gravity: {:crop_offset, 10, 20}}
-      url = URL.imagekit(%Pipeline{ops: [resize]}, source_path: "/x.jpg")
+      resize = %Operations.Resize{
+        width: 300,
+        height: 60,
+        fit: :extract,
+        gravity: {:crop_offset, 10, 20}
+      }
+
+      url = URL.imagekit(%Pipeline{operations: [resize]}, source_path: "/x.jpg")
 
       assert url =~ "cm-extract,x-10,y-20"
       assert {:ok, parsed} = parse_imagekit(url)
-      assert find_op(parsed, Ops.Resize).gravity == {:crop_offset, 10, 20}
+      assert find_op(parsed, Operations.Resize).gravity == {:crop_offset, 10, 20}
     end
   end
 
   test "Cloudinary round-trips an extract placed by its top-left corner" do
-    resize = %Ops.Resize{width: 300, height: 60, fit: :extract, gravity: {:crop_offset, 10, 20}}
+    resize = %Operations.Resize{
+      width: 300,
+      height: 60,
+      fit: :extract,
+      gravity: {:crop_offset, 10, 20}
+    }
 
-    assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{ops: [resize]})
+    assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{operations: [resize]})
 
-    assert %Ops.Resize{fit: :extract, gravity: {:crop_offset, 10, 20}} =
-             find_op(parsed, Ops.Resize)
+    assert %Operations.Resize{fit: :extract, gravity: {:crop_offset, 10, 20}} =
+             find_op(parsed, Operations.Resize)
   end
 
   test "Cloudinary round-trips an extract moved from where its gravity puts it" do
-    for {gravity, pad_x, pad_y} <- [
+    for {gravity, x_position, y_position} <- [
           {:north, {:center_up, 10}, {:start, 20}},
           {:south_east, {:end, 10}, {:end, 20}},
           {:west, {:start, 5}, {:center_up, 0}},
           {:east, {:start, -5}, {:start, 7}}
         ] do
-      resize = %Ops.Resize{
+      resize = %Operations.Resize{
         width: 300,
         height: 60,
         fit: :extract,
         gravity: gravity,
-        pad_x: pad_x,
-        pad_y: pad_y
+        x_position: x_position,
+        y_position: y_position
       }
 
-      assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{ops: [resize]})
+      assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{operations: [resize]})
 
-      assert %Ops.Resize{fit: :extract, gravity: ^gravity, pad_x: ^pad_x, pad_y: ^pad_y} =
-               find_op(parsed, Ops.Resize)
+      assert %Operations.Resize{
+               fit: :extract,
+               gravity: ^gravity,
+               x_position: ^x_position,
+               y_position: ^y_position
+             } =
+               find_op(parsed, Operations.Resize)
     end
   end
 
@@ -557,19 +573,19 @@ defmodule Image.Components.RoundTripTest do
   describe "rotate, trim and background" do
     for provider <- @providers, angle <- [90, 180, 270] do
       test "#{provider} round-trips a #{angle} degree rotation" do
-        pipeline = %Pipeline{ops: [%Ops.Rotate{angle: unquote(angle)}]}
+        pipeline = %Pipeline{operations: [%Operations.Rotate{angle: unquote(angle)}]}
 
         assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
-        assert %Ops.Rotate{angle: unquote(angle)} = find_op(parsed, Ops.Rotate)
+        assert %Operations.Rotate{angle: unquote(angle)} = find_op(parsed, Operations.Rotate)
       end
     end
 
     for {provider, angle} <- [cloudinary: 23, imgix: 22.5, imagekit: 22.5] do
       test "#{provider} round-trips a 22.5 degree rotation as #{angle}" do
-        pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 22.5}]}
+        pipeline = %Pipeline{operations: [%Operations.Rotate{angle: 22.5}]}
 
         assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
-        assert find_op(parsed, Ops.Rotate).angle == unquote(angle)
+        assert find_op(parsed, Operations.Rotate).angle == unquote(angle)
       end
     end
 
@@ -578,52 +594,65 @@ defmodule Image.Components.RoundTripTest do
     # before it in the resize's stage.
     for provider <- [:cloudinary, :imagekit], before_resize <- [true, false], angle <- [90, 45] do
       test "#{provider} round-trips a #{angle} degree rotation with before_resize: #{before_resize}" do
-        resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
-        rotate = %Ops.Rotate{angle: unquote(angle), before_resize: unquote(before_resize)}
+        resize = %Operations.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
+        rotate = %Operations.Rotate{angle: unquote(angle), before_resize: unquote(before_resize)}
 
-        assert {:ok, parsed} = parse_url(unquote(provider), %Pipeline{ops: [resize, rotate]})
+        assert {:ok, parsed} =
+                 parse_url(unquote(provider), %Pipeline{operations: [resize, rotate]})
 
-        assert %Ops.Rotate{angle: unquote(angle)} = find_op(parsed, Ops.Rotate)
+        assert %Operations.Rotate{angle: unquote(angle)} = find_op(parsed, Operations.Rotate)
         assert rotation_after_resize?(parsed) == not unquote(before_resize)
 
-        assert %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west} =
-                 find_op(parsed, Ops.Resize)
+        assert %Operations.Resize{width: 400, height: 300, fit: :cover, gravity: :west} =
+                 find_op(parsed, Operations.Resize)
       end
     end
 
     for provider <- [:cloudinary, :imagekit] do
       test "#{provider} round-trips the stages of a chained pipeline" do
-        first = %Ops.Resize{width: 300, height: 300, fit: :cover}
-        second = %Ops.Resize{width: 200, height: 100, fit: :squeeze}
+        first = %Operations.Resize{width: 300, height: 300, fit: :cover}
+        second = %Operations.Resize{width: 200, height: 100, fit: :squeeze}
 
         assert {:ok, parsed} =
-                 parse_url(unquote(provider), %Pipeline{ops: [first, %Ops.Stage{}, second]})
+                 parse_url(unquote(provider), %Pipeline{
+                   operations: [first, %Operations.Stage{}, second]
+                 })
 
         assert [
-                 %Ops.Resize{width: 300, height: 300, fit: :cover},
-                 %Ops.Stage{},
-                 %Ops.Resize{width: 200, height: 100, fit: :squeeze}
+                 %Operations.Resize{width: 300, height: 300, fit: :cover},
+                 %Operations.Stage{},
+                 %Operations.Resize{width: 200, height: 100, fit: :squeeze}
                ] =
                  Enum.filter(
-                   parsed.ops,
-                   &match?(%struct{} when struct in [Ops.Resize, Ops.Stage], &1)
+                   parsed.operations,
+                   &match?(%struct{} when struct in [Operations.Resize, Operations.Stage], &1)
                  )
       end
     end
 
     test "Cloudinary :pad_extract comes back as a centred crop, then a pad that never scales" do
-      resize = %Ops.Resize{width: 1200, height: 300, fit: :pad_extract, background: "#ff0000"}
+      resize = %Operations.Resize{
+        width: 1200,
+        height: 300,
+        fit: :pad_extract,
+        background: "#ff0000"
+      }
 
-      assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{ops: [resize]})
+      assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{operations: [resize]})
 
       assert [
-               %Ops.Resize{width: 1200, height: 300, fit: :extract, gravity: :center},
-               %Ops.Stage{},
-               %Ops.Resize{width: 1200, height: 300, fit: :pad_unscaled, background: "#ff0000"}
+               %Operations.Resize{width: 1200, height: 300, fit: :extract, gravity: :center},
+               %Operations.Stage{},
+               %Operations.Resize{
+                 width: 1200,
+                 height: 300,
+                 fit: :pad_unscaled,
+                 background: "#ff0000"
+               }
              ] =
                Enum.filter(
-                 parsed.ops,
-                 &match?(%struct{} when struct in [Ops.Resize, Ops.Stage], &1)
+                 parsed.operations,
+                 &match?(%struct{} when struct in [Operations.Resize, Operations.Stage], &1)
                )
     end
 
@@ -636,40 +665,42 @@ defmodule Image.Components.RoundTripTest do
           {270, 300, 400, :south}
         ] do
       test "Cloudflare writes a #{angle} degree turn after the resize as one before it" do
-        resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
-        rotate = %Ops.Rotate{angle: unquote(angle)}
+        resize = %Operations.Resize{width: 400, height: 300, fit: :cover, gravity: :west}
+        rotate = %Operations.Rotate{angle: unquote(angle)}
 
-        assert {:ok, parsed} = parse_url(:cloudflare, %Pipeline{ops: [resize, rotate]})
+        assert {:ok, parsed} = parse_url(:cloudflare, %Pipeline{operations: [resize, rotate]})
 
-        assert %Ops.Rotate{angle: unquote(angle), before_resize: true} =
-                 find_op(parsed, Ops.Rotate)
+        assert %Operations.Rotate{angle: unquote(angle), before_resize: true} =
+                 find_op(parsed, Operations.Rotate)
 
-        assert %Ops.Resize{
+        assert %Operations.Resize{
                  width: unquote(width),
                  height: unquote(height),
                  gravity: unquote(gravity)
                } =
-                 find_op(parsed, Ops.Resize)
+                 find_op(parsed, Operations.Resize)
       end
     end
 
     test "Cloudflare turns a focal point with the image" do
-      resize = %Ops.Resize{width: 400, height: 300, fit: :cover, gravity: {:xy, 0.25, 0.0}}
+      resize = %Operations.Resize{width: 400, height: 300, fit: :cover, gravity: {:xy, 0.25, 0.0}}
 
       assert {:ok, parsed} =
-               parse_url(:cloudflare, %Pipeline{ops: [resize, %Ops.Rotate{angle: 90}]})
+               parse_url(:cloudflare, %Pipeline{
+                 operations: [resize, %Operations.Rotate{angle: 90}]
+               })
 
-      assert %Ops.Resize{gravity: {:xy, x, y}} = find_op(parsed, Ops.Resize)
+      assert %Operations.Resize{gravity: {:xy, x, y}} = find_op(parsed, Operations.Resize)
       assert_in_delta x, 1.0, 0.01
       assert_in_delta y, 0.25, 0.01
     end
 
     test "imgix round-trips every EXIF orientation" do
       for value <- 1..8 do
-        pipeline = %Pipeline{ops: [%Ops.Orientation{value: value}]}
+        pipeline = %Pipeline{operations: [%Operations.Orientation{value: value}]}
 
         assert {:ok, parsed} = parse_url(:imgix, pipeline)
-        assert %Ops.Orientation{value: ^value} = find_op(parsed, Ops.Orientation)
+        assert %Operations.Orientation{value: ^value} = find_op(parsed, Operations.Orientation)
       end
     end
 
@@ -677,66 +708,68 @@ defmodule Image.Components.RoundTripTest do
     for before_resize <- [true, false] do
       test "Cloudinary round-trips orientation 1 with a rotation, before_resize: #{before_resize}" do
         pipeline = %Pipeline{
-          ops: [
-            %Ops.Orientation{value: 1},
-            %Ops.Resize{width: 400, height: 300, fit: :cover},
-            %Ops.Rotate{angle: 90, before_resize: unquote(before_resize)}
+          operations: [
+            %Operations.Orientation{value: 1},
+            %Operations.Resize{width: 400, height: 300, fit: :cover},
+            %Operations.Rotate{angle: 90, before_resize: unquote(before_resize)}
           ]
         }
 
         assert {:ok, parsed} = parse_url(:cloudinary, pipeline)
-        assert %Ops.Orientation{value: 1} = find_op(parsed, Ops.Orientation)
+        assert %Operations.Orientation{value: 1} = find_op(parsed, Operations.Orientation)
 
-        assert %Ops.Rotate{angle: 90} = find_op(parsed, Ops.Rotate)
+        assert %Operations.Rotate{angle: 90} = find_op(parsed, Operations.Rotate)
         assert rotation_after_resize?(parsed) == not unquote(before_resize)
       end
     end
 
     test "Cloudinary has no form for another orientation" do
-      assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{ops: [%Ops.Orientation{value: 6}]})
-      assert is_nil(find_op(parsed, Ops.Orientation))
+      assert {:ok, parsed} =
+               parse_url(:cloudinary, %Pipeline{operations: [%Operations.Orientation{value: 6}]})
+
+      assert is_nil(find_op(parsed, Operations.Orientation))
     end
 
     for provider <- @providers do
       test "#{provider} round-trips a background colour" do
-        pipeline = %Pipeline{ops: [%Ops.Background{color: "#ff0000"}]}
+        pipeline = %Pipeline{operations: [%Operations.Background{color: "#ff0000"}]}
 
         assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
-        assert %Ops.Background{color: color} = find_op(parsed, Ops.Background)
+        assert %Operations.Background{color: color} = find_op(parsed, Operations.Background)
         assert normalised_color(color) == "#ff0000"
       end
     end
 
     test "Cloudinary round-trips several effects and a trim, one to a component" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Trim{mode: :border},
-          %Ops.Resize{width: 300},
-          %Ops.Adjust{brightness: 1.4, contrast: 1.5},
-          %Ops.Blur{sigma: 2.0}
+        operations: [
+          %Operations.Trim{mode: :border},
+          %Operations.Resize{width: 300},
+          %Operations.Adjust{brightness: 1.4, contrast: 1.5},
+          %Operations.Blur{sigma: 2.0}
         ]
       }
 
       assert {:ok, parsed} = parse_url(:cloudinary, pipeline)
 
       assert [
-               %Ops.Trim{mode: :border, threshold: 10},
-               %Ops.Stage{},
-               %Ops.Resize{width: 300},
-               %Ops.Adjust{brightness: 1.4, contrast: 1.0},
-               %Ops.Stage{},
-               %Ops.Adjust{brightness: 1.0},
-               %Ops.Stage{},
-               %Ops.Blur{}
-             ] = parsed.ops
+               %Operations.Trim{mode: :border, threshold: 10},
+               %Operations.Stage{},
+               %Operations.Resize{width: 300},
+               %Operations.Adjust{brightness: 1.4, contrast: 1.0},
+               %Operations.Stage{},
+               %Operations.Adjust{brightness: 1.0},
+               %Operations.Stage{},
+               %Operations.Blur{}
+             ] = parsed.operations
     end
 
     for provider <- @providers do
       test "#{provider} round-trips a border trim" do
-        pipeline = %Pipeline{ops: [%Ops.Trim{mode: :border}]}
+        pipeline = %Pipeline{operations: [%Operations.Trim{mode: :border}]}
 
         assert {:ok, parsed} = parse_url(unquote(provider), pipeline)
-        assert %Ops.Trim{mode: :border, threshold: 10} = find_op(parsed, Ops.Trim)
+        assert %Operations.Trim{mode: :border, threshold: 10} = find_op(parsed, Operations.Trim)
       end
     end
 
@@ -744,38 +777,38 @@ defmodule Image.Components.RoundTripTest do
     # threshold asked for or the next one above it.
     test "Cloudinary and ImageKit carry a trim threshold" do
       for threshold <- [1, 10, 25, 50, 99] do
-        pipeline = %Pipeline{ops: [%Ops.Trim{mode: :border, threshold: threshold}]}
+        pipeline = %Pipeline{operations: [%Operations.Trim{mode: :border, threshold: threshold}]}
 
         assert {:ok, parsed} = parse_url(:imagekit, pipeline)
-        assert %Ops.Trim{threshold: ^threshold} = find_op(parsed, Ops.Trim)
+        assert %Operations.Trim{threshold: ^threshold} = find_op(parsed, Operations.Trim)
 
         assert {:ok, parsed} = parse_url(:cloudinary, pipeline)
-        assert %Ops.Trim{threshold: written} = find_op(parsed, Ops.Trim)
+        assert %Operations.Trim{threshold: written} = find_op(parsed, Operations.Trim)
         assert written >= threshold and written - threshold < 3
       end
     end
 
     test "Cloudinary and imgix carry a trim colour" do
-      pipeline = %Pipeline{ops: [%Ops.Trim{mode: :border, color: [255, 0, 16]}]}
+      pipeline = %Pipeline{operations: [%Operations.Trim{mode: :border, color: [255, 0, 16]}]}
 
       for provider <- [:cloudinary, :imgix] do
         assert {:ok, parsed} = parse_url(provider, pipeline)
-        assert %Ops.Trim{color: [255, 0, 16]} = find_op(parsed, Ops.Trim)
+        assert %Operations.Trim{color: [255, 0, 16]} = find_op(parsed, Operations.Trim)
       end
     end
 
     test "Cloudflare carries an explicit trim" do
-      trim = %Ops.Trim{mode: :explicit, top: 5, right: 0, bottom: 6, left: 7}
+      trim = %Operations.Trim{mode: :explicit, top: 5, right: 0, bottom: 6, left: 7}
 
-      assert {:ok, parsed} = parse_url(:cloudflare, %Pipeline{ops: [trim]})
+      assert {:ok, parsed} = parse_url(:cloudflare, %Pipeline{operations: [trim]})
 
-      assert %Ops.Trim{mode: :explicit, top: 5, right: 0, bottom: 6, left: 7} =
-               find_op(parsed, Ops.Trim)
+      assert %Operations.Trim{mode: :explicit, top: 5, right: 0, bottom: 6, left: 7} =
+               find_op(parsed, Operations.Trim)
     end
   end
 
   defp find_op(pipeline, module) do
-    Enum.find(pipeline.ops, &match?(%{__struct__: ^module}, &1))
+    Enum.find(pipeline.operations, &match?(%{__struct__: ^module}, &1))
   end
 
   # Cloudinary reads `b_rgb:ff0000` and ImageKit `bg-FF0000`; either
@@ -787,11 +820,11 @@ defmodule Image.Components.RoundTripTest do
   end
 
   defp project_and_parse(provider, gravity) do
-    resize = %Ops.Resize{width: 300, height: 200, fit: :cover, gravity: gravity}
-    pipeline = %Pipeline{ops: [resize]}
+    resize = %Operations.Resize{width: 300, height: 200, fit: :cover, gravity: gravity}
+    pipeline = %Pipeline{operations: [resize]}
 
     with {:ok, parsed} <- parse_url(provider, pipeline) do
-      parsed_resize = Enum.find(parsed.ops, &match?(%Ops.Resize{}, &1))
+      parsed_resize = Enum.find(parsed.operations, &match?(%Operations.Resize{}, &1))
       {:ok, parsed_resize.gravity}
     end
   end
@@ -873,20 +906,20 @@ defmodule Image.Components.RoundTripTest do
 
   # Whether a parsed pipeline's rotation is in a stage after its resize's.
   defp rotation_after_resize?(pipeline) do
-    resize = Enum.find_index(pipeline.ops, &match?(%Ops.Resize{}, &1))
-    rotate = Enum.find_index(pipeline.ops, &match?(%Ops.Rotate{}, &1))
+    resize = Enum.find_index(pipeline.operations, &match?(%Operations.Resize{}, &1))
+    rotate = Enum.find_index(pipeline.operations, &match?(%Operations.Rotate{}, &1))
 
-    pipeline.ops
+    pipeline.operations
     |> Enum.slice(resize..rotate//1)
-    |> Enum.any?(&match?(%Ops.Stage{}, &1))
+    |> Enum.any?(&match?(%Operations.Stage{}, &1))
   end
 
   # Compare a parsed pipeline's Resize op against the original.
   # `drop_face_zoom` for providers (imgix) whose URL grammar can't
   # carry face_zoom — the parsed value will be the IR default.
   defp assert_resize_equiv(parsed_pipeline, original, options \\ []) do
-    parsed = Enum.find(parsed_pipeline.ops, &match?(%Ops.Resize{}, &1))
-    assert parsed, "expected a Resize in parsed ops, got: #{inspect(parsed_pipeline.ops)}"
+    parsed = Enum.find(parsed_pipeline.operations, &match?(%Operations.Resize{}, &1))
+    assert parsed, "expected a Resize in parsed ops, got: #{inspect(parsed_pipeline.operations)}"
 
     assert parsed.width == original.width
     assert parsed.height == original.height
@@ -898,7 +931,7 @@ defmodule Image.Components.RoundTripTest do
       assert parsed.face_zoom == original.face_zoom
     end
 
-    if Ops.Resize.pad?(original) do
+    if Operations.Resize.pad?(original) do
       assert pad_color(parsed.background) == pad_color(original.background)
     else
       assert is_nil(parsed.background)

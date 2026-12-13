@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * Requires Image 1.1 and image_plug 0.5 (`{:image, "~> 1.1"}`, `{:image_plug, "~> 0.5"}`).
 
+* Pipelines use image_plug 0.5's names: `Image.Plug.Pipeline.Operations` for `Ops`, the `:operations` field for `:ops`, and `:x_position`/`:y_position` for `:pad_x`/`:pad_y`.
+
 * A `quality` with no `format`, and a pipeline with the default output, is written with each CDN's automatic format, so Cloudflare and Cloudinary may answer with AVIF or WebP; pass a `format`, or `output: nil`, to avoid that.
 
 * With no `fit`, or `:contain`, a `width` and `height` show the whole image within the box on every CDN, where ImageKit cropped it to the box and Cloudinary stretched it; pass `fit={:cover}` for an image that fills the box.
@@ -26,9 +28,9 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.cloudinary/2` writes `:pad_extract` exactly, as a `c_crop` to the box, placed by the gravity, and then `c_mpad` in a later stage. With one side it is a plain resize on every CDN.
 
-* Pipelines divided by `Ops.Stage` (image_plug's chained transformations) are written stage by stage by `URL.cloudinary/2` (`/`) and `URL.imagekit/2` (`:`); the single-stage providers join the stages.
+* Pipelines divided by `Operations.Stage` (image_plug's chained transformations) are written stage by stage by `URL.cloudinary/2` (`/`) and `URL.imagekit/2` (`:`); the single-stage providers join the stages.
 
-* `URL.imgix/2` writes `Ops.Orientation` as `orient=N`, and `URL.cloudinary/2` writes orientation `1` as `a_ignore`.
+* `URL.imgix/2` writes `Operations.Orientation` as `orient=N`, and `URL.cloudinary/2` writes orientation `1` as `a_ignore`.
 
 * `:scale_up`, `:pad_scale_down`, `:pad_unscaled` and `:pad_extract` fits: Cloudflare `fit=scale-up` and `fit=pad`, Cloudinary `c_mfit`, `c_lpad` and `c_mpad`, imgix `fit=fillmax`, ImageKit `cm-pad_extract`.
 
@@ -108,9 +110,9 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.imgix/2` writes a pad with `fill=solid&fill-color=` (white by default), without which imgix does not pad, and `URL.cloudinary/2` writes `b_white` for a pad with no colour, where Cloudinary pads with transparency.
 
-* The resize's own padding colour (`Ops.Resize` `:background`) is written on each CDN, and a colour with alpha is written as Cloudflare `rgba()`, imgix `AARRGGBB` and ImageKit `RRGGBBnn` (an opacity percentage).
+* The resize's own padding colour (`Operations.Resize` `:background`) is written on each CDN, and a colour with alpha is written as Cloudflare `rgba()`, imgix `AARRGGBB` and ImageKit `RRGGBBnn` (an opacity percentage).
 
-* A rotation after the resize (`Ops.Rotate` with `before_resize: false`) is written in a later stage on Cloudinary and ImageKit, and as the turn before a resize to the turned box on Cloudflare; before, those CDNs rotated it first.
+* A rotation after the resize (`Operations.Rotate` with `before_resize: false`) is written in a later stage on Cloudinary and ImageKit, and as the turn before a resize to the turned box on Cloudflare; before, those CDNs rotated it first.
 
 * `URL.imgix/2` writes a rotation counter-clockwise, as imgix reads it, so `rotate={90}` no longer turns the wrong way; IIIF swaps width and height for a quarter turn, which it applies after sizing.
 

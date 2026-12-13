@@ -13,19 +13,19 @@ defmodule Image.Components.IIIFTest do
 
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   @moduletag :iiif
 
   describe "default URL shape" do
     test "empty pipeline → /full/max/0/default.jpg" do
-      assert URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/cat.jpg") ==
+      assert URL.iiif(%Pipeline{operations: [], output: nil}, source_path: "/cat.jpg") ==
                "/iiif/3/cat.jpg/full/max/0/default.jpg"
     end
 
     test "host is prepended verbatim" do
       url =
-        URL.iiif(%Pipeline{ops: [], output: nil},
+        URL.iiif(%Pipeline{operations: [], output: nil},
           source_path: "/cat.jpg",
           host: "https://iiif.example.org"
         )
@@ -35,7 +35,7 @@ defmodule Image.Components.IIIFTest do
 
     test ":iiif_prefix overrides the default" do
       url =
-        URL.iiif(%Pipeline{ops: [], output: nil},
+        URL.iiif(%Pipeline{operations: [], output: nil},
           source_path: "/cat.jpg",
           iiif_prefix: "/cantaloupe/iiif/3"
         )
@@ -46,35 +46,43 @@ defmodule Image.Components.IIIFTest do
 
   describe "identifier encoding" do
     test "leading slash is stripped" do
-      url = URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/cat.jpg")
+      url = URL.iiif(%Pipeline{operations: [], output: nil}, source_path: "/cat.jpg")
       assert url =~ "/iiif/3/cat.jpg/"
     end
 
     test "embedded slashes are percent-encoded as %2F" do
-      url = URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/sub/cat.jpg")
+      url = URL.iiif(%Pipeline{operations: [], output: nil}, source_path: "/sub/cat.jpg")
       assert url =~ "/iiif/3/sub%2Fcat.jpg/"
     end
 
     test "spaces and reserved chars are percent-encoded" do
-      url = URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/sub dir/cat&dog.jpg")
+      url = URL.iiif(%Pipeline{operations: [], output: nil}, source_path: "/sub dir/cat&dog.jpg")
       assert url =~ "/iiif/3/sub%20dir%2Fcat%26dog.jpg/"
     end
   end
 
   describe "size segment" do
     test "width only → w," do
-      pipeline = %Pipeline{ops: [%Ops.Resize{width: 600, upscale?: false}], output: nil}
+      pipeline = %Pipeline{
+        operations: [%Operations.Resize{width: 600, upscale?: false}],
+        output: nil
+      }
+
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/600,/0/"
     end
 
     test "height only → ,h" do
-      pipeline = %Pipeline{ops: [%Ops.Resize{height: 400, upscale?: false}], output: nil}
+      pipeline = %Pipeline{
+        operations: [%Operations.Resize{height: 400, upscale?: false}],
+        output: nil
+      }
+
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/,400/0/"
     end
 
     test "fit: :contain → !w,h" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600, height: 400, fit: :contain, upscale?: false}],
+        operations: [%Operations.Resize{width: 600, height: 400, fit: :contain, upscale?: false}],
         output: nil
       }
 
@@ -83,7 +91,7 @@ defmodule Image.Components.IIIFTest do
 
     test "fit: :squeeze → w,h (distort)" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600, height: 400, fit: :squeeze, upscale?: false}],
+        operations: [%Operations.Resize{width: 600, height: 400, fit: :squeeze, upscale?: false}],
         output: nil
       }
 
@@ -91,13 +99,21 @@ defmodule Image.Components.IIIFTest do
     end
 
     test "upscale?: true prepends ^" do
-      pipeline = %Pipeline{ops: [%Ops.Resize{width: 600, upscale?: true}], output: nil}
+      pipeline = %Pipeline{
+        operations: [%Operations.Resize{width: 600, upscale?: true}],
+        output: nil
+      }
+
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/^600,/0/"
     end
 
     test "a Resize with no size → max" do
       for fit <- [:contain, :cover, :squeeze, :scale_down, :pad_extract] do
-        pipeline = %Pipeline{ops: [%Ops.Resize{fit: fit, gravity: :face}], output: nil}
+        pipeline = %Pipeline{
+          operations: [%Operations.Resize{fit: fit, gravity: :face}],
+          output: nil
+        }
+
         assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/max/0/"
       end
     end
@@ -123,103 +139,105 @@ defmodule Image.Components.IIIFTest do
             {%{width: 400, height: 300, dpr: 2, fit: :pad_extract}, "max"},
             {%{dpr: 2}, "max"}
           ] do
-        pipeline = %Pipeline{ops: [struct!(Ops.Resize, fields)], output: nil}
+        pipeline = %Pipeline{operations: [struct!(Operations.Resize, fields)], output: nil}
         assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/#{size}/0/"
       end
     end
 
     test "dpr with a quarter turn → the turned size in device pixels" do
       ops = [
-        %Ops.Resize{width: 400, height: 300, dpr: 2},
-        %Ops.Rotate{angle: 90, before_resize: true}
+        %Operations.Resize{width: 400, height: 300, dpr: 2},
+        %Operations.Rotate{angle: 90, before_resize: true}
       ]
 
-      assert URL.iiif(%Pipeline{ops: ops, output: nil}, source_path: "/x.jpg") =~
+      assert URL.iiif(%Pipeline{operations: ops, output: nil}, source_path: "/x.jpg") =~
                "/full/^!600,800/90/"
     end
 
     test "no Resize → max" do
-      assert URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/x.jpg") =~ "/full/max/0/"
+      assert URL.iiif(%Pipeline{operations: [], output: nil}, source_path: "/x.jpg") =~
+               "/full/max/0/"
     end
   end
 
   describe "rotation segment" do
     test "Rotate{angle: 0} → 0" do
-      pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 0}], output: nil}
+      pipeline = %Pipeline{operations: [%Operations.Rotate{angle: 0}], output: nil}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/max/0/"
     end
 
     test "Rotate{angle: 90} → 90" do
-      pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 90}], output: nil}
+      pipeline = %Pipeline{operations: [%Operations.Rotate{angle: 90}], output: nil}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/max/90/"
     end
 
     test "Rotate{angle: 45} → 45 (arbitrary angles allowed in 3.0)" do
-      pipeline = %Pipeline{ops: [%Ops.Rotate{angle: 45}], output: nil}
+      pipeline = %Pipeline{operations: [%Operations.Rotate{angle: 45}], output: nil}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/max/45/"
     end
   end
 
   describe "quality segment" do
     test "Adjust{saturation: 0.0} → gray" do
-      pipeline = %Pipeline{ops: [%Ops.Adjust{saturation: 0.0}], output: nil}
+      pipeline = %Pipeline{operations: [%Operations.Adjust{saturation: 0.0}], output: nil}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/0/gray.jpg"
     end
 
     test "Posterize{levels: 2} → bitonal" do
-      pipeline = %Pipeline{ops: [%Ops.Posterize{levels: 2}], output: nil}
+      pipeline = %Pipeline{operations: [%Operations.Posterize{levels: 2}], output: nil}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/0/bitonal.jpg"
     end
 
     test "no quality-implying op → default" do
-      assert URL.iiif(%Pipeline{ops: [], output: nil}, source_path: "/x.jpg") =~ "/0/default.jpg"
+      assert URL.iiif(%Pipeline{operations: [], output: nil}, source_path: "/x.jpg") =~
+               "/0/default.jpg"
     end
   end
 
   describe "format extension" do
     test ":jpeg → .jpg" do
-      pipeline = %Pipeline{ops: [], output: %Ops.Format{type: :jpeg, quality: 80}}
+      pipeline = %Pipeline{operations: [], output: %Operations.Format{type: :jpeg, quality: 80}}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "default.jpg"
     end
 
     test ":webp → .webp" do
-      pipeline = %Pipeline{ops: [], output: %Ops.Format{type: :webp, quality: 80}}
+      pipeline = %Pipeline{operations: [], output: %Operations.Format{type: :webp, quality: 80}}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "default.webp"
     end
 
     test ":tiff → .tif" do
-      pipeline = %Pipeline{ops: [], output: %Ops.Format{type: :tiff, quality: 80}}
+      pipeline = %Pipeline{operations: [], output: %Operations.Format{type: :tiff, quality: 80}}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "default.tif"
     end
 
     test ":auto + :iiif_format option → falls back to the option" do
-      pipeline = %Pipeline{ops: [], output: %Ops.Format{type: :auto, quality: 80}}
+      pipeline = %Pipeline{operations: [], output: %Operations.Format{type: :auto, quality: 80}}
       url = URL.iiif(pipeline, source_path: "/x.jpg", iiif_format: :png)
       assert url =~ "default.png"
     end
 
     test ":auto with no :iiif_format option → falls back to .jpg" do
-      pipeline = %Pipeline{ops: [], output: %Ops.Format{type: :auto, quality: 80}}
+      pipeline = %Pipeline{operations: [], output: %Operations.Format{type: :auto, quality: 80}}
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "default.jpg"
     end
   end
 
   describe "documented conformance gaps (silently dropped)" do
     test "Blur is dropped" do
-      pipeline = %Pipeline{ops: [%Ops.Blur{sigma: 5.0}], output: nil}
+      pipeline = %Pipeline{operations: [%Operations.Blur{sigma: 5.0}], output: nil}
       url = URL.iiif(pipeline, source_path: "/x.jpg")
       refute url =~ "blur"
       assert url =~ "/full/max/0/default.jpg"
     end
 
     test "Vignette is dropped" do
-      pipeline = %Pipeline{ops: [%Ops.Vignette{strength: 0.6}], output: nil}
+      pipeline = %Pipeline{operations: [%Operations.Vignette{strength: 0.6}], output: nil}
       url = URL.iiif(pipeline, source_path: "/x.jpg")
       refute url =~ "vignette"
     end
 
     test "Tint is dropped" do
-      pipeline = %Pipeline{ops: [%Ops.Tint{color: [128, 80, 200]}], output: nil}
+      pipeline = %Pipeline{operations: [%Operations.Tint{color: [128, 80, 200]}], output: nil}
       url = URL.iiif(pipeline, source_path: "/x.jpg")
       refute url =~ "tint"
       refute url =~ "monochrome"
@@ -227,7 +245,7 @@ defmodule Image.Components.IIIFTest do
 
     test "Resize.face_zoom is dropped" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600, gravity: :face, face_zoom: 0.7}],
+        operations: [%Operations.Resize{width: 600, gravity: :face, face_zoom: 0.7}],
         output: nil
       }
 
@@ -238,7 +256,9 @@ defmodule Image.Components.IIIFTest do
 
     test "non-grayscale Adjust is dropped — quality stays default" do
       pipeline = %Pipeline{
-        ops: [%Ops.Adjust{brightness: 1.4, contrast: 1.2, saturation: 1.0, gamma: 1.0}],
+        operations: [
+          %Operations.Adjust{brightness: 1.4, contrast: 1.2, saturation: 1.0, gamma: 1.0}
+        ],
         output: nil
       }
 
@@ -256,11 +276,11 @@ defmodule Image.Components.IIIFTest do
               format <- member_of([:auto, :jpeg, :png, :webp, :avif, :tiff, :jp2])
             ) do
         pipeline = %Pipeline{
-          ops: [
-            %Ops.Resize{width: width, height: height, fit: :contain, upscale?: upscale?},
-            %Ops.Rotate{angle: rotate}
+          operations: [
+            %Operations.Resize{width: width, height: height, fit: :contain, upscale?: upscale?},
+            %Operations.Rotate{angle: rotate}
           ],
-          output: %Ops.Format{type: format, quality: 80}
+          output: %Operations.Format{type: format, quality: 80}
         }
 
         url = URL.iiif(pipeline, source_path: "/x.jpg")
@@ -282,7 +302,7 @@ defmodule Image.Components.IIIFTest do
                   constant("/01234.tif")
                 ])
             ) do
-        url = URL.iiif(%Pipeline{ops: [], output: nil}, source_path: path)
+        url = URL.iiif(%Pipeline{operations: [], output: nil}, source_path: path)
 
         # The identifier is the third segment (`iiif`, `3`, identifier).
         ["", "iiif", "3", id | _rest] = String.split(url, "/")

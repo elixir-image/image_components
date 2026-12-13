@@ -16,10 +16,10 @@ defmodule Image.Components.URLSigningIntegrationTest do
   alias Image.Components.Signing
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   @pipeline %Pipeline{
-    ops: [%Ops.Resize{width: 200, upscale?: false}],
+    operations: [%Operations.Resize{width: 200, upscale?: false}],
     output: nil
   }
 

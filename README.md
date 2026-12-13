@@ -243,10 +243,10 @@ If you only need URLs, skip the components and call the projector directly:
 ```elixir
 iex> alias Image.Components.URL
 iex> alias Image.Plug.Pipeline
-iex> alias Image.Plug.Pipeline.Ops
+iex> alias Image.Plug.Pipeline.Operations
 iex> pipeline = %Pipeline{
-...>   ops: [%Ops.Resize{width: 600, fit: :cover, gravity: :face}],
-...>   output: %Ops.Format{type: :webp, quality: 80}
+...>   operations: [%Operations.Resize{width: 600, fit: :cover, gravity: :face}],
+...>   output: %Operations.Format{type: :webp, quality: 80}
 ...> }
 iex> URL.cloudflare(pipeline, source_path: "/cat.jpg", host: "/img")
 "/img/cdn-cgi/image/width=600,fit=cover,gravity=face,format=webp,quality=80/cat.jpg"
@@ -363,7 +363,7 @@ A provider is a single function from `Image.Plug.Pipeline.t()` plus an options k
 ```elixir
 defmodule MyApp.URL do
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   @spec bunny(Pipeline.t(), keyword()) :: String.t()
   def bunny(%Pipeline{} = pipeline, options \\ []) do
@@ -379,7 +379,7 @@ defmodule MyApp.URL do
   end
 
   defp bunny_options(pipeline) do
-    resize = Enum.find(pipeline.ops, &match?(%Ops.Resize{}, &1))
+    resize = Enum.find(pipeline.operations, &match?(%Operations.Resize{}, &1))
     output = pipeline.output
 
     []

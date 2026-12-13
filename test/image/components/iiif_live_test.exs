@@ -26,7 +26,7 @@ defmodule Image.Components.IIIFLiveTest do
 
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   @moduletag :live_iiif
   @moduletag timeout: 30_000
@@ -37,7 +37,7 @@ defmodule Image.Components.IIIFLiveTest do
     @identifier "/918ecd18c2592080851777620de9bcb5-gottingen"
 
     test "max size, no transform — full original" do
-      pipeline = %Pipeline{ops: [], output: nil}
+      pipeline = %Pipeline{operations: [], output: nil}
 
       url =
         URL.iiif(pipeline,
@@ -56,7 +56,7 @@ defmodule Image.Components.IIIFLiveTest do
 
     test "width=400 — proportional resize" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 400, upscale?: false}],
+        operations: [%Operations.Resize{width: 400, upscale?: false}],
         output: nil
       }
 
@@ -74,9 +74,9 @@ defmodule Image.Components.IIIFLiveTest do
 
     test "rotation=90" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 400, upscale?: false},
-          %Ops.Rotate{angle: 90}
+        operations: [
+          %Operations.Resize{width: 400, upscale?: false},
+          %Operations.Rotate{angle: 90}
         ],
         output: nil
       }
@@ -98,9 +98,9 @@ defmodule Image.Components.IIIFLiveTest do
 
     test "quality=gray — saturation: 0.0 in IR projects to /gray" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 200, upscale?: false},
-          %Ops.Adjust{saturation: 0.0}
+        operations: [
+          %Operations.Resize{width: 200, upscale?: false},
+          %Operations.Adjust{saturation: 0.0}
         ],
         output: nil
       }
@@ -119,8 +119,8 @@ defmodule Image.Components.IIIFLiveTest do
 
     test "format=png" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 200, upscale?: false}],
-        output: %Ops.Format{type: :png, quality: 80}
+        operations: [%Operations.Resize{width: 200, upscale?: false}],
+        output: %Operations.Format{type: :png, quality: 80}
       }
 
       url =
@@ -143,7 +143,7 @@ defmodule Image.Components.IIIFLiveTest do
 
     test "a width with a fit that may enlarge, and with one that never does" do
       for fit <- [:contain, :scale_down] do
-        pipeline = %Pipeline{ops: [%Ops.Resize{width: 200, fit: fit}], output: nil}
+        pipeline = %Pipeline{operations: [%Operations.Resize{width: 200, fit: fit}], output: nil}
         url = URL.iiif(pipeline, source_path: @identifier, host: @host, iiif_prefix: @prefix)
 
         # A browser sends the `^` as it is or escaped. Req's HTTP client
@@ -154,7 +154,11 @@ defmodule Image.Components.IIIFLiveTest do
     end
 
     test "a dpr is a size in device pixels" do
-      pipeline = %Pipeline{ops: [%Ops.Resize{width: 100, dpr: 2, fit: :scale_down}], output: nil}
+      pipeline = %Pipeline{
+        operations: [%Operations.Resize{width: 100, dpr: 2, fit: :scale_down}],
+        output: nil
+      }
+
       url = URL.iiif(pipeline, source_path: @identifier, host: @host, iiif_prefix: @prefix)
 
       assert {:ok, image, _content_type} = fetch_image(url)
@@ -162,8 +166,8 @@ defmodule Image.Components.IIIFLiveTest do
     end
 
     test "a viewer's fallback box" do
-      resize = %Ops.Resize{width: 200, height: 100, fit: :scale_down}
-      pipeline = %Pipeline{ops: [resize], output: nil}
+      resize = %Operations.Resize{width: 200, height: 100, fit: :scale_down}
+      pipeline = %Pipeline{operations: [resize], output: nil}
       url = URL.iiif(pipeline, source_path: @identifier, host: @host, iiif_prefix: @prefix)
 
       assert {:ok, image, _content_type} = fetch_image(url)
@@ -179,7 +183,7 @@ defmodule Image.Components.IIIFLiveTest do
 
     test "width=200" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 200, upscale?: false}],
+        operations: [%Operations.Resize{width: 200, upscale?: false}],
         output: nil
       }
 
@@ -197,9 +201,9 @@ defmodule Image.Components.IIIFLiveTest do
 
     test "rotation=180" do
       pipeline = %Pipeline{
-        ops: [
-          %Ops.Resize{width: 200, upscale?: false},
-          %Ops.Rotate{angle: 180}
+        operations: [
+          %Operations.Resize{width: 200, upscale?: false},
+          %Operations.Rotate{angle: 180}
         ],
         output: nil
       }

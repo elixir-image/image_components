@@ -33,7 +33,7 @@ defmodule Image.Components.CrossSdkTest do
 
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   @moduletag :cross_sdk
   @moduletag timeout: 30_000
@@ -54,7 +54,7 @@ defmodule Image.Components.CrossSdkTest do
   describe "Cloudinary parity" do
     test "width + height + cover crop" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600, height: 400, fit: :cover}],
+        operations: [%Operations.Resize{width: 600, height: 400, fit: :cover}],
         output: nil
       }
 
@@ -73,8 +73,8 @@ defmodule Image.Components.CrossSdkTest do
 
     test "width + format + quality" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 800}],
-        output: %Ops.Format{type: :webp, quality: 80}
+        operations: [%Operations.Resize{width: 800}],
+        output: %Operations.Format{type: :webp, quality: 80}
       }
 
       ours = URL.cloudinary(pipeline, source_path: "/cat.jpg", host: "https://res.cloudinary.com")
@@ -94,7 +94,7 @@ defmodule Image.Components.CrossSdkTest do
 
     test "face-aware crop with z (face_zoom)" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 400, fit: :cover, gravity: :face, face_zoom: 0.6}],
+        operations: [%Operations.Resize{width: 400, fit: :cover, gravity: :face, face_zoom: 0.6}],
         output: nil
       }
 
@@ -118,7 +118,7 @@ defmodule Image.Components.CrossSdkTest do
   describe "imgix parity" do
     test "width + cover" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600, fit: :cover}],
+        operations: [%Operations.Resize{width: 600, fit: :cover}],
         output: nil
       }
 
@@ -130,8 +130,8 @@ defmodule Image.Components.CrossSdkTest do
 
     test "width + format=webp + quality" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 800}],
-        output: %Ops.Format{type: :webp, quality: 80}
+        operations: [%Operations.Resize{width: 800}],
+        output: %Operations.Format{type: :webp, quality: 80}
       }
 
       ours = URL.imgix(pipeline, source_path: "/cat.jpg", host: "https://assets.imgix.net")
@@ -144,7 +144,7 @@ defmodule Image.Components.CrossSdkTest do
 
     test "face-aware crop" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 400, height: 400, fit: :cover, gravity: :face}],
+        operations: [%Operations.Resize{width: 400, height: 400, fit: :cover, gravity: :face}],
         output: nil
       }
 
@@ -162,7 +162,7 @@ defmodule Image.Components.CrossSdkTest do
   describe "ImageKit parity" do
     test "width + force" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600, fit: :squeeze}],
+        operations: [%Operations.Resize{width: 600, fit: :squeeze}],
         output: nil
       }
 
@@ -187,8 +187,8 @@ defmodule Image.Components.CrossSdkTest do
       # the default; the SDK always emits it. See
       # `test "default-trim divergence is intentional"` below.
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600, height: 400, fit: :cover}],
-        output: %Ops.Format{type: :webp, quality: 75}
+        operations: [%Operations.Resize{width: 600, height: 400, fit: :cover}],
+        output: %Operations.Format{type: :webp, quality: 75}
       }
 
       ours =
@@ -219,8 +219,8 @@ defmodule Image.Components.CrossSdkTest do
       # keep URLs short. The trimmed URL decodes to the same
       # IR, so we deliberately diverge.
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 600}],
-        output: %Ops.Format{type: :webp, quality: 80}
+        operations: [%Operations.Resize{width: 600}],
+        output: %Operations.Format{type: :webp, quality: 80}
       }
 
       ours =
@@ -245,7 +245,7 @@ defmodule Image.Components.CrossSdkTest do
 
     test "face-aware crop with z (face_zoom)" do
       pipeline = %Pipeline{
-        ops: [%Ops.Resize{width: 400, fit: :cover, gravity: :face, face_zoom: 0.6}],
+        operations: [%Operations.Resize{width: 400, fit: :cover, gravity: :face, face_zoom: 0.6}],
         output: nil
       }
 

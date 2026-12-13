@@ -5,7 +5,7 @@ defmodule Image.ComponentsTest do
 
   alias Image.Components
   alias Image.Components.URL
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
   alias Image.Plug.Signing
   alias Phoenix.HTML.Safe
 
@@ -14,11 +14,11 @@ defmodule Image.ComponentsTest do
   describe "build_pipeline/1" do
     test "empty assigns → empty Pipeline" do
       pipeline = Components.build_pipeline(%{})
-      assert pipeline.ops == []
+      assert pipeline.operations == []
       assert pipeline.output == nil
     end
 
-    test "resize fields populate Ops.Resize" do
+    test "resize fields populate Operations.Resize" do
       pipeline =
         Components.build_pipeline(%{
           width: 600,
@@ -29,7 +29,7 @@ defmodule Image.ComponentsTest do
           face_zoom: 0.6
         })
 
-      assert [%Ops.Resize{} = resize] = pipeline.ops
+      assert [%Operations.Resize{} = resize] = pipeline.operations
       assert resize.width == 600
       assert resize.height == 400
       assert resize.fit == :cover
@@ -38,49 +38,49 @@ defmodule Image.ComponentsTest do
       assert resize.face_zoom == 0.6
     end
 
-    test "format and quality populate Ops.Format" do
+    test "format and quality populate Operations.Format" do
       pipeline = Components.build_pipeline(%{format: :webp, quality: 80})
-      assert pipeline.output == %Ops.Format{type: :webp, quality: 80}
+      assert pipeline.output == %Operations.Format{type: :webp, quality: 80}
     end
 
-    test "blur sigma > 0 prepends Ops.Blur" do
+    test "blur sigma > 0 prepends Operations.Blur" do
       pipeline = Components.build_pipeline(%{blur: 4.5})
-      assert Enum.find(pipeline.ops, &match?(%Ops.Blur{sigma: 4.5}, &1))
+      assert Enum.find(pipeline.operations, &match?(%Operations.Blur{sigma: 4.5}, &1))
     end
 
-    test "blur sigma == 0 does not add an Ops.Blur" do
+    test "blur sigma == 0 does not add an Operations.Blur" do
       pipeline = Components.build_pipeline(%{blur: 0})
-      refute Enum.any?(pipeline.ops, &match?(%Ops.Blur{}, &1))
+      refute Enum.any?(pipeline.operations, &match?(%Operations.Blur{}, &1))
     end
 
     test "tint accepts hex string and normalises to [r, g, b]" do
       pipeline = Components.build_pipeline(%{tint: "#80a0c0"})
-      assert [%Ops.Tint{color: [128, 160, 192]}] = pipeline.ops
+      assert [%Operations.Tint{color: [128, 160, 192]}] = pipeline.operations
     end
 
     test "tint accepts hex string without leading #" do
       pipeline = Components.build_pipeline(%{tint: "ff0000"})
-      assert [%Ops.Tint{color: [255, 0, 0]}] = pipeline.ops
+      assert [%Operations.Tint{color: [255, 0, 0]}] = pipeline.operations
     end
 
     test "tint accepts already-RGB list" do
       pipeline = Components.build_pipeline(%{tint: [10, 20, 30]})
-      assert [%Ops.Tint{color: [10, 20, 30]}] = pipeline.ops
+      assert [%Operations.Tint{color: [10, 20, 30]}] = pipeline.operations
     end
 
     test "tint with garbage value is silently dropped" do
       pipeline = Components.build_pipeline(%{tint: "not a colour"})
-      assert pipeline.ops == []
+      assert pipeline.operations == []
     end
 
-    test "vignette > 0 prepends Ops.Vignette" do
+    test "vignette > 0 prepends Operations.Vignette" do
       pipeline = Components.build_pipeline(%{vignette: 0.6})
-      assert Enum.find(pipeline.ops, &match?(%Ops.Vignette{strength: 0.6}, &1))
+      assert Enum.find(pipeline.operations, &match?(%Operations.Vignette{strength: 0.6}, &1))
     end
 
-    test "vignette == 0 does not add an Ops.Vignette" do
+    test "vignette == 0 does not add an Operations.Vignette" do
       pipeline = Components.build_pipeline(%{vignette: 0})
-      refute Enum.any?(pipeline.ops, &match?(%Ops.Vignette{}, &1))
+      refute Enum.any?(pipeline.operations, &match?(%Operations.Vignette{}, &1))
     end
   end
 
@@ -159,13 +159,13 @@ defmodule Image.ComponentsTest do
           region: {:percent, 0, 0, 100, 100}
         })
 
-      assert %Ops.Resize{width: 1, face_zoom: 1, gravity: {:xy, 0, 1}} =
-               Enum.find(pipeline.ops, &match?(%Ops.Resize{}, &1))
+      assert %Operations.Resize{width: 1, face_zoom: 1, gravity: {:xy, 0, 1}} =
+               Enum.find(pipeline.operations, &match?(%Operations.Resize{}, &1))
 
-      assert %Ops.Format{quality: 100} = pipeline.output
-      assert Enum.any?(pipeline.ops, &match?(%Ops.Vignette{strength: 1.0}, &1))
-      assert Enum.any?(pipeline.ops, &match?(%Ops.Adjust{brightness: 0}, &1))
-      assert Enum.any?(pipeline.ops, &match?(%Ops.Tint{color: [255, 0, 0]}, &1))
+      assert %Operations.Format{quality: 100} = pipeline.output
+      assert Enum.any?(pipeline.operations, &match?(%Operations.Vignette{strength: 1.0}, &1))
+      assert Enum.any?(pipeline.operations, &match?(%Operations.Adjust{brightness: 0}, &1))
+      assert Enum.any?(pipeline.operations, &match?(%Operations.Tint{color: [255, 0, 0]}, &1))
     end
 
     test "rotate, trim and background reach the URL" do

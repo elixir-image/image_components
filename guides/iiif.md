@@ -72,7 +72,7 @@ A pipeline that uses any of the dropped ops still produces a valid IIIF URL — 
 <.image src="/cat.jpg" provider={:iiif} region={{:percent, 25.0, 25.0, 50.0, 50.0}} />
 ```
 
-The pixel form maps to IIIF `x,y,w,h`; the percent form to `pct:x,y,w,h`; `:full` (or omitted) to `full`. The IR carries the rectangle as `Image.Plug.Pipeline.Ops.Crop`, which `image_plug`'s interpreter applies before the resize step (matching the IIIF spec's `region → size` order).
+The pixel form maps to IIIF `x,y,w,h`; the percent form to `pct:x,y,w,h`; `:full` (or omitted) to `full`. The IR carries the rectangle as `Image.Plug.Pipeline.Operations.Crop`, which `image_plug`'s interpreter applies before the resize step (matching the IIIF spec's `region → size` order).
 
 The IIIF spec also defines a `square` region that crops the largest centered square. The library doesn't currently project to `square` — use `{:percent, …}` with explicit dimensions if you need a centered square.
 
@@ -87,9 +87,9 @@ IIIF has four named quality values: `default`, `color`, `gray`, `bitonal`. Most 
 
 Behind the scenes:
 
-* `iiif_quality={:gray}` injects an `Ops.Adjust{saturation: 0.0}` op into the pipeline.
+* `iiif_quality={:gray}` injects an `Operations.Adjust{saturation: 0.0}` op into the pipeline.
 
-* `iiif_quality={:bitonal}` injects an `Ops.Posterize{levels: 2}` op.
+* `iiif_quality={:bitonal}` injects an `Operations.Posterize{levels: 2}` op.
 
 Both are detected by the projector when emitting the URL's quality segment. The same trick lets you achieve the same IIIF URL output by setting saturation or posterize directly on the IR — useful when your code already builds pipelines for one of the CDN providers and you want to render the same data via IIIF.
 
@@ -131,13 +131,13 @@ As with the CDN providers, you can call the URL builder directly when you don't 
 ```elixir
 iex> alias Image.Components.URL
 iex> alias Image.Plug.Pipeline
-iex> alias Image.Plug.Pipeline.Ops
+iex> alias Image.Plug.Pipeline.Operations
 iex> pipeline = %Pipeline{
-...>   ops: [
-...>     %Ops.Resize{width: 400, upscale?: false},
-...>     %Ops.Rotate{angle: 90}
+...>   operations: [
+...>     %Operations.Resize{width: 400, upscale?: false},
+...>     %Operations.Rotate{angle: 90}
 ...>   ],
-...>   output: %Ops.Format{type: :jpeg, quality: 80}
+...>   output: %Operations.Format{type: :jpeg, quality: 80}
 ...> }
 iex> URL.iiif(pipeline,
 ...>   source_path: "/V0007727.jpg",

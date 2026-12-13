@@ -52,7 +52,7 @@ defmodule Image.Components do
   alias Image.Components.Style
   alias Image.Components.URL
   alias Image.Plug.Pipeline
-  alias Image.Plug.Pipeline.Ops
+  alias Image.Plug.Pipeline.Operations
 
   @providers ~w(cloudflare cloudinary imgix imagekit iiif)a
 
@@ -623,8 +623,8 @@ defmodule Image.Components do
 
     ops =
       []
-      |> maybe_prepend(resize_fields, fn fs -> struct(Ops.Resize, fs) end)
-      |> maybe_prepend(adjust_fields, fn fs -> struct(Ops.Adjust, fs) end)
+      |> maybe_prepend(resize_fields, fn fs -> struct(Operations.Resize, fs) end)
+      |> maybe_prepend(adjust_fields, fn fs -> struct(Operations.Adjust, fs) end)
       |> maybe_prepend_blur(valid(:blur, assigns[:blur]))
       |> maybe_prepend_sharpen(valid(:sharpen, assigns[:sharpen]))
       |> maybe_prepend_vignette(valid(:vignette, assigns[:vignette]))
@@ -638,10 +638,10 @@ defmodule Image.Components do
     output =
       case format_fields do
         [] -> nil
-        fs -> struct(Ops.Format, fs)
+        fs -> struct(Operations.Format, fs)
       end
 
-    %Pipeline{ops: ops, output: output}
+    %Pipeline{operations: ops, output: output}
   end
 
   defp valid_fields(assigns, keys) do
@@ -730,15 +730,19 @@ defmodule Image.Components do
   defp maybe_prepend(ops, fields, builder), do: [builder.(fields) | ops]
 
   defp maybe_prepend_blur(ops, nil), do: ops
-  defp maybe_prepend_blur(ops, sigma), do: [%Ops.Blur{sigma: min(sigma, @max_sigma) * 1.0} | ops]
+
+  defp maybe_prepend_blur(ops, sigma),
+    do: [%Operations.Blur{sigma: min(sigma, @max_sigma) * 1.0} | ops]
 
   defp maybe_prepend_sharpen(ops, nil), do: ops
 
   defp maybe_prepend_sharpen(ops, sigma),
-    do: [%Ops.Sharpen{sigma: min(sigma, @max_sigma) * 1.0} | ops]
+    do: [%Operations.Sharpen{sigma: min(sigma, @max_sigma) * 1.0} | ops]
 
   defp maybe_prepend_vignette(ops, nil), do: ops
-  defp maybe_prepend_vignette(ops, strength), do: [%Ops.Vignette{strength: strength * 1.0} | ops]
+
+  defp maybe_prepend_vignette(ops, strength),
+    do: [%Operations.Vignette{strength: strength * 1.0} | ops]
 
   defp maybe_prepend_rotate(ops, nil) do
     ops
@@ -747,7 +751,7 @@ defmodule Image.Components do
   # The rotation comes before the resize, so `width` and `height` are
   # those of the rotated image, as Cloudflare documents.
   defp maybe_prepend_rotate(ops, angle) do
-    [%Ops.Rotate{angle: angle, before_resize: true} | ops]
+    [%Operations.Rotate{angle: angle, before_resize: true} | ops]
   end
 
   defp maybe_prepend_trim(ops, nil) do
@@ -755,7 +759,7 @@ defmodule Image.Components do
   end
 
   defp maybe_prepend_trim(ops, true) do
-    [%Ops.Trim{mode: :border} | ops]
+    [%Operations.Trim{mode: :border} | ops]
   end
 
   defp maybe_prepend_background(ops, nil) do
@@ -763,7 +767,7 @@ defmodule Image.Components do
   end
 
   defp maybe_prepend_background(ops, color) do
-    [%Ops.Background{color: color} | ops]
+    [%Operations.Background{color: color} | ops]
   end
 
   defp maybe_prepend_tint(ops, nil), do: ops
@@ -771,11 +775,11 @@ defmodule Image.Components do
   defp maybe_prepend_tint(ops, color) do
     case normalise_color(color) do
       nil -> ops
-      [_, _, _] = rgb -> [%Ops.Tint{color: rgb} | ops]
+      [_, _, _] = rgb -> [%Operations.Tint{color: rgb} | ops]
     end
   end
 
-  # `Ops.Tint`'s type is `[non_neg_integer()]`. Accept the
+  # `Operations.Tint`'s type is `[non_neg_integer()]`. Accept the
   # convenience forms — hex string ("#aabbcc" or "aabbcc"),
   # already-an-RGB-list — and normalise to a 3-element int
   # list. Anything else is silently dropped.
@@ -793,8 +797,8 @@ defmodule Image.Components do
 
   defp normalise_color(_), do: nil
 
-  # IIIF quality — `:gray` ⇒ ensure an `Ops.Adjust{saturation: 0.0}`
-  # is in the pipeline; `:bitonal` ⇒ ensure an `Ops.Posterize{levels:
+  # IIIF quality — `:gray` ⇒ ensure an `Operations.Adjust{saturation: 0.0}`
+  # is in the pipeline; `:bitonal` ⇒ ensure an `Operations.Posterize{levels:
   # 2}` is. `:default` / `:color` / `nil` are no-ops. Other
   # providers ignore the resulting ops if their URL grammar can't
   # carry them; for `:iiif`, this is what
@@ -804,14 +808,14 @@ defmodule Image.Components do
   defp maybe_apply_iiif_quality(ops, :color), do: ops
 
   defp maybe_apply_iiif_quality(ops, :gray) do
-    {existing_adjust, others} = pop_op(ops, Ops.Adjust)
-    base = existing_adjust || %Ops.Adjust{}
+    {existing_adjust, others} = pop_op(ops, Operations.Adjust)
+    base = existing_adjust || %Operations.Adjust{}
     [%{base | saturation: 0.0} | others]
   end
 
   defp maybe_apply_iiif_quality(ops, :bitonal) do
-    {_existing_posterize, others} = pop_op(ops, Ops.Posterize)
-    [%Ops.Posterize{levels: 2} | others]
+    {_existing_posterize, others} = pop_op(ops, Operations.Posterize)
+    [%Operations.Posterize{levels: 2} | others]
   end
 
   defp pop_op(ops, module) do
@@ -820,8 +824,8 @@ defmodule Image.Components do
   end
 
   # IIIF region — `:full` (or nil) is a no-op. `{:pixels, x, y, w, h}`
-  # / `{:percent, x, y, w, h}` build an `Ops.Crop` op, IF that
-  # struct exists in the loaded `image_plug`. When `Ops.Crop` is
+  # / `{:percent, x, y, w, h}` build an `Operations.Crop` op, IF that
+  # struct exists in the loaded `image_plug`. When `Operations.Crop` is
   # not yet defined (Phase 2a of the IIIF rollout) this silently
   # drops the region — `Image.Components.URL.iiif/2`'s `iiif_region/1`
   # then emits `full`.
@@ -829,8 +833,8 @@ defmodule Image.Components do
   defp maybe_prepend_region(ops, :full), do: ops
 
   defp maybe_prepend_region(ops, {units, x, y, w, h}) do
-    if Code.ensure_loaded?(Ops.Crop) do
-      [struct(Ops.Crop, x: x, y: y, width: w, height: h, units: units) | ops]
+    if Code.ensure_loaded?(Operations.Crop) do
+      [struct(Operations.Crop, x: x, y: y, width: w, height: h, units: units) | ops]
     else
       ops
     end
@@ -942,7 +946,12 @@ defmodule Image.Components do
   defp srcset_row_pipeline(%{fit: fit, provider: provider} = assigns, row_width)
        when fit in @unscaled_fits and provider in @unscaled_providers do
     pipeline = build_pipeline(Map.put(assigns, :dpr, nil))
-    %{pipeline | ops: pipeline.ops ++ [%Ops.Stage{}, %Ops.Resize{width: row_width}]}
+
+    %{
+      pipeline
+      | operations:
+          pipeline.operations ++ [%Operations.Stage{}, %Operations.Resize{width: row_width}]
+    }
   end
 
   # An image larger than the box would keep its size in every row. This fit
