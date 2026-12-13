@@ -119,7 +119,8 @@ defmodule Image.Components.IIIFTest do
             {%{width: 400, dpr: "2"}, "^400,"},
             {%{width: 400, dpr: 1}, "^400,"},
             {%{width: 400, dpr: nil}, "^400,"},
-            {%{width: 400, dpr: 2, fit: :pad_extract}, "max"},
+            {%{width: 400, dpr: 2, fit: :pad_extract}, "^800,"},
+            {%{width: 400, height: 300, dpr: 2, fit: :pad_extract}, "max"},
             {%{dpr: 2}, "max"}
           ] do
         pipeline = %Pipeline{ops: [struct!(Ops.Resize, fields)], output: nil}

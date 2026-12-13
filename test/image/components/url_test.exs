@@ -1537,6 +1537,25 @@ defmodule Image.Components.URLTest do
       URL.cloudinary(%Pipeline{ops: [resize | ops], output: nil}, source_path: "/x.jpg")
     end
 
+    test "is a plain resize with one side, as on every provider" do
+      for side <- [:width, :height], gravity <- [:center, :north, {:crop_offset, 10, 20}] do
+        fields = [{side, 300}, {:dpr, 2}]
+        resize = struct!(%Ops.Resize{fit: :pad_extract, gravity: gravity}, fields)
+        plain = struct!(%Ops.Resize{fit: :contain}, fields)
+
+        for provider <- [:cloudflare, :cloudinary, :imgix, :iiif] do
+          assert effect_url(provider, %{resize | background: "#ff0000"}) ==
+                   effect_url(provider, plain)
+        end
+      end
+
+      assert effect_url(:cloudinary, %Ops.Resize{width: 300, fit: :pad_extract}) ==
+               "/demo/image/upload/w_300/x.jpg"
+
+      assert effect_url(:imagekit, %Ops.Resize{width: 300, fit: :pad_extract}) ==
+               "/demo/tr:w-300,cm-pad_extract/x.jpg"
+    end
+
     test "cuts by the gravity and pads around the middle" do
       for {gravity, placed} <- [
             {:north, "g_north"},

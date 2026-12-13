@@ -24,7 +24,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * A `:pad_extend` fit, imgix `fit=clamp`, which fills the box by repeating the edge pixels; the other providers write their pad.
 
-* `URL.cloudinary/2` writes `:pad_extract` exactly, as a `c_crop` to the box, placed by the gravity, and then `c_mpad` in a later stage.
+* `URL.cloudinary/2` writes `:pad_extract` exactly, as a `c_crop` to the box, placed by the gravity, and then `c_mpad` in a later stage. With one side it is a plain resize on every CDN.
 
 * Pipelines divided by `Ops.Stage` (image_plug's chained transformations) are written stage by stage by `URL.cloudinary/2` (`/`) and `URL.imagekit/2` (`:`); the single-stage providers join the stages.
 

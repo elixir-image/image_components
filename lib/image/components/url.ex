@@ -187,7 +187,8 @@ defmodule Image.Components.URL do
   a section, placed by the gravity, where it is larger (ImageKit
   `cm-pad_extract`, and on Cloudinary a `c_crop` to the box followed by
   `c_mpad` in a later stage); elsewhere it is the nearest pad, which pads a smaller
-  image the same way. `:pad_extend` fits the image and fills the rest of
+  image the same way. With only a width or a height it is a plain
+  resize. `:pad_extend` fits the image and fills the rest of
   the box by repeating its edge pixels, imgix's `fit=clamp`; the other
   providers write their pad, which fills it with a colour. Cloudflare has no pad that enlarges, so its `:pad` is `fit=pad`
   too. **ImageKit** has no cover that never enlarges, so
@@ -842,6 +843,18 @@ defmodule Image.Components.URL do
     |> Enum.reject(&match?([%Ops.Stage{} | _], &1))
   end
 
+  # With one side `:pad_extract` has no box to pad to or cut by, and is a
+  # plain resize, as on the live ImageKit and in image_plug. ImageKit's own
+  # URL says so without this.
+  defp without_box(%Ops.Resize{fit: :pad_extract, width: width, height: height} = resize)
+       when is_nil(width) != is_nil(height) do
+    %{resize | fit: :contain, gravity: :center}
+  end
+
+  defp without_box(op) do
+    op
+  end
+
   defp split_rotation(ops) do
     case rotation_after_resize(%Pipeline{ops: ops}) do
       %Ops.Rotate{} = rotate -> [List.delete(ops, rotate), [rotate]]
@@ -856,6 +869,7 @@ defmodule Image.Components.URL do
   defp single_stage(%Pipeline{ops: ops} = pipeline) do
     {ops, _sized?} =
       ops
+      |> Enum.map(&without_box/1)
       |> split_stages()
       |> Enum.flat_map_reduce(false, fn stage, sized? ->
         resize = Enum.find(stage, &match?(%Ops.Resize{}, &1))
@@ -1770,6 +1784,7 @@ defmodule Image.Components.URL do
 
     ops =
       pipeline.ops
+      |> Enum.map(&without_box/1)
       |> split_stages()
       |> Enum.flat_map(&pad_extract_stages(&1, background))
       |> Enum.intersperse([%Ops.Stage{}])

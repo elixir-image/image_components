@@ -922,6 +922,21 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
+    test "#{provider} :pad_extract with one side is a plain resize" do
+      provider = unquote(provider)
+
+      for width <- [200, 3000] do
+        image = fetch_fit(provider, width, nil, :pad_extract, :center)
+        plain = fetch_fit(provider, width, nil, :contain, :center)
+
+        assert Image.width(image) == width
+        assert Image.shape(image) == Image.shape(plain)
+        assert mean_difference(image, plain) < 1
+      end
+    end
+  end
+
   # ImageKit's source is 600x600 and Cloudinary's 864x576. Both cut a section
   # short where it runs past the edge and pad what is left in the middle.
   for {provider, width, height} <- [{:imagekit, 600, 600}, {:cloudinary, 864, 576}] do
