@@ -111,7 +111,7 @@ defmodule Image.Components.RoundTripTest do
         :scale_down,
         :cover,
         :crop,
-        :pad_scale_down,
+        :pad,
         :squeeze,
         :aspect_crop,
         :scale_up

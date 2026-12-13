@@ -910,6 +910,28 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  # Cloudflare's `fit=pad` enlarges, though its documentation says it does
+  # not: the 1800x1013 source fills a 2500x2000 box across.
+  test "cloudflare :pad enlarges the source to the box" do
+    pipeline =
+      Image.Components.build_pipeline(%{
+        width: 2500,
+        height: 2000,
+        fit: :pad,
+        background: "#ff0000",
+        format: :png
+      })
+
+    {:ok, image, _} = fetch_image(demo_url(:cloudflare, pipeline))
+    assert_dimensions(image, expected_width: 2500, expected_height: 2000)
+
+    {:ok, {_left, _top, content_width, content_height}} =
+      Image.find_trim(Image.flatten!(image), background: [255, 0, 0], threshold: 40)
+
+    assert content_width == 2500
+    assert abs(content_height - 1407) <= 2
+  end
+
   # A 1200x300 box pads the width and cuts a centred 300 from the height
   # of ImageKit's 600x600 source and Cloudinary's 864x576 one.
   for {provider, source_width} <- [imagekit: 600, cloudinary: 864] do

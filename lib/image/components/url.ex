@@ -186,8 +186,8 @@ defmodule Image.Components.URL do
   `fit=aspect-crop` and **imgix**'s `fit=min`, which is also imgix's
   nearest `:crop`. `:scale_up` enlarges only an image smaller than the
   box (Cloudflare `fit=scale-up`, Cloudinary `c_mfit`);
-  `:pad_scale_down` fits without enlarging and pads (Cloudflare
-  `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled`
+  `:pad_scale_down` fits without enlarging and pads (Cloudinary
+  `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled`
   pads without scaling (Cloudinary `c_mpad`). `:pad_extract` never
   scales and keeps the box: it pads where the image is smaller and cuts
   a section, placed by the gravity, where it is larger (ImageKit
@@ -196,8 +196,9 @@ defmodule Image.Components.URL do
   image the same way. With only a width or a height it is a plain
   resize. `:pad_extend` fits the image and fills the rest of
   the box by repeating its edge pixels, imgix's `fit=clamp`; the other
-  providers write their pad, which fills it with a colour. Cloudflare has no pad that enlarges, so its `:pad` is `fit=pad`
-  too. **ImageKit** has no cover that never enlarges, so
+  providers write their pad, which fills it with a colour. Cloudflare's
+  `fit=pad` enlarges a smaller image, so it is `:pad` and the nearest
+  `:pad_scale_down`. **ImageKit** has no cover that never enlarges, so
   its `:crop` and `:aspect_crop` are a `:cover`; its `:outside`
   (`c-at_least`) and `:extract` (`cm-extract`) are its own. A fit
   Cloudinary lacks is written as `c_fit`, since its default stretches,
@@ -1180,10 +1181,10 @@ defmodule Image.Components.URL do
   defp cloudflare_fit(:contain), do: "contain"
   defp cloudflare_fit(:aspect_crop), do: "aspect-crop"
   defp cloudflare_fit(:scale_up), do: "scale-up"
-  # Cloudflare's `pad` never enlarges, which is `:pad_scale_down`; it has
-  # no pad that enlarges, so `:pad` is written as it too.
-  # `:pad_extract` has no form either: `pad` pads a smaller image
-  # unscaled as it does, but scales a larger one down rather than cut it.
+  # Cloudflare's `pad` enlarges a smaller image (measured on the live CDN,
+  # though its documentation says it does not), so it is `:pad`. It has no
+  # pad that never enlarges, so `pad` is also the nearest `:pad_scale_down`,
+  # the same for an image larger than the box, and `:pad_extract`.
   defp cloudflare_fit(fit) when fit in [:pad_scale_down, :pad_extract], do: "pad"
   defp cloudflare_fit(:cover), do: "cover"
   defp cloudflare_fit(:crop), do: "crop"
