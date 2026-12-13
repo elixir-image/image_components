@@ -306,7 +306,7 @@ Similarly: `vignette` survives only into Cloudinary (`e_vignette:N`); `tint` sur
 | `Background` | ✓ | ✓ | ✓ | ✓ | — |
 | `face_zoom` | ✓ | ✓ | — | ✓ | — |
 | `Crop` | — | — | — | — | ✓ |
-| `Posterize{2}` | — | — | — | — | ✓ (→ bitonal) |
+| `Threshold` | — | — | — | — | ✓ (→ bitonal) |
 
 ✓ is the same result, ≈ the nearest the grammar has, and — is not written. **IIIF** is the only entry that actually expresses sub-region cropping in URL form (`region` segment); CDN providers express crop indirectly via fit modes.
 
