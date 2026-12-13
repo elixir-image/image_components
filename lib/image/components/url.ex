@@ -2275,12 +2275,29 @@ defmodule Image.Components.URL do
     []
     |> cl_opt("f", cloudinary_format_atom(f.type))
     |> cl_opt_unless_default("q", f.quality, 85)
-    |> cl_opt("fl", cloudinary_scan(jpeg_scan(f)))
+    |> cl_opt("fl", cloudinary_scan(jpeg_scan(f) || cloudinary_default_scan(f)))
   end
 
   defp cloudinary_scan(:progressive), do: "progressive"
   defp cloudinary_scan(:baseline), do: "progressive:none"
   defp cloudinary_scan(_default), do: nil
+
+  # Measured on the live CDN: a JPEG is progressive above 13,000 pixels,
+  # unless a `q_` number is written, which makes it baseline at any size.
+  # A JPEG asked to be progressive above a size is then nearest to one
+  # that always is.
+  defp cloudinary_default_scan(%Operations.Format{
+         type: :jpeg,
+         progressive: {:above_pixels, _limit},
+         quality: quality
+       })
+       when is_integer(quality) and quality != 85 do
+    :progressive
+  end
+
+  defp cloudinary_default_scan(_format) do
+    nil
+  end
 
   defp cloudinary_format_atom(:auto), do: "auto"
   defp cloudinary_format_atom(type) when type in [:jpeg, :baseline_jpeg], do: "jpg"

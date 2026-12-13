@@ -1618,7 +1618,13 @@ defmodule Image.Components.URLTest do
             {[type: :jpeg], "format=jpeg", "f_jpg", "fm=jpg", "f-jpg"},
             {[type: :jpeg, progressive: {:above_pixels, 16_384}], "format=jpeg", "f_jpg",
              "fm=jpg", "f-jpg"},
-            {[type: :png, progressive: true], "format=png", "f_png", "fm=png", "f-png"}
+            {[type: :png, progressive: true], "format=png", "f_png", "fm=png", "f-png"},
+            {[type: :jpeg, quality: 80, progressive: {:above_pixels, 13_000}],
+             "format=jpeg,quality=80", "f_jpg,q_80,fl_progressive", "fm=jpg&q=80", "f-jpg"},
+            {[type: :jpeg, quality: 80], "format=jpeg,quality=80", "f_jpg,q_80", "fm=jpg&q=80",
+             "f-jpg"},
+            {[type: :jpeg, quality: 85, progressive: {:above_pixels, 13_000}], "format=jpeg",
+             "f_jpg", "fm=jpg&q=85", "f-jpg,q-85"}
           ] do
         assert jpeg_url(:cloudflare, fields) == "/cdn-cgi/image/#{cloudflare}/x.jpg"
         assert jpeg_url(:cloudinary, fields) == "/demo/image/upload/#{cloudinary}/x.jpg"

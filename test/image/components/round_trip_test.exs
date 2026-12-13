@@ -546,9 +546,10 @@ defmodule Image.Components.RoundTripTest do
           {:cloudinary, false, %{type: :jpeg, progressive: false}},
           {:imgix, true, %{type: :jpeg, progressive: true}},
           {:imagekit, true, %{type: :jpeg, progressive: true}},
-          {:cloudflare, false, %{type: :baseline_jpeg}}
+          {:cloudflare, false, %{type: :baseline_jpeg}},
+          {:cloudinary, {:above_pixels, 16_384}, %{type: :jpeg, progressive: true}}
         ] do
-      output = %Operations.Format{type: :jpeg, progressive: progressive}
+      output = %Operations.Format{type: :jpeg, progressive: progressive, quality: 80}
       assert {:ok, parsed} = parse_url(provider, %Pipeline{operations: [], output: output})
       assert Map.take(parsed.output, Map.keys(expected)) == expected
     end

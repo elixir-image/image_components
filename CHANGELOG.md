@@ -50,7 +50,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.cloudinary/2` writes the offset of a padded image, so `c_pad,g_north,y_20` keeps its `y_20`.
 
-* A baseline or progressive JPEG (`format={:baseline_jpeg}`, or `Format` `progressive: true | false`) is written in each CDN's own form: Cloudflare `baseline-jpeg`, Cloudinary `fl_progressive[:none]`, imgix `pjpg` and ImageKit `pr-true`. imgix wrote `:baseline_jpeg` as `pjpg`, which is progressive, and has no baseline JPEG, so it is now `jpg`.
+* A baseline or progressive JPEG (`format={:baseline_jpeg}`, or `Format` `progressive: true | false`) is written in each CDN's own form: Cloudflare `baseline-jpeg`, Cloudinary `fl_progressive[:none]`, imgix `pjpg` and ImageKit `pr-true`; a Cloudinary JPEG with a quality and the CDNs' default, progressive above a size, adds `fl_progressive`, since `q_` alone makes it baseline. imgix wrote `:baseline_jpeg` as `pjpg`, which is progressive, and has no baseline JPEG, so it is now `jpg`.
 
 * `iiif_quality={:bitonal}` is image_plug's `Threshold`, black and white, and only a `Threshold` is written as IIIF `bitonal`; a `Posterize` of two levels, which gives black and grey, no longer is.
 
