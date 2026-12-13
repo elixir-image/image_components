@@ -164,7 +164,11 @@ defmodule Image.Components.URL do
   `{:pixel, x, y}`, a focal point in source pixels, by **Cloudinary**
   (`g_xy_center,x_216,y_432`). Cloudinary takes that one, `:auto` and
   `:face` only with a fit that crops (`:cover`, `:crop`, `:aspect_crop`
-  and `:extract`), so with any other they are left out. **ImageKit** takes none of them; it
+  and `:extract`), so with any other they are left out. Where no face
+  is found, a `:face` crop uses the resize's `:face_fallback` gravity:
+  Cloudinary writes it after `g_face` (`g_face:center`, `g_face:auto`,
+  `g_face:xy_center`, or plain `g_face` for north) and imgix after
+  `faces` (`crop=faces,top`); the others always centre it. **ImageKit** takes none of them; it
   places a crop in pixels by its top-left corner,
   `{:crop_offset, x, y}` (`x-`/`y-`), or its centre,
   `{:crop_center, x, y}` (`xc-`/`yc-`), in the resized image or, with
@@ -1956,14 +1960,14 @@ defmodule Image.Components.URL do
   defp cloudinary_resize(%Operations.Resize{} = resize) do
     sized = cloudinary_sides(resize)
     r = %{sized | gravity: cloudinary_placement(sized)}
-    {x, y} = cloudinary_point(r, relative_sides?(r))
+    {gravity, {x, y}} = cloudinary_gravity_and_point(r)
 
     []
     |> cl_opt("w", cloudinary_side(r.width))
     |> cl_opt("h", cloudinary_side(r.height))
     |> cl_opt_unless_default("dpr", r.dpr, 1)
     |> cl_opt("c", cloudinary_crop(r))
-    |> cl_opt_unless_default("g", cloudinary_gravity(r.gravity), "center")
+    |> cl_opt_unless_default("g", gravity, "center")
     |> cl_opt("x", x)
     |> cl_opt("y", y)
     # `z_<float>` is only valid in Cloudinary's URL grammar when
@@ -1971,6 +1975,35 @@ defmodule Image.Components.URL do
     # to treat the rest of the path as malformed and return
     # `source_not_found`. Gate on gravity to avoid that.
     |> cl_opt_unless_default("z", cloudinary_face_zoom(r.gravity, r.face_zoom), nil)
+  end
+
+  defp cloudinary_gravity_and_point(%Operations.Resize{gravity: :face} = resize) do
+    resize
+    |> Map.get(:face_fallback, :center)
+    |> cloudinary_face(relative_sides?(resize))
+  end
+
+  defp cloudinary_gravity_and_point(resize) do
+    {cloudinary_gravity(resize.gravity), cloudinary_point(resize, relative_sides?(resize))}
+  end
+
+  # Where no face is found, `g_face` falls back to north and `g_face:<g>` to
+  # `<g>`. Measured on the live CDN: `center`, `auto` and `xy_center` are
+  # taken, and any other, such as `south`, is a 400, so it is the centre.
+  defp cloudinary_face(:north, _relative?) do
+    {"face", {nil, nil}}
+  end
+
+  defp cloudinary_face(:auto, _relative?) do
+    {"face:auto", {nil, nil}}
+  end
+
+  defp cloudinary_face({:pixel, x, y}, false) when is_pixel(x) and is_pixel(y) do
+    {"face:xy_center", {x, y}}
+  end
+
+  defp cloudinary_face(_fallback, _relative?) do
+    {"face:center", {nil, nil}}
   end
 
   # Cloudinary reads both sides as fractions when one is, so of a fraction
@@ -2442,15 +2475,36 @@ defmodule Image.Components.URL do
 
   defp imgix_resize(%Operations.Resize{} = r) do
     gravity = focal_gravity(r.gravity)
+    fallback = imgix_face_fallback(r)
 
     []
     |> qs("w", imgix_side(r.width))
     |> qs("h", imgix_side(r.height))
     |> qs_unless_default("dpr", r.dpr, 1)
     |> qs_unless_default("fit", imgix_fit(r.fit), "clip")
-    |> qs("crop", imgix_crop(gravity))
-    |> qs("fp-x", focal_x(gravity))
-    |> qs("fp-y", focal_y(gravity))
+    |> qs("crop", imgix_crops(gravity, fallback))
+    |> qs("fp-x", focal_x(fallback || gravity))
+    |> qs("fp-y", focal_y(fallback || gravity))
+  end
+
+  # Where no face is found, imgix crops by the rest of the `crop` list
+  # (measured on the live CDN), so `crop=faces,top` falls back to the top.
+  defp imgix_face_fallback(%Operations.Resize{gravity: :face} = resize) do
+    resize
+    |> Map.get(:face_fallback, :center)
+    |> focal_gravity()
+  end
+
+  defp imgix_face_fallback(_resize) do
+    nil
+  end
+
+  defp imgix_crops(:face, fallback) when fallback != :face do
+    Enum.join(["faces" | List.wrap(imgix_crop(fallback))], ",")
+  end
+
+  defp imgix_crops(gravity, _fallback) do
+    imgix_crop(gravity)
   end
 
   # A side of 1 is the whole of the image's and one above it is in pixels.

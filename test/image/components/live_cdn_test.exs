@@ -997,6 +997,23 @@ defmodule Image.Components.LiveCdnTest do
 
   # Cloudinary's source is 864x576. An offset moves the box from where the
   # gravity puts it; a negative one puts it at the top left, cut short.
+  # Neither demo image has a face, so a face crop is cut where its fallback
+  # gravity puts it.
+  for {provider, fallbacks} <- [
+        cloudinary: [:north, :center, :auto, {:pixel, 600, 500}],
+        imgix: [:center, :north, :south_east, :auto, {:focal, 0.2, 0.9}]
+      ] do
+    test "#{provider} uses the fallback where no face is found" do
+      provider = unquote(provider)
+
+      for fallback <- unquote(Macro.escape(fallbacks)) do
+        face = fetch_fit(provider, 300, 100, :cover, :face, face_fallback: fallback)
+        expected = fetch_fit(provider, 300, 100, :cover, fallback)
+        assert mean_difference(face, expected) < 1
+      end
+    end
+  end
+
   test "cloudinary :extract is moved from its gravity by its offsets" do
     whole = fetch_fit(:cloudinary, 864, 576, :extract, :center)
 

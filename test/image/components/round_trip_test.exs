@@ -540,6 +540,27 @@ defmodule Image.Components.RoundTripTest do
              find_op(parsed, Operations.Resize)
   end
 
+  test "Cloudinary and imgix round-trip the gravity used where no face is found" do
+    for {provider, fallbacks} <- [
+          cloudinary: [:north, :center, :auto, {:pixel, 600, 500}],
+          imgix: [:center, :north, :south_east, :auto, {:focal, 0.2, 0.9}]
+        ],
+        fallback <- fallbacks do
+      resize = %Operations.Resize{
+        width: 300,
+        height: 100,
+        fit: :cover,
+        gravity: :face,
+        face_fallback: fallback
+      }
+
+      assert {:ok, parsed} = parse_url(provider, %Pipeline{operations: [resize]})
+
+      assert %Operations.Resize{gravity: :face, face_fallback: ^fallback} =
+               find_op(parsed, Operations.Resize)
+    end
+  end
+
   test "Cloudinary round-trips an extract moved from where its gravity puts it" do
     for {gravity, x_position, y_position} <- [
           {:north, {:center_up, 10}, {:start, 20}},

@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * Requires Image 1.1 and image_plug 0.5 (`{:image, "~> 1.1"}`, `{:image_plug, "~> 0.5"}`).
 
+* A `gravity={:face}` crop on Cloudinary takes the centre where no face is found, as on the other CDNs, where it took the top: it is written `g_face:center`, not `g_face`.
+
 * Pipelines use image_plug 0.5's names: `Image.Plug.Pipeline.Operations` for `Ops`, the `:operations` field for `:ops`, and `:x_position`/`:y_position` for `:pad_x`/`:pad_y`.
 
 * A `quality` with no `format`, and a pipeline with the default output, is written with each CDN's automatic format, so Cloudflare and Cloudinary may answer with AVIF or WebP; pass a `format`, or `output: nil`, to avoid that.
@@ -47,6 +49,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 * A pipeline with a side relative to the image, as image_plug reads Cloudinary `w_0.5`, imgix `w=0.5` and ImageKit `w-0.5`, is written on every provider that has one, where it raised.
 
 * `URL.cloudinary/2` writes the offset of a padded image, so `c_pad,g_north,y_20` keeps its `y_20`.
+
+* `URL.cloudinary/2` and `URL.imgix/2` write the resize's `:face_fallback`, the gravity where no face is found: `g_face:center`, `g_face:auto`, `g_face:xy_center` or `g_face` (north), and `crop=faces,<edges>`, `faces,entropy` or `faces,focalpoint`.
 
 * `URL.cloudinary/2` writes the offsets of an `:extract` placed by a compass gravity as `x_`/`y_`, which were dropped. A negative one is left out unless both offsets are from the start, as live Cloudinary then puts the box at the top left.
 

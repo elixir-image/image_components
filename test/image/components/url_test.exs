@@ -1561,7 +1561,7 @@ defmodule Image.Components.URLTest do
              [:pad, :pad_scale_down, :pad_unscaled, :pad_extend]
     @image_gravities [
       auto: "g_auto",
-      face: "g_face",
+      face: "g_face:center",
       pixel: "g_xy_center,x_100,y_80"
     ]
 
@@ -1577,7 +1577,7 @@ defmodule Image.Components.URLTest do
       end
 
       assert placed_url(:cover, :face, face_zoom: 0.7) ==
-               "/demo/image/upload/w_300,c_fill,g_face,z_0.7/x.jpg"
+               "/demo/image/upload/w_300,c_fill,g_face:center,z_0.7/x.jpg"
     end
 
     test "and is left out with any other fit, with its zoom" do
@@ -1597,6 +1597,58 @@ defmodule Image.Components.URLTest do
                "/demo/image/upload/w_300,h_200,c_pad,g_north,b_white/x.jpg"
 
       assert placed_url(:contain, :north) == "/demo/image/upload/w_300,g_north/x.jpg"
+    end
+  end
+
+  describe "where no face is found" do
+    defp face_url(provider, fallback, fields \\ []) do
+      resize = %Operations.Resize{width: 300, height: 100, fit: :cover, gravity: :face}
+      effect_url(provider, struct!(resize, [{:face_fallback, fallback} | fields]))
+    end
+
+    test "Cloudinary falls back to the gravity after g_face" do
+      for {fallback, written} <- [
+            {:north, "g_face"},
+            {:center, "g_face:center"},
+            {:auto, "g_face:auto"},
+            {{:pixel, 600, 500}, "g_face:xy_center,x_600,y_500"},
+            {{:pixel, 0, 0}, "g_face:xy_center,x_0,y_0"},
+            {:south, "g_face:center"},
+            {{:focal, 0.2, 0.9}, "g_face:center"},
+            {{:pixel, -1, 5}, "g_face:center"},
+            {:face, "g_face:center"},
+            {nil, "g_face:center"}
+          ] do
+        assert face_url(:cloudinary, fallback) ==
+                 "/demo/image/upload/w_300,h_100,c_fill,#{written}/x.jpg"
+      end
+
+      relative = [width: {:relative, 0.5, :nearest}, height: {:relative, 0.2, :nearest}]
+
+      assert face_url(:cloudinary, {:pixel, 600, 500}, relative) ==
+               "/demo/image/upload/w_0.5,h_0.2,c_fill,g_face:center/x.jpg"
+    end
+
+    test "imgix falls back to the rest of the crop list" do
+      for {fallback, written} <- [
+            {:center, "crop=faces"},
+            {:north, "crop=faces%2Ctop"},
+            {:south_west, "crop=faces%2Cbottom%2Cleft"},
+            {:auto, "crop=faces%2Centropy"},
+            {{:focal, 0.2, 0.9}, "crop=faces%2Cfocalpoint&fp-x=0.2&fp-y=0.9"},
+            {{:focal, 2, 0.9}, "crop=faces"},
+            {{:pixel, 600, 500}, "crop=faces"},
+            {:face, "crop=faces"},
+            {nil, "crop=faces"}
+          ] do
+        assert face_url(:imgix, fallback) == "/x.jpg?w=300&h=100&fit=crop&#{written}"
+      end
+    end
+
+    test "Cloudflare and ImageKit fall back to the centre and write none" do
+      for provider <- [:cloudflare, :imagekit] do
+        assert face_url(provider, :north) == face_url(provider, :center)
+      end
     end
   end
 
@@ -1662,7 +1714,7 @@ defmodule Image.Components.URLTest do
             {:north, "g_north"},
             {:south_east, "g_south_east"},
             {:auto, "g_auto"},
-            {:face, "g_face"},
+            {:face, "g_face:center"},
             {{:pixel, 10, 20}, "g_xy_center,x_10,y_20"},
             {{:crop_offset, 10, 50}, "x_10,y_50"},
             {{:crop_center, 700, 200}, "x_100,y_50"},
