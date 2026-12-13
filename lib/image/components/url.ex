@@ -54,7 +54,8 @@ defmodule Image.Components.URL do
   of a relative one is ImageKit's `ar-`, and is left out elsewhere.
 
   The offset of a padded image in its box (`:pad_x` and `:pad_y`) is
-  Cloudinary's `x_` and `y_`. No other provider has one.
+  Cloudinary's `x_` and `y_`, as is the offset of the box an `:extract`
+  cuts from where its gravity puts it. No other provider has one.
 
   ## Rotation and the resize
 
@@ -1805,6 +1806,8 @@ defmodule Image.Components.URL do
             width: cut_side(width),
             height: cut_side(height),
             gravity: cut_placement(resize),
+            pad_x: {:center, 0},
+            pad_y: {:center, 0},
             background: nil
         }
 
@@ -2042,6 +2045,19 @@ defmodule Image.Components.URL do
     {pad_offset(pad_x, relative?), pad_offset(pad_y, relative?)}
   end
 
+  # The offsets of an `:extract` move its box from where the gravity puts it.
+  # Measured on the live CDN: with a negative one, the box is at the top left
+  # whatever the gravity, so that is the only place one is written.
+  defp cloudinary_point(%Ops.Resize{fit: :extract, pad_x: pad_x, pad_y: pad_y}, relative?) do
+    point = {pad_offset(pad_x, relative?), pad_offset(pad_y, relative?)}
+
+    if negative_offset?(point) and not match?({{:start, _}, {:start, _}}, {pad_x, pad_y}) do
+      {nil, nil}
+    else
+      point
+    end
+  end
+
   defp cloudinary_point(_resize, _relative?) do
     {nil, nil}
   end
@@ -2055,6 +2071,22 @@ defmodule Image.Components.URL do
 
   defp pad_offset(_position, _relative?) do
     nil
+  end
+
+  defp negative_offset?({x, y}) do
+    Enum.any?([x, y], &negative_offset?/1)
+  end
+
+  defp negative_offset?(offset) when is_number(offset) do
+    offset < 0
+  end
+
+  defp negative_offset?(offset) when is_binary(offset) do
+    String.starts_with?(offset, "-")
+  end
+
+  defp negative_offset?(_offset) do
+    false
   end
 
   defp cloudinary_offset({:relative, fraction}, true) when is_number(fraction) do

@@ -46,6 +46,8 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.cloudinary/2` writes the offset of a padded image, so `c_pad,g_north,y_20` keeps its `y_20`.
 
+* `URL.cloudinary/2` writes the offsets of an `:extract` placed by a compass gravity as `x_`/`y_`, which were dropped. A negative one is left out unless both offsets are from the start, as live Cloudinary then puts the box at the top left.
+
 * `URL.imgix/2` writes the strength of a tint as the alpha of `monochrome=AARRGGBB`, where a partial one was written at full strength.
 
 * An imgix or Cloudinary `brightness`, `contrast`, `saturation` or `gamma` that image_plug read from a URL is written back unchanged, where `bri=20` became `bri=10`, and is converted for another CDN.

@@ -529,6 +529,29 @@ defmodule Image.Components.RoundTripTest do
              find_op(parsed, Ops.Resize)
   end
 
+  test "Cloudinary round-trips an extract moved from where its gravity puts it" do
+    for {gravity, pad_x, pad_y} <- [
+          {:north, {:center_up, 10}, {:start, 20}},
+          {:south_east, {:end, 10}, {:end, 20}},
+          {:west, {:start, 5}, {:center_up, 0}},
+          {:east, {:start, -5}, {:start, 7}}
+        ] do
+      resize = %Ops.Resize{
+        width: 300,
+        height: 60,
+        fit: :extract,
+        gravity: gravity,
+        pad_x: pad_x,
+        pad_y: pad_y
+      }
+
+      assert {:ok, parsed} = parse_url(:cloudinary, %Pipeline{ops: [resize]})
+
+      assert %Ops.Resize{fit: :extract, gravity: ^gravity, pad_x: ^pad_x, pad_y: ^pad_y} =
+               find_op(parsed, Ops.Resize)
+    end
+  end
+
   # Rotate, trim and background, which the components now take as
   # attributes. Only a quarter turn is common to every parser.
   describe "rotate, trim and background" do

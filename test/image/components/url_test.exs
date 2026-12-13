@@ -1561,6 +1561,30 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "Cloudinary offsets" do
+    test "moves an extract from where its gravity puts it" do
+      for {pad_x, pad_y, written} <- [
+            {{:center_up, 10}, {:start, 20}, ",x_10,y_20"},
+            {{:start, -5}, {:start, 7}, ",x_-5,y_7"},
+            {{:end, -5}, {:center_up, 7}, ""},
+            {{:end, 5}, {:center_up, -7}, ""},
+            {{:center, 0}, {:center, 0}, ""}
+          ] do
+        resize = %Ops.Resize{
+          width: 300,
+          height: 60,
+          fit: :extract,
+          gravity: :east,
+          pad_x: pad_x,
+          pad_y: pad_y
+        }
+
+        assert effect_url(:cloudinary, resize) ==
+                 "/demo/image/upload/w_300,h_60,c_crop,g_east#{written}/x.jpg"
+      end
+    end
+  end
+
   describe "Cloudinary :pad_extract" do
     defp pad_extract(ops \\ [], fields \\ []) do
       resize = struct!(%Ops.Resize{width: 1200, height: 300, fit: :pad_extract}, fields)
@@ -1584,6 +1608,14 @@ defmodule Image.Components.URLTest do
 
       assert effect_url(:imagekit, %Ops.Resize{width: 300, fit: :pad_extract}) ==
                "/demo/tr:w-300,cm-pad_extract/x.jpg"
+    end
+
+    test "writes no offset of the padding on its cut" do
+      fields = [gravity: :north, pad_x: {:center_up, 30}, pad_y: {:start, 40}]
+
+      assert pad_extract([], fields) ==
+               "/demo/image/upload/w_1200,h_300,c_crop,g_north" <>
+                 "/w_1200,h_300,c_mpad,x_30,y_40,b_white/x.jpg"
     end
 
     test "cuts by the gravity and pads around the middle" do

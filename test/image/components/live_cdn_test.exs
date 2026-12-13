@@ -982,8 +982,24 @@ defmodule Image.Components.LiveCdnTest do
     end)
   end
 
-  defp fetch_fit(provider, width, height, fit, gravity) do
+  # Cloudinary's source is 864x576. An offset moves the box from where the
+  # gravity puts it; a negative one puts it at the top left, cut short.
+  test "cloudinary :extract is moved from its gravity by its offsets" do
+    whole = fetch_fit(:cloudinary, 864, 576, :extract, :center)
+
+    for {gravity, pad_x, pad_y, left, top} <- [
+          {:north, {:center_up, 10}, {:start, 20}, 292, 20},
+          {:south_east, {:end, 10}, {:end, 20}, 554, 496},
+          {:east, {:start, -5}, {:start, 7}, 0, 7}
+        ] do
+      cut = fetch_fit(:cloudinary, 300, 60, :extract, gravity, pad_x: pad_x, pad_y: pad_y)
+      assert closest_place(cut, whole, left, top) == {left, top}
+    end
+  end
+
+  defp fetch_fit(provider, width, height, fit, gravity, fields \\ []) do
     resize = %Ops.Resize{width: width, height: height, fit: fit, gravity: gravity}
+    resize = struct!(resize, fields)
     pipeline = %Pipeline{ops: [resize], output: %Ops.Format{type: :png}}
     {:ok, image, _content_type} = fetch_image(demo_url(provider, pipeline))
 
