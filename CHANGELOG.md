@@ -24,7 +24,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * A `:pad_extend` fit, imgix `fit=clamp`, which fills the box by repeating the edge pixels; the other providers write their pad.
 
-* `URL.cloudinary/2` writes `:pad_extract` exactly, as a centred `c_crop` to the box and then `c_mpad` in a later stage.
+* `URL.cloudinary/2` writes `:pad_extract` exactly, as a `c_crop` to the box, placed by the gravity, and then `c_mpad` in a later stage.
 
 * Pipelines divided by `Ops.Stage` (image_plug's chained transformations) are written stage by stage by `URL.cloudinary/2` (`/`) and `URL.imagekit/2` (`:`); the single-stage providers join the stages.
 
@@ -50,7 +50,7 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `saturation={0}` on Cloudinary is `e_grayscale`, close to the grey the other CDNs give, where it was `e_saturation:-100`, which is far from it.
 
-* `URL.iiif/2` writes `dpr`, as the size in device pixels (`width={400} dpr={2}` is `^800,`), where it was ignored.
+* `URL.iiif/2` writes `dpr`, whole or not, as the size in device pixels (`width={400} dpr={2}` is `^800,`), where it was ignored.
 
 * `URL.cloudflare/2` leaves out a format Cloudflare does not have, such as `:gif` or `:tiff`, where `format=gif` was an error.
 

@@ -922,6 +922,68 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  # ImageKit's source is 600x600 and Cloudinary's 864x576. Both cut a section
+  # short where it runs past the edge and pad what is left in the middle.
+  for {provider, width, height} <- [{:imagekit, 600, 600}, {:cloudinary, 864, 576}] do
+    test "#{provider} :pad_extract places its cut by the gravity" do
+      provider = unquote(provider)
+      {width, height} = {unquote(width), unquote(height)}
+      whole = fetch_fit(provider, width, height, :extract, :center)
+
+      for {gravity, left, top} <- [
+            {:north_west, 0, 0},
+            {:south_east, width - 200, height - 200},
+            {{:crop_offset, 30, 50}, 30, 50},
+            {{:crop_center, 300, 200}, 200, 100}
+          ] do
+        cut = fetch_fit(provider, 200, 200, :pad_extract, gravity)
+        assert closest_place(cut, whole, left, top) == {left, top}
+      end
+
+      corner = {:crop_center, width - 10, height - 10}
+      short = fetch_fit(provider, 200, 200, :pad_extract, corner)
+      content = Image.crop!(short, 45, 45, 110, 110)
+
+      assert closest_place(content, whole, width - 110, height - 110) ==
+               {width - 110, height - 110}
+    end
+  end
+
+  # Of a place and those one pixel from it, the one where the whole image is
+  # most like the cut. Both are compressed, so they are never the same.
+  defp closest_place(cut, whole, left, top) do
+    {width, height} = {Image.width(cut), Image.height(cut)}
+
+    places =
+      for x <- (left - 1)..(left + 1),
+          y <- (top - 1)..(top + 1),
+          x in 0..(Image.width(whole) - width),
+          y in 0..(Image.height(whole) - height) do
+        {x, y}
+      end
+
+    Enum.min_by(places, fn {x, y} ->
+      mean_difference(cut, Image.crop!(whole, x, y, width, height))
+    end)
+  end
+
+  defp fetch_fit(provider, width, height, fit, gravity) do
+    resize = %Ops.Resize{width: width, height: height, fit: fit, gravity: gravity}
+    pipeline = %Pipeline{ops: [resize], output: %Ops.Format{type: :png}}
+    {:ok, image, _content_type} = fetch_image(demo_url(provider, pipeline))
+
+    image
+    |> Image.flatten!()
+    |> Image.to_colorspace!(:srgb)
+  end
+
+  defp mean_difference(first, second) do
+    {:ok, difference} = Operation.subtract(first, second)
+    {:ok, distance} = Operation.abs(difference)
+    {:ok, mean} = Operation.avg(distance)
+    mean
+  end
+
   describe "fits that never enlarge" do
     test "Cloudinary :crop returns a source smaller than the box at its own size" do
       pipeline = Image.Components.build_pipeline(%{width: 3000, height: 600, fit: :crop})

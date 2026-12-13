@@ -184,9 +184,9 @@ defmodule Image.Components.URL do
   `fit=pad`, Cloudinary `c_lpad`, imgix `fit=fillmax`); `:pad_unscaled`
   pads without scaling (Cloudinary `c_mpad`). `:pad_extract` never
   scales and keeps the box: it pads where the image is smaller and cuts
-  a centred section where it is larger (ImageKit `cm-pad_extract`, and
-  on Cloudinary a centred `c_crop` to the box followed by `c_mpad` in a
-  later stage); elsewhere it is the nearest pad, which pads a smaller
+  a section, placed by the gravity, where it is larger (ImageKit
+  `cm-pad_extract`, and on Cloudinary a `c_crop` to the box followed by
+  `c_mpad` in a later stage); elsewhere it is the nearest pad, which pads a smaller
   image the same way. `:pad_extend` fits the image and fills the rest of
   the box by repeating its edge pixels, imgix's `fit=clamp`; the other
   providers write their pad, which fills it with a colour. Cloudflare has no pad that enlarges, so its `:pad` is `fit=pad`
@@ -312,6 +312,9 @@ defmodule Image.Components.URL do
   # Far above the multiplier at which any provider stops, so that its
   # percentage cannot overflow a float.
   @max_multiplier 1.0e6
+
+  # Far above the side of any image, so that a density cannot overflow it.
+  @longest_side 1_000_000_000_000
 
   defguardp is_pixel(value) when is_integer(value) and value >= 0
 
@@ -583,7 +586,6 @@ defmodule Image.Components.URL do
       pipeline
       |> iiif_rotated_resize()
       |> iiif_sides()
-      |> iiif_device_pixels()
       |> iiif_size()
 
     rotation = iiif_rotation(find_op(pipeline, Ops.Rotate))
@@ -1759,9 +1761,9 @@ defmodule Image.Components.URL do
   end
 
   # Cloudinary has no fit that never scales and keeps the box, so a
-  # `:pad_extract` is written as two stages that do: a centred `c_crop` to
-  # the box, which cuts where the image is larger, then `c_mpad`, which
-  # pads where it is smaller. The crop's stage keeps the stage's other
+  # `:pad_extract` is written as two stages that do: a `c_crop` to the
+  # box, which cuts where the image is larger, by the gravity, then a centred
+  # `c_mpad`, which pads where it is smaller. The crop's stage keeps the stage's other
   # ops; a rotation after the resize follows the pad.
   defp cloudinary_pad_extract(pipeline) do
     background = find_op(pipeline, Ops.Background)
@@ -1787,7 +1789,7 @@ defmodule Image.Components.URL do
           | fit: :extract,
             width: cut_side(width),
             height: cut_side(height),
-            gravity: :center,
+            gravity: cut_placement(resize),
             background: nil
         }
 
@@ -1807,6 +1809,46 @@ defmodule Image.Components.URL do
       _other ->
         [stage]
     end
+  end
+
+  # ImageKit cuts a section short where it runs past the right or bottom
+  # edge, and so does a `c_crop` placed by its corner. One placed by its
+  # centre is moved back into the image instead, so the corner is written.
+  defp cut_placement(%Ops.Resize{gravity: {:crop_center, x, y}} = resize)
+       when is_pixel(x) and is_pixel(y) do
+    case {cut_corner(x, resize.width, resize), cut_corner(y, resize.height, resize)} do
+      {left, top} when is_integer(left) and is_integer(top) -> {:crop_offset, left, top}
+      _relative_or_none -> :center
+    end
+  end
+
+  defp cut_placement(%Ops.Resize{gravity: gravity}) do
+    gravity
+  end
+
+  defp cut_corner(centre, side, resize) when is_number(side) do
+    max(centre - div(scaled_side(side, resize), 2), 0)
+  end
+
+  defp cut_corner(_centre, _side, _resize) do
+    nil
+  end
+
+  # A side in device pixels.
+  defp scaled_side(side, resize) do
+    side
+    |> min(@longest_side)
+    |> Kernel.*(density(resize))
+    |> round()
+    |> max(1)
+  end
+
+  defp density(%Ops.Resize{dpr: dpr}) when is_number(dpr) and dpr > 0 do
+    min(dpr, @max_multiplier)
+  end
+
+  defp density(_resize) do
+    1
   end
 
   # A relative side is one of the original for the crop, which cannot cut
@@ -2940,10 +2982,11 @@ defmodule Image.Components.URL do
     false
   end
 
-  # IIIF has sides in whole pixels, or one percentage for both. The smaller
-  # of two fractions fits the image inside both, as `!w,h` does.
+  # IIIF has sides in whole pixels, or one percentage for both. It has no
+  # device-pixel ratio, so they are written in device pixels. The smaller of
+  # two fractions fits the image inside both, as `!w,h` does.
   defp iiif_sides(%Ops.Resize{width: width, height: height} = resize) do
-    case {iiif_side(width), iiif_side(height)} do
+    case {iiif_side(width, resize), iiif_side(height, resize)} do
       {nil, nil} -> %{resize | width: nil, height: nil, size_pct: iiif_percent(resize)}
       {width, height} -> %{resize | width: width, height: height}
     end
@@ -2953,13 +2996,11 @@ defmodule Image.Components.URL do
     resize
   end
 
-  defp iiif_side(side) when is_number(side) do
-    side
-    |> round()
-    |> max(1)
+  defp iiif_side(side, resize) when is_number(side) do
+    scaled_side(side, resize)
   end
 
-  defp iiif_side(_side) do
+  defp iiif_side(_side, _resize) do
     nil
   end
 
@@ -2975,37 +3016,12 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp density(%Ops.Resize{dpr: dpr}) when is_number(dpr) and dpr > 1 do
-    dpr
-  end
-
-  defp density(_resize) do
-    1
-  end
-
   defp percent_within(percent, true) do
     percent
   end
 
   defp percent_within(percent, false) do
     min(percent, 100)
-  end
-
-  # IIIF has no device-pixel ratio, so the size is written in device pixels.
-  defp iiif_device_pixels(%Ops.Resize{dpr: dpr} = resize) when is_integer(dpr) and dpr > 1 do
-    %{resize | width: times(resize.width, dpr), height: times(resize.height, dpr)}
-  end
-
-  defp iiif_device_pixels(resize) do
-    resize
-  end
-
-  defp times(nil, _factor) do
-    nil
-  end
-
-  defp times(dimension, factor) do
-    dimension * factor
   end
 
   defp iiif_size(nil), do: "max"

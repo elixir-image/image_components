@@ -234,7 +234,8 @@ defmodule Image.Components do
     Cloudinary carries), or `{:crop_offset, x, y}` and
     `{:crop_center, x, y}` (the crop's top-left corner or centre in
     the pixels of the resized image, or of the original with
-    `fit={:extract}`, which only ImageKit carries). Optional.
+    `fit={:extract}` or `fit={:pad_extract}`, which only ImageKit
+    carries, and Cloudinary too with `fit={:pad_extract}`). Optional.
 
   * `dpr` — device-pixel-ratio multiplier, a positive integer. IIIF has none, so its size is `width` and `height` times `dpr`. Optional.
 

@@ -1489,7 +1489,7 @@ defmodule Image.Components.URLTest do
   describe "Cloudinary gravity" do
     @crops [cover: "fill", crop: "lfill", aspect_crop: "lfill", extract: "crop"]
     @whole [:contain, :scale_down, :squeeze, :outside, :scale_up] ++
-             [:pad, :pad_scale_down, :pad_unscaled, :pad_extract, :pad_extend]
+             [:pad, :pad_scale_down, :pad_unscaled, :pad_extend]
     @image_gravities [
       auto: "g_auto",
       face: "g_face",
@@ -1532,14 +1532,36 @@ defmodule Image.Components.URLTest do
   end
 
   describe "Cloudinary :pad_extract" do
-    defp pad_extract(ops \\ []) do
-      URL.cloudinary(
-        %Pipeline{
-          ops: [%Ops.Resize{width: 1200, height: 300, fit: :pad_extract} | ops],
-          output: nil
-        },
-        source_path: "/x.jpg"
-      )
+    defp pad_extract(ops \\ [], fields \\ []) do
+      resize = struct!(%Ops.Resize{width: 1200, height: 300, fit: :pad_extract}, fields)
+      URL.cloudinary(%Pipeline{ops: [resize | ops], output: nil}, source_path: "/x.jpg")
+    end
+
+    test "cuts by the gravity and pads around the middle" do
+      for {gravity, placed} <- [
+            {:north, "g_north"},
+            {:south_east, "g_south_east"},
+            {:auto, "g_auto"},
+            {:face, "g_face"},
+            {{:pixel, 10, 20}, "g_xy_center,x_10,y_20"},
+            {{:crop_offset, 10, 50}, "x_10,y_50"},
+            {{:crop_center, 700, 200}, "x_100,y_50"},
+            {{:crop_center, 10, 20}, "x_0,y_0"}
+          ] do
+        assert pad_extract([], gravity: gravity) ==
+                 "/demo/image/upload/w_1200,h_300,c_crop,#{placed}" <>
+                   "/w_1200,h_300,c_mpad,b_white/x.jpg"
+      end
+
+      for gravity <- [{:xy, 0.1, 0.2}, {:focal, 0.1, 0.2}, {:crop_center, -1, nil}] do
+        assert pad_extract([], gravity: gravity) == pad_extract()
+      end
+    end
+
+    test "places a cut by its centre in a box of device pixels" do
+      assert pad_extract([], gravity: {:crop_center, 700, 200}, width: 600, height: 150, dpr: 2) ==
+               "/demo/image/upload/w_600,h_150,dpr_2,c_crop,x_100,y_50" <>
+                 "/w_600,h_150,dpr_2,c_mpad,b_white/x.jpg"
     end
 
     test "is a centred crop to the box, then a pad that never scales" do
