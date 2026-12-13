@@ -50,6 +50,10 @@ All notable changes to this project will be documented in this file. See [Keep a
 
 * `URL.cloudinary/2` writes the offset of a padded image, so `c_pad,g_north,y_20` keeps its `y_20`.
 
+* `iiif_quality={:bitonal}` is image_plug's `Threshold`, black and white, and only a `Threshold` is written as IIIF `bitonal`; a `Posterize` of two levels, which gives black and grey, no longer is.
+
+* `region={:square}` and IIIF's `square` region, and `^max` for a resize that asks for the largest size and may enlarge (image_plug's `largest?`). A pixel region is written in whole pixels with no sign.
+
 * `URL.cloudinary/2` and `URL.imgix/2` write the resize's `:face_fallback`, the gravity where no face is found: `g_face:center`, `g_face:auto`, `g_face:xy_center` or `g_face` (north), and `crop=faces,<edges>`, `faces,entropy` or `faces,focalpoint`.
 
 * `URL.cloudinary/2` writes the offsets of an `:extract` placed by a compass gravity as `x_`/`y_`, which were dropped. A negative one is left out unless both offsets are from the start, as live Cloudinary then puts the box at the top left.

@@ -38,7 +38,7 @@ The URLs are Image API 3.0. A server that has only version 2, which its `info.js
 | --- | --- | --- |
 | `src=`              | `{identifier}` | Leading `/` stripped; embedded `/` percent-encoded as `%2F`; a query (`?vsn=d`) follows the whole URL |
 | `width`, `height`, `fit`, `dpr` | `{size}` | `fit: :squeeze` → `w,h` (distort); every other fit → `!w,h`; width-only → `w,`; height-only → `,h`; the `^` upscale prefix for `:contain`, `:cover` and `:squeeze`; `width` and `height` are multiplied by `dpr`, so `width={400} dpr={2}` → `^800,` |
-| `region={...}`      | `{region}` | `:full`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}` |
+| `region={...}`      | `{region}` | `:full`, `:square`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}` |
 | `Rotate{angle: …}`  | `{rotation}` | Any 0..360 (3.0 allows arbitrary angles) |
 | `iiif_quality=`     | `{quality}` | `:default`, `:color`, `:gray`, `:bitonal` |
 | `format`            | `{format}` | `:jpeg`→`jpg`, `:webp`, `:png`, `:gif`, `:tiff`→`tif`, `:jp2`, `:pdf`. IIIF has no AVIF, so `:avif`→`jpg`. `:auto` falls back to `iiif_format=` (default `:jpeg`) |
@@ -59,7 +59,7 @@ A pipeline that uses any of the dropped ops still produces a valid IIIF URL — 
 
 ## Region
 
-`region=` is the IIIF-specific attribute that no other provider in this library carries. Three shapes:
+`region=` is the IIIF-specific attribute that no other provider in this library carries. Four shapes:
 
 ```heex
 <%!-- The whole image (the default; same as omitting region=) --%>
@@ -70,11 +70,12 @@ A pipeline that uses any of the dropped ops still produces a valid IIIF URL — 
 
 <%!-- Percentage rectangle (0..100 each) --%>
 <.image src="/cat.jpg" provider={:iiif} region={{:percent, 25.0, 25.0, 50.0, 50.0}} />
+
+<%!-- The largest square the image holds, centred --%>
+<.image src="/cat.jpg" provider={:iiif} region={:square} />
 ```
 
-The pixel form maps to IIIF `x,y,w,h`; the percent form to `pct:x,y,w,h`; `:full` (or omitted) to `full`. The IR carries the rectangle as `Image.Plug.Pipeline.Operations.Crop`, which `image_plug`'s interpreter applies before the resize step (matching the IIIF spec's `region → size` order).
-
-The IIIF spec also defines a `square` region that crops the largest centered square. The library doesn't currently project to `square` — use `{:percent, …}` with explicit dimensions if you need a centered square.
+The pixel form maps to IIIF `x,y,w,h`; the percent form to `pct:x,y,w,h`; `:square` to `square`; `:full` (or omitted) to `full`. The IR carries the rectangle as `Image.Plug.Pipeline.Operations.Crop`, which `image_plug`'s interpreter applies before the resize step (matching the IIIF spec's `region → size` order).
 
 ## Quality
 
@@ -89,9 +90,9 @@ Behind the scenes:
 
 * `iiif_quality={:gray}` injects an `Operations.Adjust{saturation: 0.0}` op into the pipeline.
 
-* `iiif_quality={:bitonal}` injects an `Operations.Posterize{levels: 2}` op.
+* `iiif_quality={:bitonal}` injects an `Operations.Threshold` op, which turns the image black and white.
 
-Both are detected by the projector when emitting the URL's quality segment. The same trick lets you achieve the same IIIF URL output by setting saturation or posterize directly on the IR — useful when your code already builds pipelines for one of the CDN providers and you want to render the same data via IIIF.
+Both are detected by the projector when emitting the URL's quality segment. The same trick lets you achieve the same IIIF URL output by setting saturation or a `Threshold` directly on the IR — useful when your code already builds pipelines for one of the CDN providers and you want to render the same data via IIIF.
 
 Don't confuse `iiif_quality=` (the IIIF quality token) with `quality=` (the integer `1..100` compression quality used by every other provider). They are unrelated; IIIF servers don't accept a numeric quality.
 

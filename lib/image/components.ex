@@ -334,7 +334,8 @@ defmodule Image.Components do
   attr(:trim, :any, default: nil)
   attr(:background, :any, default: nil)
   # IIIF-specific. `:region` defines a sub-rectangle of the source
-  # image (`:full`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}`).
+  # image (`:full`, `:square`, `{:pixels, x, y, w, h}`, or
+  # `{:percent, x, y, w, h}`).
   # `:iiif_quality` is one of `:default`, `:color`, `:gray`,
   # `:bitonal` per the IIIF spec — distinct from `:quality` (which
   # is the compression quality `1..100`). Both are honoured by the
@@ -720,6 +721,7 @@ defmodule Image.Components do
   end
 
   defp valid_region(:full), do: :full
+  defp valid_region(:square), do: :square
   defp valid_region(_region), do: nil
 
   defp percent_span?(origin, size) do
@@ -798,8 +800,8 @@ defmodule Image.Components do
   defp normalise_color(_), do: nil
 
   # IIIF quality — `:gray` ⇒ ensure an `Operations.Adjust{saturation: 0.0}`
-  # is in the pipeline; `:bitonal` ⇒ ensure an `Operations.Posterize{levels:
-  # 2}` is. `:default` / `:color` / `nil` are no-ops. Other
+  # is in the pipeline; `:bitonal` ⇒ ensure an `Operations.Threshold` (black
+  # and white) is. `:default` / `:color` / `nil` are no-ops. Other
   # providers ignore the resulting ops if their URL grammar can't
   # carry them; for `:iiif`, this is what
   # `Image.Components.URL.iiif/2`'s quality detector reads.
@@ -814,8 +816,8 @@ defmodule Image.Components do
   end
 
   defp maybe_apply_iiif_quality(ops, :bitonal) do
-    {_existing_posterize, others} = pop_op(ops, Operations.Posterize)
-    [%Operations.Posterize{levels: 2} | others]
+    {_existing_threshold, others} = pop_op(ops, Operations.Threshold)
+    [%Operations.Threshold{} | others]
   end
 
   defp pop_op(ops, module) do
@@ -831,6 +833,10 @@ defmodule Image.Components do
   # then emits `full`.
   defp maybe_prepend_region(ops, nil), do: ops
   defp maybe_prepend_region(ops, :full), do: ops
+
+  defp maybe_prepend_region(ops, :square) do
+    [%Operations.Crop{units: :square} | ops]
+  end
 
   defp maybe_prepend_region(ops, {units, x, y, w, h}) do
     if Code.ensure_loaded?(Operations.Crop) do

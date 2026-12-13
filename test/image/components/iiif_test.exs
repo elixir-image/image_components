@@ -14,6 +14,7 @@ defmodule Image.Components.IIIFTest do
   alias Image.Components.URL
   alias Image.Plug.Pipeline
   alias Image.Plug.Pipeline.Operations
+  alias Image.Plug.Provider.IIIF.Options, as: IIIFOptions
 
   @moduletag :iiif
 
@@ -61,7 +62,67 @@ defmodule Image.Components.IIIFTest do
     end
   end
 
+  describe "region segment" do
+    defp region_url(crop) do
+      URL.iiif(%Pipeline{operations: [crop], output: nil}, source_path: "/x.jpg")
+    end
+
+    test "is written in pixels, percentages or square" do
+      for {crop, region} <- [
+            {%Operations.Crop{x: 10, y: 20, width: 300, height: 200}, "10,20,300,200"},
+            {%Operations.Crop{x: 10.4, y: 19.6, width: 299.5, height: 0.2}, "10,20,300,1"},
+            {%Operations.Crop{x: -5, y: 0, width: 0, height: 10}, "0,0,1,10"},
+            {%Operations.Crop{x: 12.5, y: 0, width: 50, height: 100, units: :percent},
+             "pct:12.5,0,50,100"},
+            {%Operations.Crop{units: :square}, "square"},
+            {%Operations.Crop{x: "1", y: 0, width: 10, height: 10}, "full"}
+          ] do
+        assert region_url(crop) =~ "/x.jpg/#{region}/max/0/"
+      end
+    end
+
+    test "comes back from image_plug as it was written" do
+      for region <- ["10,20,300,200", "pct:12.5,0,50,100", "square"] do
+        assert {:ok, parsed} = IIIFOptions.parse({region, "max", "0", "default.jpg"})
+        crop = Enum.find(parsed.operations, &match?(%Operations.Crop{}, &1))
+        assert region_url(crop) =~ "/x.jpg/#{region}/max/0/"
+      end
+    end
+
+    test "is the component's region" do
+      for {region, written} <- [
+            {:square, "square"},
+            {{:pixels, 10, 20, 300, 200}, "10,20,300,200"},
+            {{:percent, 0, 0, 100, 100}, "pct:0,0,100,100"},
+            {:full, "full"},
+            {:round, "full"}
+          ] do
+        pipeline = Image.Components.build_pipeline(%{region: region})
+        assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/x.jpg/#{written}/max/0/"
+      end
+    end
+  end
+
   describe "size segment" do
+    test "^max only for the largest size that may enlarge" do
+      for {upscale?, size} <- [{true, "^max"}, {false, "max"}] do
+        resize = %Operations.Resize{largest?: true, upscale?: upscale?}
+        pipeline = %Pipeline{operations: [resize], output: nil}
+        assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/full/#{size}/0/"
+
+        assert {:ok, parsed} = IIIFOptions.parse({"full", size, "0", "default.jpg"})
+        assert URL.iiif(parsed, source_path: "/x.jpg") =~ "/full/#{size}/0/"
+      end
+
+      for resize <- [
+            %Operations.Resize{upscale?: true},
+            %Operations.Resize{width: 400, largest?: true}
+          ] do
+        pipeline = %Pipeline{operations: [resize], output: nil}
+        refute URL.iiif(pipeline, source_path: "/x.jpg") =~ "^max"
+      end
+    end
+
     test "width only → w," do
       pipeline = %Pipeline{
         operations: [%Operations.Resize{width: 600, upscale?: false}],
@@ -183,9 +244,23 @@ defmodule Image.Components.IIIFTest do
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/0/gray.jpg"
     end
 
-    test "Posterize{levels: 2} → bitonal" do
-      pipeline = %Pipeline{operations: [%Operations.Posterize{levels: 2}], output: nil}
+    test "Threshold → bitonal, and back" do
+      for threshold <- [%Operations.Threshold{}, %Operations.Threshold{level: 64}] do
+        pipeline = %Pipeline{operations: [threshold], output: nil}
+        assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/0/bitonal.jpg"
+      end
+
+      assert {:ok, parsed} = IIIFOptions.parse({"full", "max", "0", "bitonal.jpg"})
+      assert URL.iiif(parsed, source_path: "/x.jpg") =~ "/0/bitonal.jpg"
+
+      pipeline = Image.Components.build_pipeline(%{iiif_quality: :bitonal})
+      assert [%Operations.Threshold{level: 128}] = pipeline.operations
       assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/0/bitonal.jpg"
+    end
+
+    test "a Posterize is not bitonal, which is black and white" do
+      pipeline = %Pipeline{operations: [%Operations.Posterize{levels: 2}], output: nil}
+      assert URL.iiif(pipeline, source_path: "/x.jpg") =~ "/0/default.jpg"
     end
 
     test "no quality-implying op → default" do

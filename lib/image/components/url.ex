@@ -35,7 +35,8 @@ defmodule Image.Components.URL do
   grammar has them: `Border`, `Rounded`, `Flip`, `Draw` (overlays),
   `DropShadow`, `Sepia`, `Pixelate`, `PixelateFaces`, `Opacity`,
   `Fade`, `ReplaceColor`, `Colorspace`, `IccTransform`, `Enhance` and
-  `Segment`, nor is a `Posterize` other than IIIF's `bitonal`, or
+  `Segment` and `Posterize`, nor is a `Threshold` other than IIIF's
+  `bitonal`, or
   ImageKit's `e-contrast` and `e-grayscale`. `image_plug` reads many
   of them, so a pipeline it parsed from a URL loses them when it is
   written back.
@@ -3088,21 +3089,37 @@ defmodule Image.Components.URL do
   # (decision: drop).
   defp iiif_region(nil), do: "full"
 
-  defp iiif_region(%{__struct__: mod, x: x, y: y, width: w, height: h, units: units})
-       when mod == Operations.Crop do
-    case units do
-      :percent ->
-        "pct:#{format_iiif_num(x)},#{format_iiif_num(y)},#{format_iiif_num(w)},#{format_iiif_num(h)}"
+  defp iiif_region(%{__struct__: mod, units: :square}) when mod == Operations.Crop do
+    "square"
+  end
 
-      _ ->
-        "#{x},#{y},#{w},#{h}"
-    end
+  defp iiif_region(%{__struct__: mod, x: x, y: y, width: w, height: h, units: :percent})
+       when mod == Operations.Crop do
+    "pct:#{format_iiif_num(x)},#{format_iiif_num(y)},#{format_iiif_num(w)},#{format_iiif_num(h)}"
+  end
+
+  # IIIF takes whole pixels with no sign.
+  defp iiif_region(%{__struct__: mod, x: x, y: y, width: w, height: h})
+       when mod == Operations.Crop and is_number(x) and is_number(y) and is_number(w) and
+              is_number(h) do
+    Enum.map_join(
+      [iiif_pixels(x, 0), iiif_pixels(y, 0), iiif_pixels(w, 1), iiif_pixels(h, 1)],
+      ",",
+      &Integer.to_string/1
+    )
   end
 
   # Defensive — absorb a Crop op even if `Operations.Crop` is not yet
   # defined in image_plug. Lets Phase 1 ship before Phase 2 lands
   # the IR addition; it just always produces `full`.
   defp iiif_region(_), do: "full"
+
+  defp iiif_pixels(value, least) do
+    value
+    |> min(@longest_side)
+    |> round()
+    |> max(least)
+  end
 
   # Size — Resize maps onto the size segment with the spec's
   # comma syntax. Upscale prefix `^` (3.0 only) is emitted when
@@ -3182,10 +3199,15 @@ defmodule Image.Components.URL do
   defp iiif_size(%Operations.Resize{fit: fit}) when fit in [:pad_unscaled, :pad_extract],
     do: "max"
 
-  # With no size there is nothing to scale to, and `^max` would ask for the
-  # largest enlargement the server allows.
-  defp iiif_size(%Operations.Resize{width: nil, height: nil, size_pct: nil}) do
-    "max"
+  # With no size there is nothing to scale to, and `^max` asks for the
+  # largest enlargement the server allows, so it is written only for a
+  # resize that asks for that (image_plug's `largest?`, from `^max`).
+  defp iiif_size(%Operations.Resize{width: nil, height: nil, size_pct: nil} = resize) do
+    if Map.get(resize, :largest?) == true and resize.upscale? == true do
+      "^max"
+    else
+      "max"
+    end
   end
 
   defp iiif_size(%Operations.Resize{} = r) do
@@ -3250,7 +3272,7 @@ defmodule Image.Components.URL do
   end
 
   # Quality — IIIF defines `default | color | gray | bitonal`.
-  # We map saturation=0 to `gray` and Posterize{levels: 2} to
+  # We map saturation=0 to `gray` and a Threshold, black and white, to
   # `bitonal`; everything else is `default`.
   defp iiif_quality(pipeline) do
     cond do
@@ -3268,10 +3290,7 @@ defmodule Image.Components.URL do
   end
 
   defp iiif_bitonal?(pipeline) do
-    case find_op(pipeline, Operations.Posterize) do
-      %{levels: 2} -> true
-      _ -> false
-    end
+    match?(%Operations.Threshold{}, find_op(pipeline, Operations.Threshold))
   end
 
   # Format — IIIF requires a literal extension. `:auto` falls
