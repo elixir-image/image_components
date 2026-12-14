@@ -2,11 +2,11 @@
 
 All notable changes to this project will be documented in this file. See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [v0.5.0] — 2026-12-11
+## [v0.5.0] — 2026-12-14
 
 ### Breaking changes
 
-* Requires Image 1.1 and image_plug 0.5 (`{:image, "~> 1.1"}`, `{:image_plug, "~> 0.5"}`).
+* Requires Image 1.1, image_plug 0.5 and Vix 0.45 (`{:image, "~> 1.1"}`, `{:image_plug, "~> 0.5"}`, `{:vix, "~> 0.45"}`). Vix 0.45 fixes a VM crash under concurrent streamed saves.
 
 * A `gravity={:face}` crop on Cloudinary takes the centre where no face is found, as on the other CDNs, where it took the top: it is written `g_face:center`, not `g_face`.
 
