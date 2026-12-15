@@ -555,6 +555,14 @@ defmodule Image.Components.RoundTripTest do
     end
   end
 
+  test "a JPEG XL comes back as it was asked for on Cloudinary and imgix" do
+    for provider <- [:cloudinary, :imgix] do
+      output = %Operations.Format{type: :jxl, quality: 80}
+      assert {:ok, parsed} = parse_url(provider, %Pipeline{operations: [], output: output})
+      assert %Operations.Format{type: :jxl, quality: 80} = parsed.output
+    end
+  end
+
   test "Cloudinary and imgix round-trip the gravity used where no face is found" do
     for {provider, fallbacks} <- [
           cloudinary: [:north, :center, :auto, {:pixel, 600, 500}],

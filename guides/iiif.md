@@ -41,7 +41,7 @@ The URLs are Image API 3.0. A server that has only version 2, which its `info.js
 | `region={...}`      | `{region}` | `:full`, `:square`, `{:pixels, x, y, w, h}`, or `{:percent, x, y, w, h}` |
 | `Rotate{angle: …}`  | `{rotation}` | Any 0..360 (3.0 allows arbitrary angles) |
 | `iiif_quality=`     | `{quality}` | `:default`, `:color`, `:gray`, `:bitonal` |
-| `format`            | `{format}` | `:jpeg`→`jpg`, `:webp`, `:png`, `:gif`, `:tiff`→`tif`, `:jp2`, `:pdf`. IIIF has no AVIF, so `:avif`→`jpg`. `:auto` falls back to `iiif_format=` (default `:jpeg`) |
+| `format`            | `{format}` | `:jpeg`→`jpg`, `:webp`, `:png`, `:gif`, `:tiff`→`tif`, `:jp2`, `:pdf`. IIIF has no AVIF or JPEG XL, so `:avif` and `:jxl`→`jpg`. `:auto` falls back to `iiif_format=` (default `:jpeg`) |
 
 Concepts that have no IIIF equivalent and are silently dropped:
 

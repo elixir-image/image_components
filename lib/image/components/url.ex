@@ -2315,6 +2315,7 @@ defmodule Image.Components.URL do
   defp cloudinary_format_atom(:png), do: "png"
   defp cloudinary_format_atom(:webp), do: "webp"
   defp cloudinary_format_atom(:avif), do: "avif"
+  defp cloudinary_format_atom(:jxl), do: "jxl"
   defp cloudinary_format_atom(_), do: nil
 
   defp cloudinary_adjust_effects(nil), do: []
@@ -2621,6 +2622,7 @@ defmodule Image.Components.URL do
   defp imgix_format_atom(:png), do: "png"
   defp imgix_format_atom(:webp), do: "webp"
   defp imgix_format_atom(:avif), do: "avif"
+  defp imgix_format_atom(:jxl), do: "jxl"
   defp imgix_format_atom(_), do: nil
 
   defp imgix_adjust(nil), do: []

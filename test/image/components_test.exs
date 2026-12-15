@@ -536,8 +536,8 @@ defmodule Image.ComponentsTest do
     test "each have the type their URL asks for" do
       written = [
         cloudflare: [avif: "format=avif", webp: "format=webp", jpeg: "format=jpeg"],
-        cloudinary: [avif: "f_avif", webp: "f_webp", jpeg: "f_jpg", png: "f_png"],
-        imgix: [avif: "fm=avif", webp: "fm=webp", jpeg: "fm=jpg", png: "fm=png"],
+        cloudinary: [avif: "f_avif", jxl: "f_jxl", webp: "f_webp", jpeg: "f_jpg", png: "f_png"],
+        imgix: [avif: "fm=avif", jxl: "fm=jxl", webp: "fm=webp", jpeg: "fm=jpg", png: "fm=png"],
         imagekit: [avif: "f-avif", webp: "f-webp", jpeg: "f-jpg", png: "f-png"],
         iiif: [webp: "default.webp", jpeg: "default.jpg", png: "default.png", gif: "default.gif"]
       ]
@@ -560,6 +560,14 @@ defmodule Image.ComponentsTest do
              ]
 
       assert source_types(provider: :imgix, formats: [:baseline_jpeg]) == ["image/jpeg"]
+
+      # Only Cloudinary and imgix write a JPEG XL.
+      for provider <- [:cloudflare, :imagekit, :iiif] do
+        assert source_types(provider: provider, formats: [:jxl]) == []
+      end
+
+      assert source_types(provider: :cloudinary, formats: [:jxl, :avif, :webp]) ==
+               ["image/jxl", "image/avif", "image/webp"]
 
       for provider <- @providers do
         assert source_types(provider: provider, formats: [:pdf, :json, :bogus, "avif", nil]) == []

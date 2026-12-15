@@ -348,8 +348,30 @@ defmodule Image.Components.LiveCdnTest do
     end
   end
 
+  describe "a JPEG XL" do
+    for provider <- [:cloudinary, :imgix] do
+      test "is what #{provider} answers with, whatever the Accept header" do
+        pipeline = Image.Components.build_pipeline(%{width: 300, format: :jxl})
+
+        {:ok, %{status: 200, body: body} = response} =
+          Req.get(demo_url(unquote(provider), pipeline),
+            headers: [accept: "image/*"],
+            retry: false,
+            decode_body: false
+          )
+
+        assert Req.Response.get_header(response, "content-type") == ["image/jxl"]
+        assert jxl?(body)
+      end
+    end
+  end
+
   describe "a <source> of a <picture>" do
-    @formats [:avif, :webp, :jpeg, :baseline_jpeg, :png]
+    @formats [:jxl, :avif, :webp, :jpeg, :baseline_jpeg, :png]
+
+    # Cloudflare has no PNG or JPEG XL, and ImageKit no JPEG XL, so they get
+    # no row for them.
+    @rows %{cloudflare: 4, cloudinary: 6, imgix: 6, imagekit: 5}
 
     for provider <- [:cloudflare, :cloudinary, :imgix, :imagekit] do
       test "answers with its type: #{provider}" do
@@ -365,9 +387,7 @@ defmodule Image.Components.LiveCdnTest do
           )
 
         rows = Regex.scan(~r/<source type="([^"]+)" srcset="([^"]+)"/, html)
-        # Cloudflare has no PNG, so it gets no row for one.
-        assert length(rows) ==
-                 length(@formats) - if(unquote(provider) == :cloudflare, do: 1, else: 0)
+        assert length(rows) == @rows[unquote(provider)]
 
         # A browser that takes a row accepts its type and says so, without
         # which Cloudflare answers even a `format=avif` with a PNG.
@@ -1180,6 +1200,20 @@ defmodule Image.Components.LiveCdnTest do
   end
 
   # ── helpers ─────────────────────────────────────────────────────
+
+  # Whether a body is a JPEG XL: a bare codestream (Cloudinary) or one in its
+  # container (imgix).
+  defp jxl?(<<0xFF, 0x0A, _::binary>>) do
+    true
+  end
+
+  defp jxl?(<<0, 0, 0, 12, "JXL ", 0x0D, 0x0A, 0x87, 0x0A, _::binary>>) do
+    true
+  end
+
+  defp jxl?(_body) do
+    false
+  end
 
   defp fetch_image(url) do
     case Req.get(url, retry: false, receive_timeout: 15_000) do

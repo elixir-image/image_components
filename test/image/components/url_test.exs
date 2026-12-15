@@ -1600,6 +1600,24 @@ defmodule Image.Components.URLTest do
     end
   end
 
+  describe "a JPEG XL" do
+    test "is written by Cloudinary and imgix, and by no other CDN" do
+      pipeline = %Pipeline{
+        operations: [%Operations.Resize{width: 300}],
+        output: %Operations.Format{type: :jxl, quality: 80}
+      }
+
+      for {provider, url} <- [
+            cloudinary: "/demo/image/upload/w_300,f_jxl,q_80/x.jpg",
+            imgix: "/x.jpg?w=300&fm=jxl&q=80",
+            cloudflare: "/cdn-cgi/image/width=300,fit=contain,quality=80/x.jpg",
+            imagekit: "/demo/tr:w-300/x.jpg"
+          ] do
+        assert apply(URL, provider, [pipeline, [source_path: "/x.jpg"]]) == url
+      end
+    end
+  end
+
   describe "a Cloudflare PNG" do
     test "is not asked for, which Cloudflare cannot do" do
       for {operations, written} <- [

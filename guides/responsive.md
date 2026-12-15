@@ -42,6 +42,8 @@ The browser walks the `<source>` rows top-down and serves the first format whose
 
 Order matters: put the most aggressive format first (smallest files for browsers that support it), the next-best second, and so on. AVIF before WebP is the conventional order — both render identically when both are supported, but the AVIF byte count is typically 30–50% smaller.
 
+JPEG XL is never a default row: Safari shows it and most other browsers do not, and each row is one more image for the CDN to make. On Cloudinary and imgix, the only CDNs whose URL returns one, ask for it first with `formats={[:jxl, :avif, :webp]}`; on the others it gets no row.
+
 The fallback `<img>` uses whatever you set with `format=` if you set it, otherwise the original encoding (often a JPEG). `quality=` without `format=` is `format={:auto}`, so the CDN answers with the best format the browser's `Accept` header allows; pass `format={:jpeg}` for a JPEG every time.
 
 ### When `<.picture>` is the wrong choice

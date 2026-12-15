@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.6.0] — Unreleased
+
+### Added
+
+* JPEG XL output, `format={:jxl}`: Cloudinary `f_jxl` and imgix `fm=jxl`, the only CDNs whose URL returns one. `<.picture>` gives it a `<source type="image/jxl">` only when `formats` names it.
+
 ## [v0.5.0] — 2026-12-14
 
 ### Breaking changes

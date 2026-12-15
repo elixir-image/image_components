@@ -111,15 +111,29 @@ defmodule Image.Components do
 
   # The providers whose `:scale_up` never shrinks an image to its box.
   @unshrinking_providers [:cloudflare, :cloudinary]
-  @formats [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2, :pdf, :json]
+  @formats [
+    :auto,
+    :avif,
+    :jxl,
+    :webp,
+    :jpeg,
+    :baseline_jpeg,
+    :png,
+    :gif,
+    :tiff,
+    :jp2,
+    :pdf,
+    :json
+  ]
 
   # The image formats each provider's URL can ask for. A `<source>` in any
   # other would promise a type its URL does not answer with. AVIF is not an
-  # IIIF format.
+  # IIIF format, and only Cloudinary (`f_jxl`) and imgix (`fm=jxl`) write a
+  # JPEG XL: ImageKit's `f-jxl` is a JPEG and Cloudflare's `format=jxl` a 400.
   @source_formats %{
     cloudflare: [:auto, :avif, :webp, :jpeg, :baseline_jpeg],
-    cloudinary: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
-    imgix: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
+    cloudinary: [:auto, :avif, :jxl, :webp, :jpeg, :baseline_jpeg, :png],
+    imgix: [:auto, :avif, :jxl, :webp, :jpeg, :baseline_jpeg, :png],
     imagekit: [:auto, :avif, :webp, :jpeg, :baseline_jpeg, :png],
     iiif: [:auto, :webp, :jpeg, :baseline_jpeg, :png, :gif, :tiff, :jp2]
   }
@@ -241,14 +255,15 @@ defmodule Image.Components do
 
   * `face_zoom` — float in `[0.0, 1.0]` controlling how tightly a face-aware crop hugs the detected face. `0.0` is a loose crop with lots of context, `1.0` hugs the bounding box. Only meaningful with `gravity={:face}`. Optional.
 
-  * `format` — `:auto`, `:jpeg`, `:png`, `:webp`, `:avif`. `:auto`
+  * `format` — `:auto`, `:jpeg`, `:png`, `:webp`, `:avif`, `:jxl`. `:auto`
     lets the CDN choose from the browser's `Accept` header, as does a
     `quality` with no `format`. Without either, no format is asked for.
     `:baseline_jpeg` is a JPEG that is never progressive; imgix has
     none, so it writes `jpg`, which is progressive above 128x128.
     Cloudflare has no `:png`: it answers a PNG for an image with alpha
     and a JPEG otherwise, so none is asked for. Cloudflare also takes
-    `:json`, and IIIF `:gif`, `:tiff`, `:jp2` and `:pdf`. A format the provider
+    `:json`, and IIIF `:gif`, `:tiff`, `:jp2` and `:pdf`. Only Cloudinary
+    and imgix write `:jxl`, JPEG XL. A format the provider
     has no URL for is left out, or is a JPEG on IIIF, whose URL always
     names one. Optional.
 
@@ -407,7 +422,10 @@ defmodule Image.Components do
     Defaults to `[:avif, :webp]`, or to none with
     `provider={:iiif}`, whose servers need not have either. A
     format the provider has no URL for gets no row: `:avif` on
-    IIIF, for example. The fallback `<img>` uses `format` if given,
+    IIIF, for example. `:jxl` (JPEG XL, which Safari shows and most
+    other browsers do not) is never a default; ask for it, first, with
+    `formats={[:jxl, :avif, :webp]}` on Cloudinary or imgix. The
+    fallback `<img>` uses `format` if given,
     otherwise the original format.
 
   `width`, `height` and `aspect_ratio` set the fallback `<img>`'s
