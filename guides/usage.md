@@ -101,7 +101,7 @@ Use `gravity={:face}` together with `face_zoom`. `face_zoom` defaults to `0.0` w
 />
 ```
 
-Behind the scenes, `image_plug`'s `Image.Plug.FaceAware.face_crop/2` invokes `Image.FaceDetection.crop_largest/2` from `image_vision`. If `image_vision` is not in the consumer's deps, the request still succeeds — it falls through to the libvips attention-saliency crop. See [`image_plug`'s face-aware guide](https://hexdocs.pm/image_plug/face_aware.html) for the full story.
+Behind the scenes, `image_plug`'s `Image.Plug.FaceAware.face_crop/2` invokes `Image.FaceDetection.crop_largest/2` from `image_vision`. If `image_vision` is not in the consumer's deps, the request still succeeds — it falls through to the libvips attention-saliency crop. Face detection also needs `:ortex`, and `:exla` set as Nx's default backend, which `image_vision` 0.7 no longer brings with it. See [`image_plug`'s face-aware guide](https://hexdocs.pm/image_plug/face_aware.html) for the full story.
 
 `face_zoom` projects to:
 

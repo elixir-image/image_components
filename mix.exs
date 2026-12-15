@@ -32,8 +32,8 @@ defmodule Image.Components.MixProject do
   defp deps do
     [
       {:phoenix_live_view, "~> 1.1"},
-      {:image_plug, "~> 0.5"},
-      {:image, "~> 1.1"},
+      {:image_plug, "~> 0.6"},
+      {:image, "~> 1.3"},
       {:vix, "~> 0.45"},
       {:ex_doc, "~> 0.34", only: [:dev, :release], runtime: false},
       {:dialyxir, "~> 1.4", only: :dev, runtime: false},
