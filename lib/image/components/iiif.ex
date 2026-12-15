@@ -327,11 +327,21 @@ defmodule Image.Components.IIIF do
     end
   end
 
-  defp positive_integer(value) when is_integer(value) and value > 0, do: {:ok, value}
-  defp positive_integer(_value), do: :error
+  defp positive_integer(value) when is_integer(value) and value > 0 do
+    {:ok, value}
+  end
 
-  defp positive_integer_or(value, _default) when is_integer(value) and value > 0, do: value
-  defp positive_integer_or(_value, default), do: default
+  defp positive_integer(_value) do
+    :error
+  end
+
+  defp positive_integer_or(value, _default) when is_integer(value) and value > 0 do
+    value
+  end
+
+  defp positive_integer_or(_value, default) do
+    default
+  end
 
   defp render_tile_grid(assigns, layout) do
     tiles =
@@ -418,18 +428,49 @@ defmodule Image.Components.IIIF do
     [sign: assigns[:sign], sign_expires_at: assigns[:sign_expires_at]]
   end
 
-  defp iiif_quality_token(:gray), do: "gray"
-  defp iiif_quality_token(:bitonal), do: "bitonal"
-  defp iiif_quality_token(:color), do: "color"
-  defp iiif_quality_token(_), do: "default"
+  defp iiif_quality_token(:gray) do
+    "gray"
+  end
 
-  defp iiif_format_token(:jpeg), do: "jpg"
-  defp iiif_format_token(:png), do: "png"
-  defp iiif_format_token(:webp), do: "webp"
-  defp iiif_format_token(:gif), do: "gif"
-  defp iiif_format_token(:tiff), do: "tif"
-  defp iiif_format_token(:jp2), do: "jp2"
-  defp iiif_format_token(_), do: "jpg"
+  defp iiif_quality_token(:bitonal) do
+    "bitonal"
+  end
+
+  defp iiif_quality_token(:color) do
+    "color"
+  end
+
+  defp iiif_quality_token(_) do
+    "default"
+  end
+
+  defp iiif_format_token(:jpeg) do
+    "jpg"
+  end
+
+  defp iiif_format_token(:png) do
+    "png"
+  end
+
+  defp iiif_format_token(:webp) do
+    "webp"
+  end
+
+  defp iiif_format_token(:gif) do
+    "gif"
+  end
+
+  defp iiif_format_token(:tiff) do
+    "tif"
+  end
+
+  defp iiif_format_token(:jp2) do
+    "jp2"
+  end
+
+  defp iiif_format_token(_) do
+    "jpg"
+  end
 
   # `<host><prefix>/<identifier>`, taken from the info.json URL so
   # that `source_prefix` and identifier encoding are applied
@@ -446,7 +487,9 @@ defmodule Image.Components.IIIF do
     String.replace_suffix(info_url, "/info.json", "")
   end
 
-  defp ceil_div(a, b), do: div(a + b - 1, b)
+  defp ceil_div(a, b) do
+    div(a + b - 1, b)
+  end
 
   # ── :viewer ─────────────────────────────────────────────────────
   #
@@ -528,10 +571,17 @@ defmodule Image.Components.IIIF do
 
   # LiveView renders `style={nil}` as `style=""`, so the fallback
   # `<img>` gets a `style` only when its rule is inline.
-  defp fallback_attributes(nil), do: %{}
-  defp fallback_attributes(style), do: %{style: style}
+  defp fallback_attributes(nil) do
+    %{}
+  end
 
-  defp viewer_name(viewer) when is_atom(viewer) and not is_nil(viewer), do: Atom.to_string(viewer)
+  defp fallback_attributes(style) do
+    %{style: style}
+  end
+
+  defp viewer_name(viewer) when is_atom(viewer) and not is_nil(viewer) do
+    Atom.to_string(viewer)
+  end
 
   defp viewer_name(viewer) when is_binary(viewer) and viewer != "" do
     if String.valid?(viewer) do
@@ -539,5 +589,7 @@ defmodule Image.Components.IIIF do
     end
   end
 
-  defp viewer_name(_viewer), do: nil
+  defp viewer_name(_viewer) do
+    nil
+  end
 end

@@ -783,7 +783,9 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp strip_source_prefix(source, _prefix), do: source
+  defp strip_source_prefix(source, _prefix) do
+    source
+  end
 
   defp strip_prefix_segments(source, lead) do
     relative = trim_leading_slash(source)
@@ -797,8 +799,13 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp trim_leading_slash("/" <> rest), do: rest
-  defp trim_leading_slash(s), do: s
+  defp trim_leading_slash("/" <> rest) do
+    rest
+  end
+
+  defp trim_leading_slash(s) do
+    s
+  end
 
   defp find_op(pipeline, module) do
     Enum.find(pipeline.operations, fn op -> op.__struct__ == module end)
@@ -1081,16 +1088,29 @@ defmodule Image.Components.URL do
     end
   end
 
-  defp signing_keys(_keys), do: :unsigned
+  defp signing_keys(_keys) do
+    :unsigned
+  end
 
   defp valid_signing_key?(key) do
     is_binary(key) and byte_size(key) > 0
   end
 
-  defp signing_expiry(nil), do: {:ok, []}
-  defp signing_expiry(unix) when is_integer(unix), do: {:ok, [expires_at: unix]}
-  defp signing_expiry(%DateTime{} = expires_at), do: {:ok, [expires_at: expires_at]}
-  defp signing_expiry(_expires_at), do: :unsigned
+  defp signing_expiry(nil) do
+    {:ok, []}
+  end
+
+  defp signing_expiry(unix) when is_integer(unix) do
+    {:ok, [expires_at: unix]}
+  end
+
+  defp signing_expiry(%DateTime{} = expires_at) do
+    {:ok, [expires_at: expires_at]}
+  end
+
+  defp signing_expiry(_expires_at) do
+    :unsigned
+  end
 
   # ImageKit signs what follows its URL endpoint, which is the host and
   # the endpoint segment.
@@ -1105,20 +1125,42 @@ defmodule Image.Components.URL do
     []
   end
 
-  defp signer_for(:cloudflare), do: Image.Components.Signing
-  defp signer_for(:cloudinary), do: Image.Components.Signing.Cloudinary
-  defp signer_for(:imgix), do: Image.Components.Signing.Imgix
-  defp signer_for(:imagekit), do: Image.Components.Signing.ImageKit
+  defp signer_for(:cloudflare) do
+    Image.Components.Signing
+  end
+
+  defp signer_for(:cloudinary) do
+    Image.Components.Signing.Cloudinary
+  end
+
+  defp signer_for(:imgix) do
+    Image.Components.Signing.Imgix
+  end
+
+  defp signer_for(:imagekit) do
+    Image.Components.Signing.ImageKit
+  end
+
   # IIIF doesn't have a standard URL-signing scheme — IIIF Auth API
   # 2.0 uses cookie/token-based access control at the protocol
   # level, not URL signatures. Fall back to the Cloudflare-style
   # generic HMAC for callers that want SOMETHING; document this
   # as not standardised.
-  defp signer_for(:iiif), do: Image.Components.Signing
+  defp signer_for(:iiif) do
+    Image.Components.Signing
+  end
 
-  defp split_origin("http://" <> _ = url), do: split_origin_at_path(url)
-  defp split_origin("https://" <> _ = url), do: split_origin_at_path(url)
-  defp split_origin(path), do: {"", path}
+  defp split_origin("http://" <> _ = url) do
+    split_origin_at_path(url)
+  end
+
+  defp split_origin("https://" <> _ = url) do
+    split_origin_at_path(url)
+  end
+
+  defp split_origin(path) do
+    {"", path}
+  end
 
   defp split_origin_at_path(url) do
     case String.split(url, "/", parts: 4) do
@@ -1147,7 +1189,9 @@ defmodule Image.Components.URL do
     |> Enum.concat()
   end
 
-  defp cloudflare_resize(nil), do: []
+  defp cloudflare_resize(nil) do
+    []
+  end
 
   defp cloudflare_resize(%Operations.Resize{} = r) do
     []
@@ -1175,21 +1219,53 @@ defmodule Image.Components.URL do
 
   # Each fit under its own name. `scale-down` is Cloudflare's default,
   # so it is left out; `:contain`, which may enlarge, is written.
-  defp cloudflare_fit(:contain), do: "contain"
-  defp cloudflare_fit(:aspect_crop), do: "aspect-crop"
-  defp cloudflare_fit(:scale_up), do: "scale-up"
+  defp cloudflare_fit(:contain) do
+    "contain"
+  end
+
+  defp cloudflare_fit(:aspect_crop) do
+    "aspect-crop"
+  end
+
+  defp cloudflare_fit(:scale_up) do
+    "scale-up"
+  end
+
   # Cloudflare's `pad` enlarges a smaller image (measured on the live CDN,
   # though its documentation says it does not), so it is `:pad`. It has no
   # pad that never enlarges, so `pad` is also the nearest `:pad_scale_down`,
   # the same for an image larger than the box, and `:pad_extract`.
-  defp cloudflare_fit(fit) when fit in [:pad_scale_down, :pad_extract], do: "pad"
-  defp cloudflare_fit(:cover), do: "cover"
-  defp cloudflare_fit(:crop), do: "crop"
-  defp cloudflare_fit(:pad), do: "pad"
-  defp cloudflare_fit(:pad_extend), do: "pad"
-  defp cloudflare_fit(:scale_down), do: "scale-down"
-  defp cloudflare_fit(:squeeze), do: "squeeze"
-  defp cloudflare_fit(_other), do: nil
+  defp cloudflare_fit(fit) when fit in [:pad_scale_down, :pad_extract] do
+    "pad"
+  end
+
+  defp cloudflare_fit(:cover) do
+    "cover"
+  end
+
+  defp cloudflare_fit(:crop) do
+    "crop"
+  end
+
+  defp cloudflare_fit(:pad) do
+    "pad"
+  end
+
+  defp cloudflare_fit(:pad_extend) do
+    "pad"
+  end
+
+  defp cloudflare_fit(:scale_down) do
+    "scale-down"
+  end
+
+  defp cloudflare_fit(:squeeze) do
+    "squeeze"
+  end
+
+  defp cloudflare_fit(_other) do
+    nil
+  end
 
   defp cloudflare_gravity({:xy, x, y}) do
     "#{unit_coordinate(x)}x#{unit_coordinate(y)}"
@@ -1204,10 +1280,21 @@ defmodule Image.Components.URL do
   # `Accept` header, and ImageKit (`f-auto`) does as its account is set.
   # Whether a JPEG is asked to be progressive or baseline at every size.
   # `nil` and image_plug's `{:above_pixels, _}` are each CDN's default.
-  defp jpeg_scan(%Operations.Format{type: :baseline_jpeg}), do: :baseline
-  defp jpeg_scan(%Operations.Format{type: :jpeg, progressive: true}), do: :progressive
-  defp jpeg_scan(%Operations.Format{type: :jpeg, progressive: false}), do: :baseline
-  defp jpeg_scan(_format), do: nil
+  defp jpeg_scan(%Operations.Format{type: :baseline_jpeg}) do
+    :baseline
+  end
+
+  defp jpeg_scan(%Operations.Format{type: :jpeg, progressive: true}) do
+    :progressive
+  end
+
+  defp jpeg_scan(%Operations.Format{type: :jpeg, progressive: false}) do
+    :baseline
+  end
+
+  defp jpeg_scan(_format) do
+    nil
+  end
 
   # Cloudflare requires a non-empty options segment. With no output format
   # it is `format=auto`, which leaves the image's size alone. A format that
@@ -1221,12 +1308,19 @@ defmodule Image.Components.URL do
     "format=auto"
   end
 
-  defp cloudflare_format(nil), do: []
+  defp cloudflare_format(nil) do
+    []
+  end
 
   # Cloudflare's `jpeg` is progressive from 150x150 and `baseline-jpeg`
   # never is (measured on the live CDN), so a progressive JPEG is `jpeg`.
   defp cloudflare_format(%Operations.Format{} = f) do
-    type = if jpeg_scan(f) == :baseline, do: :baseline_jpeg, else: f.type
+    type =
+      if jpeg_scan(f) == :baseline do
+        :baseline_jpeg
+      else
+        f.type
+      end
 
     []
     |> opt("format", cloudflare_format_atom(type))
@@ -1234,18 +1328,40 @@ defmodule Image.Components.URL do
     |> opt_unless_default("metadata", f.metadata, :copyright)
   end
 
-  defp cloudflare_format_atom(:auto), do: "auto"
-  defp cloudflare_format_atom(:jpeg), do: "jpeg"
-  defp cloudflare_format_atom(:baseline_jpeg), do: "baseline-jpeg"
-  defp cloudflare_format_atom(:webp), do: "webp"
-  defp cloudflare_format_atom(:avif), do: "avif"
-  defp cloudflare_format_atom(:json), do: "json"
+  defp cloudflare_format_atom(:auto) do
+    "auto"
+  end
+
+  defp cloudflare_format_atom(:jpeg) do
+    "jpeg"
+  end
+
+  defp cloudflare_format_atom(:baseline_jpeg) do
+    "baseline-jpeg"
+  end
+
+  defp cloudflare_format_atom(:webp) do
+    "webp"
+  end
+
+  defp cloudflare_format_atom(:avif) do
+    "avif"
+  end
+
+  defp cloudflare_format_atom(:json) do
+    "json"
+  end
+
   # Cloudflare has no `png`. Measured on the live CDN, `format=png` is the
   # same as none: a PNG for an image with an alpha band and a JPEG for any
   # other. So no format is written for it, nor for any other it lacks.
-  defp cloudflare_format_atom(_), do: nil
+  defp cloudflare_format_atom(_) do
+    nil
+  end
 
-  defp cloudflare_adjust(nil), do: []
+  defp cloudflare_adjust(nil) do
+    []
+  end
 
   defp cloudflare_adjust(%Operations.Adjust{} = adjust) do
     # Cloudflare takes brightness/contrast/saturation/gamma as raw
@@ -1627,7 +1743,12 @@ defmodule Image.Components.URL do
        when red in 0..255 and green in 0..255 and blue in 0..255 do
     Enum.map_join(
       rgb,
-      &(&1 |> Integer.to_string(16) |> String.pad_leading(2, "0") |> String.downcase())
+      fn channel ->
+        channel
+        |> Integer.to_string(16)
+        |> String.pad_leading(2, "0")
+        |> String.downcase()
+      end
     )
   end
 
@@ -1717,12 +1838,25 @@ defmodule Image.Components.URL do
     :erlang.float_to_binary(value, [:compact, decimals: 2])
   end
 
-  defp opt(acc, _key, nil), do: acc
-  defp opt(acc, _key, false), do: acc
-  defp opt(acc, key, value), do: acc ++ ["#{key}=#{value}"]
+  defp opt(acc, _key, nil) do
+    acc
+  end
 
-  defp opt_unless_default(acc, _key, value, default) when value == default, do: acc
-  defp opt_unless_default(acc, key, value, _default), do: opt(acc, key, value)
+  defp opt(acc, _key, false) do
+    acc
+  end
+
+  defp opt(acc, key, value) do
+    acc ++ ["#{key}=#{value}"]
+  end
+
+  defp opt_unless_default(acc, _key, value, default) when value == default do
+    acc
+  end
+
+  defp opt_unless_default(acc, key, value, _default) do
+    opt(acc, key, value)
+  end
 
   # Cloudflare expects raw multipliers as compact numeric strings
   # (e.g. `1.4` not `1.4000`). Render integers without a decimal.
@@ -1853,7 +1987,7 @@ defmodule Image.Components.URL do
 
         rest = stage -- [resize, rotate]
 
-        Enum.reject([[crop | rest], [pad], List.wrap(rotate)], &(&1 == []))
+        Enum.reject([[crop | rest], [pad], List.wrap(rotate)], &Enum.empty?/1)
 
       _other ->
         [stage]
@@ -1978,7 +2112,9 @@ defmodule Image.Components.URL do
     []
   end
 
-  defp cloudinary_resize(nil), do: []
+  defp cloudinary_resize(nil) do
+    []
+  end
 
   defp cloudinary_resize(%Operations.Resize{} = resize) do
     sized = cloudinary_sides(resize)
@@ -2225,7 +2361,9 @@ defmodule Image.Components.URL do
     :erlang.float_to_binary(min(z, 1) * 1.0, [:compact, decimals: 4])
   end
 
-  defp cloudinary_face_zoom(_gravity, _z), do: nil
+  defp cloudinary_face_zoom(_gravity, _z) do
+    nil
+  end
 
   # Cloudinary's default is `c_scale`, which stretches to both
   # dimensions, so `:contain` is written as `c_fit`; with one dimension
@@ -2243,32 +2381,99 @@ defmodule Image.Components.URL do
   # `c_lfill` is the fill that never enlarges, `:crop`, and the nearest
   # to `:aspect_crop`. A fit Cloudinary cannot express is written as
   # `c_fit`, since leaving it out would stretch to `c_scale`.
-  defp cloudinary_fit(:cover), do: "fill"
-  defp cloudinary_fit(:crop), do: "lfill"
-  defp cloudinary_fit(:aspect_crop), do: "lfill"
-  defp cloudinary_fit(:extract), do: "crop"
-  defp cloudinary_fit(:pad), do: "pad"
-  defp cloudinary_fit(:pad_extend), do: "pad"
-  defp cloudinary_fit(:pad_scale_down), do: "lpad"
+  defp cloudinary_fit(:cover) do
+    "fill"
+  end
+
+  defp cloudinary_fit(:crop) do
+    "lfill"
+  end
+
+  defp cloudinary_fit(:aspect_crop) do
+    "lfill"
+  end
+
+  defp cloudinary_fit(:extract) do
+    "crop"
+  end
+
+  defp cloudinary_fit(:pad) do
+    "pad"
+  end
+
+  defp cloudinary_fit(:pad_extend) do
+    "pad"
+  end
+
+  defp cloudinary_fit(:pad_scale_down) do
+    "lpad"
+  end
+
   # `c_mpad` pads a smaller image unscaled, as `:pad_extract` does, but
   # grows the canvas for a larger one rather than cut it.
-  defp cloudinary_fit(fit) when fit in [:pad_unscaled, :pad_extract], do: "mpad"
-  defp cloudinary_fit(:scale_up), do: "mfit"
-  defp cloudinary_fit(:scale_down), do: "limit"
-  defp cloudinary_fit(:squeeze), do: "scale"
-  defp cloudinary_fit(_contain), do: "fit"
+  defp cloudinary_fit(fit) when fit in [:pad_unscaled, :pad_extract] do
+    "mpad"
+  end
 
-  defp cloudinary_gravity(:center), do: "center"
-  defp cloudinary_gravity(:auto), do: "auto"
-  defp cloudinary_gravity(:face), do: "face"
-  defp cloudinary_gravity(:north), do: "north"
-  defp cloudinary_gravity(:north_east), do: "north_east"
-  defp cloudinary_gravity(:north_west), do: "north_west"
-  defp cloudinary_gravity(:south), do: "south"
-  defp cloudinary_gravity(:south_east), do: "south_east"
-  defp cloudinary_gravity(:south_west), do: "south_west"
-  defp cloudinary_gravity(:east), do: "east"
-  defp cloudinary_gravity(:west), do: "west"
+  defp cloudinary_fit(:scale_up) do
+    "mfit"
+  end
+
+  defp cloudinary_fit(:scale_down) do
+    "limit"
+  end
+
+  defp cloudinary_fit(:squeeze) do
+    "scale"
+  end
+
+  defp cloudinary_fit(_contain) do
+    "fit"
+  end
+
+  defp cloudinary_gravity(:center) do
+    "center"
+  end
+
+  defp cloudinary_gravity(:auto) do
+    "auto"
+  end
+
+  defp cloudinary_gravity(:face) do
+    "face"
+  end
+
+  defp cloudinary_gravity(:north) do
+    "north"
+  end
+
+  defp cloudinary_gravity(:north_east) do
+    "north_east"
+  end
+
+  defp cloudinary_gravity(:north_west) do
+    "north_west"
+  end
+
+  defp cloudinary_gravity(:south) do
+    "south"
+  end
+
+  defp cloudinary_gravity(:south_east) do
+    "south_east"
+  end
+
+  defp cloudinary_gravity(:south_west) do
+    "south_west"
+  end
+
+  defp cloudinary_gravity(:east) do
+    "east"
+  end
+
+  defp cloudinary_gravity(:west) do
+    "west"
+  end
 
   defp cloudinary_gravity({:pixel, x, y}) when is_pixel(x) and is_pixel(y) do
     "xy_center"
@@ -2278,9 +2483,13 @@ defmodule Image.Components.URL do
     "xy_center"
   end
 
-  defp cloudinary_gravity(_), do: nil
+  defp cloudinary_gravity(_) do
+    nil
+  end
 
-  defp cloudinary_format(nil), do: []
+  defp cloudinary_format(nil) do
+    []
+  end
 
   defp cloudinary_format(%Operations.Format{} = f) do
     []
@@ -2289,9 +2498,17 @@ defmodule Image.Components.URL do
     |> cl_opt("fl", cloudinary_scan(jpeg_scan(f) || cloudinary_default_scan(f)))
   end
 
-  defp cloudinary_scan(:progressive), do: "progressive"
-  defp cloudinary_scan(:baseline), do: "progressive:none"
-  defp cloudinary_scan(_default), do: nil
+  defp cloudinary_scan(:progressive) do
+    "progressive"
+  end
+
+  defp cloudinary_scan(:baseline) do
+    "progressive:none"
+  end
+
+  defp cloudinary_scan(_default) do
+    nil
+  end
 
   # Measured on the live CDN: a JPEG is progressive above 13,000 pixels,
   # unless a `q_` number is written, which makes it baseline at any size.
@@ -2310,15 +2527,37 @@ defmodule Image.Components.URL do
     nil
   end
 
-  defp cloudinary_format_atom(:auto), do: "auto"
-  defp cloudinary_format_atom(type) when type in [:jpeg, :baseline_jpeg], do: "jpg"
-  defp cloudinary_format_atom(:png), do: "png"
-  defp cloudinary_format_atom(:webp), do: "webp"
-  defp cloudinary_format_atom(:avif), do: "avif"
-  defp cloudinary_format_atom(:jxl), do: "jxl"
-  defp cloudinary_format_atom(_), do: nil
+  defp cloudinary_format_atom(:auto) do
+    "auto"
+  end
 
-  defp cloudinary_adjust_effects(nil), do: []
+  defp cloudinary_format_atom(type) when type in [:jpeg, :baseline_jpeg] do
+    "jpg"
+  end
+
+  defp cloudinary_format_atom(:png) do
+    "png"
+  end
+
+  defp cloudinary_format_atom(:webp) do
+    "webp"
+  end
+
+  defp cloudinary_format_atom(:avif) do
+    "avif"
+  end
+
+  defp cloudinary_format_atom(:jxl) do
+    "jxl"
+  end
+
+  defp cloudinary_format_atom(_) do
+    nil
+  end
+
+  defp cloudinary_adjust_effects(nil) do
+    []
+  end
 
   # Cloudinary's own strengths, in the order image_plug applies them. The
   # live CDN goes on past the documented 100 for the first two.
@@ -2416,11 +2655,21 @@ defmodule Image.Components.URL do
     ["e_#{name}:#{level}"]
   end
 
-  defp cl_opt(acc, _key, nil), do: acc
-  defp cl_opt(acc, key, value), do: acc ++ ["#{key}_#{value}"]
+  defp cl_opt(acc, _key, nil) do
+    acc
+  end
 
-  defp cl_opt_unless_default(acc, _key, value, default) when value == default, do: acc
-  defp cl_opt_unless_default(acc, key, value, _default), do: cl_opt(acc, key, value)
+  defp cl_opt(acc, key, value) do
+    acc ++ ["#{key}_#{value}"]
+  end
+
+  defp cl_opt_unless_default(acc, _key, value, default) when value == default do
+    acc
+  end
+
+  defp cl_opt_unless_default(acc, key, value, _default) do
+    cl_opt(acc, key, value)
+  end
 
   # ─── imgix projection ─────────────────────────────────────────────
 
@@ -2483,11 +2732,13 @@ defmodule Image.Components.URL do
   # alpha of `AARRGGBB` (measured on the live CDN: `00` is no tint and
   # `FF` the same as no alpha).
   defp imgix_tint(%Operations.Tint{color: color} = tint) do
-    with rgb when is_binary(rgb) <- rgb_hex(color),
-         alpha when alpha > 0 <- tint_alpha(Map.get(tint, :strength)) do
+    rgb = rgb_hex(color)
+    alpha = tint_alpha(Map.get(tint, :strength))
+
+    if is_binary(rgb) and alpha > 0 do
       qs([], "monochrome", imgix_color({:hex, rgb, alpha}))
     else
-      _none -> []
+      []
     end
   end
 
@@ -2517,7 +2768,9 @@ defmodule Image.Components.URL do
     nil
   end
 
-  defp imgix_resize(nil), do: []
+  defp imgix_resize(nil) do
+    []
+  end
 
   defp imgix_resize(%Operations.Resize{} = r) do
     gravity = focal_gravity(r.gravity)
@@ -2570,62 +2823,158 @@ defmodule Image.Components.URL do
     |> decimal()
   end
 
-  defp imgix_fit(:contain), do: "clip"
-  defp imgix_fit(:cover), do: "crop"
+  defp imgix_fit(:contain) do
+    "clip"
+  end
+
+  defp imgix_fit(:cover) do
+    "crop"
+  end
+
   # imgix's `fit=min` crops to the aspect ratio without enlarging. It is
   # `:aspect_crop`, and the nearest to `:crop`, which `fit=crop` would
   # enlarge.
-  defp imgix_fit(:crop), do: "min"
-  defp imgix_fit(:aspect_crop), do: "min"
-  defp imgix_fit(:pad), do: "fill"
-  defp imgix_fit(:pad_extend), do: "clamp"
+  defp imgix_fit(:crop) do
+    "min"
+  end
+
+  defp imgix_fit(:aspect_crop) do
+    "min"
+  end
+
+  defp imgix_fit(:pad) do
+    "fill"
+  end
+
+  defp imgix_fit(:pad_extend) do
+    "clamp"
+  end
+
   # `fillmax` is also the nearest `:pad_extract`: it pads a smaller image
   # unscaled, but scales a larger one down rather than cut it.
-  defp imgix_fit(fit) when fit in [:pad_scale_down, :pad_extract], do: "fillmax"
-  defp imgix_fit(:scale_down), do: "max"
-  defp imgix_fit(:squeeze), do: "scale"
-  defp imgix_fit(_), do: nil
+  defp imgix_fit(fit) when fit in [:pad_scale_down, :pad_extract] do
+    "fillmax"
+  end
 
-  defp imgix_crop(:center), do: nil
-  defp imgix_crop(:north), do: "top"
-  defp imgix_crop(:south), do: "bottom"
-  defp imgix_crop(:east), do: "right"
-  defp imgix_crop(:west), do: "left"
-  defp imgix_crop(:north_east), do: "top,right"
-  defp imgix_crop(:north_west), do: "top,left"
-  defp imgix_crop(:south_east), do: "bottom,right"
-  defp imgix_crop(:south_west), do: "bottom,left"
-  defp imgix_crop(:face), do: "faces"
-  defp imgix_crop(:auto), do: "entropy"
-  defp imgix_crop({:focal, _, _}), do: "focalpoint"
-  defp imgix_crop(_), do: nil
+  defp imgix_fit(:scale_down) do
+    "max"
+  end
 
-  defp imgix_format(nil), do: []
+  defp imgix_fit(:squeeze) do
+    "scale"
+  end
+
+  defp imgix_fit(_) do
+    nil
+  end
+
+  defp imgix_crop(:center) do
+    nil
+  end
+
+  defp imgix_crop(:north) do
+    "top"
+  end
+
+  defp imgix_crop(:south) do
+    "bottom"
+  end
+
+  defp imgix_crop(:east) do
+    "right"
+  end
+
+  defp imgix_crop(:west) do
+    "left"
+  end
+
+  defp imgix_crop(:north_east) do
+    "top,right"
+  end
+
+  defp imgix_crop(:north_west) do
+    "top,left"
+  end
+
+  defp imgix_crop(:south_east) do
+    "bottom,right"
+  end
+
+  defp imgix_crop(:south_west) do
+    "bottom,left"
+  end
+
+  defp imgix_crop(:face) do
+    "faces"
+  end
+
+  defp imgix_crop(:auto) do
+    "entropy"
+  end
+
+  defp imgix_crop({:focal, _, _}) do
+    "focalpoint"
+  end
+
+  defp imgix_crop(_) do
+    nil
+  end
+
+  defp imgix_format(nil) do
+    []
+  end
 
   defp imgix_format(%Operations.Format{type: :auto, quality: q}) do
-    [{"auto", "format,compress"}] |> qs_unless_default("q", q, 75)
+    qs_unless_default([{"auto", "format,compress"}], "q", q, 75)
   end
 
   # imgix's `pjpg` is progressive at any size. It has no JPEG that never
   # is: `jpg` is progressive above 128x128 (measured on the live CDN), so it
   # is the nearest baseline one.
   defp imgix_format(%Operations.Format{} = f) do
-    type = if jpeg_scan(f) == :progressive, do: :progressive_jpeg, else: f.type
+    type =
+      if jpeg_scan(f) == :progressive do
+        :progressive_jpeg
+      else
+        f.type
+      end
 
     []
     |> qs("fm", imgix_format_atom(type))
     |> qs_unless_default("q", f.quality, 75)
   end
 
-  defp imgix_format_atom(type) when type in [:jpeg, :baseline_jpeg], do: "jpg"
-  defp imgix_format_atom(:progressive_jpeg), do: "pjpg"
-  defp imgix_format_atom(:png), do: "png"
-  defp imgix_format_atom(:webp), do: "webp"
-  defp imgix_format_atom(:avif), do: "avif"
-  defp imgix_format_atom(:jxl), do: "jxl"
-  defp imgix_format_atom(_), do: nil
+  defp imgix_format_atom(type) when type in [:jpeg, :baseline_jpeg] do
+    "jpg"
+  end
 
-  defp imgix_adjust(nil), do: []
+  defp imgix_format_atom(:progressive_jpeg) do
+    "pjpg"
+  end
+
+  defp imgix_format_atom(:png) do
+    "png"
+  end
+
+  defp imgix_format_atom(:webp) do
+    "webp"
+  end
+
+  defp imgix_format_atom(:avif) do
+    "avif"
+  end
+
+  defp imgix_format_atom(:jxl) do
+    "jxl"
+  end
+
+  defp imgix_format_atom(_) do
+    nil
+  end
+
+  defp imgix_adjust(nil) do
+    []
+  end
 
   # imgix's own strengths. The live CDN reads decimals, and goes on past the
   # documented -100 and 100.
@@ -2818,11 +3167,21 @@ defmodule Image.Components.URL do
     nil
   end
 
-  defp qs(acc, _key, nil), do: acc
-  defp qs(acc, key, value), do: acc ++ [{key, to_string(value)}]
+  defp qs(acc, _key, nil) do
+    acc
+  end
 
-  defp qs_unless_default(acc, _key, value, default) when value == default, do: acc
-  defp qs_unless_default(acc, key, value, _default), do: qs(acc, key, value)
+  defp qs(acc, key, value) do
+    acc ++ [{key, to_string(value)}]
+  end
+
+  defp qs_unless_default(acc, _key, value, default) when value == default do
+    acc
+  end
+
+  defp qs_unless_default(acc, key, value, _default) do
+    qs(acc, key, value)
+  end
 
   # ─── ImageKit projection ──────────────────────────────────────────
 
@@ -2849,14 +3208,16 @@ defmodule Image.Components.URL do
 
   defp imagekit_trim(%Operations.Trim{mode: :border, threshold: threshold})
        when is_integer(threshold) do
-    ["t-#{threshold |> max(1) |> min(99)}"]
+    ["t-#{min(max(threshold, 1), 99)}"]
   end
 
   defp imagekit_trim(_trim) do
     []
   end
 
-  defp imagekit_resize(nil), do: []
+  defp imagekit_resize(nil) do
+    []
+  end
 
   defp imagekit_resize(%Operations.Resize{} = resize) do
     r = %{resize | gravity: imagekit_placement(resize)}
@@ -2956,24 +3317,50 @@ defmodule Image.Components.URL do
     :erlang.float_to_binary(min(z, 1) * 1.0, [:compact, decimals: 4])
   end
 
-  defp imagekit_face_zoom(_), do: nil
+  defp imagekit_face_zoom(_) do
+    nil
+  end
 
-  defp imagekit_fit(:contain), do: {"c", "at_max_enlarge"}
+  defp imagekit_fit(:contain) do
+    {"c", "at_max_enlarge"}
+  end
+
   # ImageKit has no enlarge-only fit; a contain is the nearest.
-  defp imagekit_fit(:scale_up), do: {"c", "at_max_enlarge"}
-  defp imagekit_fit(:scale_down), do: {"c", "at_max"}
-  defp imagekit_fit(:squeeze), do: {"c", "force"}
-  defp imagekit_fit(:outside), do: {"c", "at_least"}
-  defp imagekit_fit(:extract), do: {"cm", "extract"}
+  defp imagekit_fit(:scale_up) do
+    {"c", "at_max_enlarge"}
+  end
+
+  defp imagekit_fit(:scale_down) do
+    {"c", "at_max"}
+  end
+
+  defp imagekit_fit(:squeeze) do
+    {"c", "force"}
+  end
+
+  defp imagekit_fit(:outside) do
+    {"c", "at_least"}
+  end
+
+  defp imagekit_fit(:extract) do
+    {"cm", "extract"}
+  end
+
   # `pad_resize` enlarges, so it is `:pad`, and the nearest to
   # `:pad_scale_down`. `pad_extract` is `:pad_extract`, and the nearest
   # `:pad_unscaled`: it pads a smaller image unscaled, but cuts a larger
   # one rather than grow the canvas.
-  defp imagekit_fit(fit) when fit in [:pad, :pad_scale_down, :pad_extend],
-    do: {"cm", "pad_resize"}
+  defp imagekit_fit(fit) when fit in [:pad, :pad_scale_down, :pad_extend] do
+    {"cm", "pad_resize"}
+  end
 
-  defp imagekit_fit(fit) when fit in [:pad_unscaled, :pad_extract], do: {"cm", "pad_extract"}
-  defp imagekit_fit(_cover), do: {"c", nil}
+  defp imagekit_fit(fit) when fit in [:pad_unscaled, :pad_extract] do
+    {"cm", "pad_extract"}
+  end
+
+  defp imagekit_fit(_cover) do
+    {"c", nil}
+  end
 
   # ImageKit places a crop by its top-left corner (`x`, `y`) or its
   # centre (`xc`, `yc`), in the pixels of the resized image, or of the
@@ -2986,24 +3373,64 @@ defmodule Image.Components.URL do
     nil
   end
 
-  defp imagekit_focus(:center), do: "center"
-  defp imagekit_focus(:auto), do: "auto"
-  defp imagekit_focus(:face), do: "face"
-  defp imagekit_focus(:north), do: "top"
-  defp imagekit_focus(:south), do: "bottom"
-  defp imagekit_focus(:east), do: "right"
-  defp imagekit_focus(:west), do: "left"
-  defp imagekit_focus(:north_east), do: "top_right"
-  defp imagekit_focus(:north_west), do: "top_left"
-  defp imagekit_focus(:south_east), do: "bottom_right"
-  defp imagekit_focus(:south_west), do: "bottom_left"
-  defp imagekit_focus(_), do: nil
+  defp imagekit_focus(:center) do
+    "center"
+  end
 
-  defp imagekit_format(nil), do: []
+  defp imagekit_focus(:auto) do
+    "auto"
+  end
+
+  defp imagekit_focus(:face) do
+    "face"
+  end
+
+  defp imagekit_focus(:north) do
+    "top"
+  end
+
+  defp imagekit_focus(:south) do
+    "bottom"
+  end
+
+  defp imagekit_focus(:east) do
+    "right"
+  end
+
+  defp imagekit_focus(:west) do
+    "left"
+  end
+
+  defp imagekit_focus(:north_east) do
+    "top_right"
+  end
+
+  defp imagekit_focus(:north_west) do
+    "top_left"
+  end
+
+  defp imagekit_focus(:south_east) do
+    "bottom_right"
+  end
+
+  defp imagekit_focus(:south_west) do
+    "bottom_left"
+  end
+
+  defp imagekit_focus(_) do
+    nil
+  end
+
+  defp imagekit_format(nil) do
+    []
+  end
 
   # ImageKit's JPEG is baseline unless `pr-true` (measured on the live CDN).
   defp imagekit_format(%Operations.Format{} = f) do
-    progressive = if jpeg_scan(f) == :progressive, do: "true"
+    progressive =
+      if jpeg_scan(f) == :progressive do
+        "true"
+      end
 
     []
     |> ik_opt("f", imagekit_format_atom(f.type))
@@ -3011,12 +3438,29 @@ defmodule Image.Components.URL do
     |> ik_opt("pr", progressive)
   end
 
-  defp imagekit_format_atom(:auto), do: "auto"
-  defp imagekit_format_atom(type) when type in [:jpeg, :baseline_jpeg], do: "jpg"
-  defp imagekit_format_atom(:png), do: "png"
-  defp imagekit_format_atom(:webp), do: "webp"
-  defp imagekit_format_atom(:avif), do: "avif"
-  defp imagekit_format_atom(_), do: nil
+  defp imagekit_format_atom(:auto) do
+    "auto"
+  end
+
+  defp imagekit_format_atom(type) when type in [:jpeg, :baseline_jpeg] do
+    "jpg"
+  end
+
+  defp imagekit_format_atom(:png) do
+    "png"
+  end
+
+  defp imagekit_format_atom(:webp) do
+    "webp"
+  end
+
+  defp imagekit_format_atom(:avif) do
+    "avif"
+  end
+
+  defp imagekit_format_atom(_) do
+    nil
+  end
 
   defp imagekit_blur_sharpen(pipeline) do
     []
@@ -3104,11 +3548,21 @@ defmodule Image.Components.URL do
     nil
   end
 
-  defp ik_opt(acc, _key, nil), do: acc
-  defp ik_opt(acc, key, value), do: acc ++ ["#{key}-#{value}"]
+  defp ik_opt(acc, _key, nil) do
+    acc
+  end
 
-  defp ik_opt_unless_default(acc, _key, value, default) when value == default, do: acc
-  defp ik_opt_unless_default(acc, key, value, _default), do: ik_opt(acc, key, value)
+  defp ik_opt(acc, key, value) do
+    acc ++ ["#{key}-#{value}"]
+  end
+
+  defp ik_opt_unless_default(acc, _key, value, default) when value == default do
+    acc
+  end
+
+  defp ik_opt_unless_default(acc, key, value, _default) do
+    ik_opt(acc, key, value)
+  end
 
   # ─── IIIF Image API 3.0 projection ───────────────────────────────
   #
@@ -3142,7 +3596,9 @@ defmodule Image.Components.URL do
   # When absent, defaults to `full`. The :cover-fit collision
   # documented in the moduledoc is NOT auto-mapped to `square`
   # (decision: drop).
-  defp iiif_region(nil), do: "full"
+  defp iiif_region(nil) do
+    "full"
+  end
 
   defp iiif_region(%{__struct__: mod, units: :square}) when mod == Operations.Crop do
     "square"
@@ -3167,7 +3623,9 @@ defmodule Image.Components.URL do
   # Defensive — absorb a Crop op even if `Operations.Crop` is not yet
   # defined in image_plug. Lets Phase 1 ship before Phase 2 lands
   # the IR addition; it just always produces `full`.
-  defp iiif_region(_), do: "full"
+  defp iiif_region(_) do
+    "full"
+  end
 
   defp iiif_pixels(value, least) do
     value
@@ -3247,12 +3705,15 @@ defmodule Image.Components.URL do
     min(percent, 100)
   end
 
-  defp iiif_size(nil), do: "max"
+  defp iiif_size(nil) do
+    "max"
+  end
 
   # `:pad_unscaled` and `:pad_extract` never scale, so IIIF serves the
   # image at its own size.
-  defp iiif_size(%Operations.Resize{fit: fit}) when fit in [:pad_unscaled, :pad_extract],
-    do: "max"
+  defp iiif_size(%Operations.Resize{fit: fit}) when fit in [:pad_unscaled, :pad_extract] do
+    "max"
+  end
 
   # With no size there is nothing to scale to, and `^max` asks for the
   # largest enlargement the server allows, so it is written only for a
@@ -3266,7 +3727,13 @@ defmodule Image.Components.URL do
   end
 
   defp iiif_size(%Operations.Resize{} = r) do
-    upscale_prefix = if iiif_upscale?(r), do: "^", else: ""
+    upscale_prefix =
+      if iiif_upscale?(r) do
+        "^"
+      else
+        ""
+      end
+
     body = iiif_size_body(r)
     "#{upscale_prefix}#{body}"
   end
@@ -3294,15 +3761,24 @@ defmodule Image.Components.URL do
   # A `w,` or `,h` larger than the image is an error in IIIF. A box with one
   # very long side (`!w,99999`) should avoid that, but servers in use answer
   # it with the full-size image or an error, so the plain form is written.
-  defp iiif_size_body(%Operations.Resize{width: w, height: nil}), do: "#{w},"
-  defp iiif_size_body(%Operations.Resize{width: nil, height: h}), do: ",#{h}"
+  defp iiif_size_body(%Operations.Resize{width: w, height: nil}) do
+    "#{w},"
+  end
 
-  defp iiif_size_body(%Operations.Resize{width: w, height: h, fit: :squeeze}), do: "#{w},#{h}"
+  defp iiif_size_body(%Operations.Resize{width: nil, height: h}) do
+    ",#{h}"
+  end
+
+  defp iiif_size_body(%Operations.Resize{width: w, height: h, fit: :squeeze}) do
+    "#{w},#{h}"
+  end
 
   # IIIF's size can only fit the whole image within a box (`!w,h`) or
   # stretch it to one (`w,h`). It cannot crop or pad, so every fit
   # other than `:squeeze` fits within the box rather than distort.
-  defp iiif_size_body(%Operations.Resize{width: w, height: h}), do: "!#{w},#{h}"
+  defp iiif_size_body(%Operations.Resize{width: w, height: h}) do
+    "!#{w},#{h}"
+  end
 
   # Rotation — IIIF 3.0 accepts any 0..360 angle plus an optional
   # leading `!` for mirror-then-rotate. We don't currently emit
@@ -3350,29 +3826,61 @@ defmodule Image.Components.URL do
 
   # Format — IIIF requires a literal extension. `:auto` falls
   # back to the configured `:iiif_format` default (jpg).
-  defp iiif_format_extension(nil, default), do: iiif_format_atom(default)
+  defp iiif_format_extension(nil, default) do
+    iiif_format_atom(default)
+  end
 
-  defp iiif_format_extension(%Operations.Format{type: :auto}, default),
-    do: iiif_format_atom(default)
+  defp iiif_format_extension(%Operations.Format{type: :auto}, default) do
+    iiif_format_atom(default)
+  end
 
-  defp iiif_format_extension(%Operations.Format{type: type}, _default), do: iiif_format_atom(type)
+  defp iiif_format_extension(%Operations.Format{type: type}, _default) do
+    iiif_format_atom(type)
+  end
 
-  defp iiif_format_atom(:jpeg), do: "jpg"
-  defp iiif_format_atom(:png), do: "png"
-  defp iiif_format_atom(:gif), do: "gif"
-  defp iiif_format_atom(:webp), do: "webp"
-  defp iiif_format_atom(:tiff), do: "tif"
-  defp iiif_format_atom(:jp2), do: "jp2"
-  defp iiif_format_atom(:pdf), do: "pdf"
-  defp iiif_format_atom(_), do: "jpg"
+  defp iiif_format_atom(:jpeg) do
+    "jpg"
+  end
+
+  defp iiif_format_atom(:png) do
+    "png"
+  end
+
+  defp iiif_format_atom(:gif) do
+    "gif"
+  end
+
+  defp iiif_format_atom(:webp) do
+    "webp"
+  end
+
+  defp iiif_format_atom(:tiff) do
+    "tif"
+  end
+
+  defp iiif_format_atom(:jp2) do
+    "jp2"
+  end
+
+  defp iiif_format_atom(:pdf) do
+    "pdf"
+  end
+
+  defp iiif_format_atom(_) do
+    "jpg"
+  end
 
   # IIIF numbers — integers as integers, floats compactly. The
   # spec doesn't mandate trailing-zero stripping but cleaner URLs.
-  defp format_iiif_num(n) when is_integer(n), do: Integer.to_string(n)
+  defp format_iiif_num(n) when is_integer(n) do
+    Integer.to_string(n)
+  end
 
   defp format_iiif_num(n) when is_float(n) do
-    if n == trunc(n),
-      do: Integer.to_string(trunc(n)),
-      else: :erlang.float_to_binary(n, [:compact, decimals: 4])
+    if n == trunc(n) do
+      Integer.to_string(trunc(n))
+    else
+      :erlang.float_to_binary(n, [:compact, decimals: 4])
+    end
   end
 end

@@ -133,6 +133,8 @@ defmodule Image.Components.Signing.ImageKit do
   end
 
   defp hmac(key, payload) when is_binary(key) and is_binary(payload) do
-    :crypto.mac(:hmac, :sha, key, payload) |> Base.encode16(case: :lower)
+    :hmac
+    |> :crypto.mac(:sha, key, payload)
+    |> Base.encode16(case: :lower)
   end
 end

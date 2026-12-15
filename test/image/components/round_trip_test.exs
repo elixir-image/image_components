@@ -104,39 +104,40 @@ defmodule Image.Components.RoundTripTest do
   # and parsing back yields `:contain` — a documented lossy
   # mapping in the conformance guide. Excluded here because the
   # round-trip property only holds for the safe subset.
-  defp non_default_fit(:cloudflare),
-    do:
-      member_of([
-        :contain,
-        :scale_down,
-        :cover,
-        :crop,
-        :pad,
-        :squeeze,
-        :aspect_crop,
-        :scale_up
-      ])
+  defp non_default_fit(:cloudflare) do
+    member_of([
+      :contain,
+      :scale_down,
+      :cover,
+      :crop,
+      :pad,
+      :squeeze,
+      :aspect_crop,
+      :scale_up
+    ])
+  end
 
-  defp non_default_fit(:cloudinary),
-    do:
-      member_of([
-        :cover,
-        :crop,
-        :extract,
-        :pad,
-        :pad_scale_down,
-        :pad_unscaled,
-        :scale_down,
-        :scale_up,
-        :squeeze
-      ])
+  defp non_default_fit(:cloudinary) do
+    member_of([
+      :cover,
+      :crop,
+      :extract,
+      :pad,
+      :pad_scale_down,
+      :pad_unscaled,
+      :scale_down,
+      :scale_up,
+      :squeeze
+    ])
+  end
 
-  defp non_default_fit(:imgix),
-    do:
-      member_of([:cover, :aspect_crop, :pad, :pad_scale_down, :pad_extend, :scale_down, :squeeze])
+  defp non_default_fit(:imgix) do
+    member_of([:cover, :aspect_crop, :pad, :pad_scale_down, :pad_extend, :scale_down, :squeeze])
+  end
 
-  defp non_default_fit(:imagekit),
-    do: member_of([:pad, :scale_down, :squeeze, :outside, :extract, :pad_extract])
+  defp non_default_fit(:imagekit) do
+    member_of([:pad, :scale_down, :squeeze, :outside, :extract, :pad_extract])
+  end
 
   # Cloudinary takes `:auto` and `:face` only where a fit crops to a size,
   # so the builder leaves them out of any other URL.

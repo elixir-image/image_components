@@ -53,8 +53,13 @@ defmodule Image.Components.Signing.Imgix do
     append_query(base, "#{@signature_param}=#{signature}")
   end
 
-  defp encode_expiry(nil), do: nil
-  defp encode_expiry(value) when is_integer(value), do: "#{@expiry_param}=#{value}"
+  defp encode_expiry(nil) do
+    nil
+  end
+
+  defp encode_expiry(value) when is_integer(value) do
+    "#{@expiry_param}=#{value}"
+  end
 
   defp encode_expiry(%DateTime{} = dt) do
     "#{@expiry_param}=#{DateTime.to_unix(dt)}"

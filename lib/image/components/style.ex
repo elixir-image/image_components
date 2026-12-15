@@ -54,8 +54,13 @@ defmodule Image.Components.Style do
     }
   end
 
-  defp child_css(_class, nil), do: ""
-  defp child_css(class, child_rules), do: ".#{class} img{#{child_rules}}"
+  defp child_css(_class, nil) do
+    ""
+  end
+
+  defp child_css(class, child_rules) do
+    ".#{class} img{#{child_rules}}"
+  end
 
   defp digest(rules, child_rules) do
     :sha256
@@ -70,17 +75,26 @@ defmodule Image.Components.Style do
     end
   end
 
-  defp valid_nonce(_nonce), do: nil
+  defp valid_nonce(_nonce) do
+    nil
+  end
 
   # LiveView renders `style={nil}` as `style=""`, which a strict
   # Content-Security-Policy still reports, so absent values are left
   # out of the attribute map rather than set to `nil`.
-  defp put_present(attributes, _key, nil), do: attributes
-  defp put_present(attributes, key, value), do: Map.put(attributes, key, value)
+  defp put_present(attributes, _key, nil) do
+    attributes
+  end
+
+  defp put_present(attributes, key, value) do
+    Map.put(attributes, key, value)
+  end
 
   defp join_styles(rules, style) when is_binary(style) and style != "" do
     rules <> ";" <> style
   end
 
-  defp join_styles(rules, _style), do: rules
+  defp join_styles(rules, _style) do
+    rules
+  end
 end

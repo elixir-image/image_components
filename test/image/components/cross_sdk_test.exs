@@ -106,7 +106,9 @@ defmodule Image.Components.CrossSdkTest do
           "cloud_name" => "demo",
           "options" => %{
             "transformation" => [
-              %{"width" => 400, "crop" => "fill", "gravity" => "face", "zoom" => 0.6}
+              # A face crop takes the centre where no face is found, as on
+              # the other CDNs, which Cloudinary writes `g_face:center`.
+              %{"width" => 400, "crop" => "fill", "gravity" => "face:center", "zoom" => 0.6}
             ]
           }
         })
@@ -358,7 +360,11 @@ defmodule Image.Components.CrossSdkTest do
         end
 
       {^port, {:exit_status, _}} ->
-        if acc == "", do: :timeout, else: {:ok, acc}
+        if acc == "" do
+          :timeout
+        else
+          {:ok, acc}
+        end
     after
       10_000 ->
         send(port, {self(), :close})

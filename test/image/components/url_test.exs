@@ -1036,7 +1036,7 @@ defmodule Image.Components.URLTest do
             %Operations.Vignette{strength: value}
           ] do
         pipeline = %Pipeline{operations: [op], output: nil}
-        assert provider |> then(&apply(URL, &1, [pipeline, []])) |> is_binary()
+        assert is_binary(apply(URL, provider, [pipeline, []]))
       end
     end
 

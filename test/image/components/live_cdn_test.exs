@@ -734,7 +734,7 @@ defmodule Image.Components.LiveCdnTest do
         pipeline = Image.Components.build_pipeline(%{width: 200, brightness: 0, format: :jpeg})
         {:ok, image, _content_type} = fetch_image(demo_url(unquote(provider), pipeline))
 
-        assert image |> Image.average!() |> Enum.all?(&(&1 < 5))
+        assert Enum.all?(Image.average!(image), &(&1 < 5))
       end
     end
 
@@ -1062,7 +1062,11 @@ defmodule Image.Components.LiveCdnTest do
   end
 
   defp jpeg_scan(body) do
-    if String.contains?(body, <<0xFF, 0xC2>>), do: :progressive, else: :baseline
+    if String.contains?(body, <<0xFF, 0xC2>>) do
+      :progressive
+    else
+      :baseline
+    end
   end
 
   # Neither demo image has a face, so a face crop is cut where its fallback

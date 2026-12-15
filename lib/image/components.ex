@@ -576,9 +576,13 @@ defmodule Image.Components do
     end
   end
 
-  defp valid_placeholder(_placeholder), do: nil
+  defp valid_placeholder(_placeholder) do
+    nil
+  end
 
-  defp placeholder_rules(nil), do: nil
+  defp placeholder_rules(nil) do
+    nil
+  end
 
   defp placeholder_rules(placeholder) do
     "background-image:url(#{placeholder});background-size:cover;" <>
@@ -678,10 +682,21 @@ defmodule Image.Components do
     positive_integer(value)
   end
 
-  defp valid(:quality, value) when is_integer(value) and value in 1..100, do: value
-  defp valid(:face_zoom, value) when is_number(value) and value >= 0 and value <= 1, do: value
-  defp valid(:fit, value) when value in @fits, do: value
-  defp valid(:gravity, value) when value in @gravities, do: value
+  defp valid(:quality, value) when is_integer(value) and value in 1..100 do
+    value
+  end
+
+  defp valid(:face_zoom, value) when is_number(value) and value >= 0 and value <= 1 do
+    value
+  end
+
+  defp valid(:fit, value) when value in @fits do
+    value
+  end
+
+  defp valid(:gravity, value) when value in @gravities do
+    value
+  end
 
   defp valid(:gravity, {form, x, y} = value)
        when form in [:xy, :focal] and is_number(x) and is_number(y) and x >= 0 and x <= 1 and
@@ -695,19 +710,30 @@ defmodule Image.Components do
     value
   end
 
-  defp valid(:format, value) when value in @formats, do: value
+  defp valid(:format, value) when value in @formats do
+    value
+  end
 
-  defp valid(key, value) when key in [:blur, :sharpen] and is_number(value) and value > 0,
-    do: value
+  defp valid(key, value) when key in [:blur, :sharpen] and is_number(value) and value > 0 do
+    value
+  end
 
-  defp valid(:vignette, value) when is_number(value) and value > 0 and value <= 1, do: value
+  defp valid(:vignette, value) when is_number(value) and value > 0 and value <= 1 do
+    value
+  end
 
   defp valid(key, value)
-       when key in [:brightness, :contrast, :saturation] and is_number(value) and value >= 0,
-       do: value
+       when key in [:brightness, :contrast, :saturation] and is_number(value) and value >= 0 do
+    value
+  end
 
-  defp valid(:gamma, value) when is_number(value) and value > 0, do: value
-  defp valid(:iiif_quality, value) when value in @iiif_qualities, do: value
+  defp valid(:gamma, value) when is_number(value) and value > 0 do
+    value
+  end
+
+  defp valid(:iiif_quality, value) when value in @iiif_qualities do
+    value
+  end
 
   defp valid(:rotate, value) when is_number(value) do
     value
@@ -723,14 +749,17 @@ defmodule Image.Components do
     end
   end
 
-  defp valid(_key, _value), do: nil
+  defp valid(_key, _value) do
+    nil
+  end
 
   # A region whose origin is non-negative and whose size is positive;
   # percentages stay within `0..100`. Anything else is `nil`.
   defp valid_region({:pixels, x, y, w, h} = region)
        when is_integer(x) and is_integer(y) and is_integer(w) and is_integer(h) and x >= 0 and
-              y >= 0 and w > 0 and h > 0,
-       do: region
+              y >= 0 and w > 0 and h > 0 do
+    region
+  end
 
   defp valid_region({:percent, x, y, w, h} = region)
        when is_number(x) and is_number(y) and is_number(w) and is_number(h) do
@@ -741,31 +770,53 @@ defmodule Image.Components do
     end
   end
 
-  defp valid_region(:full), do: :full
-  defp valid_region(:square), do: :square
-  defp valid_region(_region), do: nil
+  defp valid_region(:full) do
+    :full
+  end
+
+  defp valid_region(:square) do
+    :square
+  end
+
+  defp valid_region(_region) do
+    nil
+  end
 
   defp percent_span?(origin, size) do
     origin >= 0 and size > 0 and origin + size <= 100
   end
 
-  defp maybe_prepend(ops, [], _builder), do: ops
-  defp maybe_prepend(ops, fields, builder), do: [builder.(fields) | ops]
+  defp maybe_prepend(ops, [], _builder) do
+    ops
+  end
 
-  defp maybe_prepend_blur(ops, nil), do: ops
+  defp maybe_prepend(ops, fields, builder) do
+    [builder.(fields) | ops]
+  end
 
-  defp maybe_prepend_blur(ops, sigma),
-    do: [%Operations.Blur{sigma: min(sigma, @max_sigma) * 1.0} | ops]
+  defp maybe_prepend_blur(ops, nil) do
+    ops
+  end
 
-  defp maybe_prepend_sharpen(ops, nil), do: ops
+  defp maybe_prepend_blur(ops, sigma) do
+    [%Operations.Blur{sigma: min(sigma, @max_sigma) * 1.0} | ops]
+  end
 
-  defp maybe_prepend_sharpen(ops, sigma),
-    do: [%Operations.Sharpen{sigma: min(sigma, @max_sigma) * 1.0} | ops]
+  defp maybe_prepend_sharpen(ops, nil) do
+    ops
+  end
 
-  defp maybe_prepend_vignette(ops, nil), do: ops
+  defp maybe_prepend_sharpen(ops, sigma) do
+    [%Operations.Sharpen{sigma: min(sigma, @max_sigma) * 1.0} | ops]
+  end
 
-  defp maybe_prepend_vignette(ops, strength),
-    do: [%Operations.Vignette{strength: strength * 1.0} | ops]
+  defp maybe_prepend_vignette(ops, nil) do
+    ops
+  end
+
+  defp maybe_prepend_vignette(ops, strength) do
+    [%Operations.Vignette{strength: strength * 1.0} | ops]
+  end
 
   defp maybe_prepend_rotate(ops, nil) do
     ops
@@ -793,7 +844,9 @@ defmodule Image.Components do
     [%Operations.Background{color: color} | ops]
   end
 
-  defp maybe_prepend_tint(ops, nil), do: ops
+  defp maybe_prepend_tint(ops, nil) do
+    ops
+  end
 
   defp maybe_prepend_tint(ops, color) do
     case normalise_color(color) do
@@ -806,10 +859,13 @@ defmodule Image.Components do
   # convenience forms — hex string ("#aabbcc" or "aabbcc"),
   # already-an-RGB-list — and normalise to a 3-element int
   # list. Anything else is silently dropped.
-  defp normalise_color([r, g, b]) when r in 0..255 and g in 0..255 and b in 0..255,
-    do: [r, g, b]
+  defp normalise_color([r, g, b]) when r in 0..255 and g in 0..255 and b in 0..255 do
+    [r, g, b]
+  end
 
-  defp normalise_color("#" <> rest), do: normalise_color(rest)
+  defp normalise_color("#" <> rest) do
+    normalise_color(rest)
+  end
 
   defp normalise_color(<<hex::binary-size(6)>>) do
     case Base.decode16(hex, case: :mixed) do
@@ -818,7 +874,9 @@ defmodule Image.Components do
     end
   end
 
-  defp normalise_color(_), do: nil
+  defp normalise_color(_) do
+    nil
+  end
 
   # IIIF quality — `:gray` ⇒ ensure an `Operations.Adjust{saturation: 0.0}`
   # is in the pipeline; `:bitonal` ⇒ ensure an `Operations.Threshold` (black
@@ -826,9 +884,17 @@ defmodule Image.Components do
   # providers ignore the resulting ops if their URL grammar can't
   # carry them; for `:iiif`, this is what
   # `Image.Components.URL.iiif/2`'s quality detector reads.
-  defp maybe_apply_iiif_quality(ops, nil), do: ops
-  defp maybe_apply_iiif_quality(ops, :default), do: ops
-  defp maybe_apply_iiif_quality(ops, :color), do: ops
+  defp maybe_apply_iiif_quality(ops, nil) do
+    ops
+  end
+
+  defp maybe_apply_iiif_quality(ops, :default) do
+    ops
+  end
+
+  defp maybe_apply_iiif_quality(ops, :color) do
+    ops
+  end
 
   defp maybe_apply_iiif_quality(ops, :gray) do
     {existing_adjust, others} = pop_op(ops, Operations.Adjust)
@@ -852,8 +918,13 @@ defmodule Image.Components do
   # not yet defined (Phase 2a of the IIIF rollout) this silently
   # drops the region — `Image.Components.URL.iiif/2`'s `iiif_region/1`
   # then emits `full`.
-  defp maybe_prepend_region(ops, nil), do: ops
-  defp maybe_prepend_region(ops, :full), do: ops
+  defp maybe_prepend_region(ops, nil) do
+    ops
+  end
+
+  defp maybe_prepend_region(ops, :full) do
+    ops
+  end
 
   defp maybe_prepend_region(ops, :square) do
     [%Operations.Crop{units: :square} | ops]
@@ -892,19 +963,38 @@ defmodule Image.Components do
     derive_size(width, height, ratio)
   end
 
-  defp derive_size(nil, nil, _ratio), do: {nil, nil}
-  defp derive_size(width, nil, nil), do: {width, nil}
-  defp derive_size(nil, height, nil), do: {nil, height}
-  defp derive_size(width, nil, ratio), do: {width, max(round(width / ratio), 1)}
-  defp derive_size(nil, height, ratio), do: {max(round(height * ratio), 1), height}
-  defp derive_size(width, height, _ratio), do: {width, height}
+  defp derive_size(nil, nil, _ratio) do
+    {nil, nil}
+  end
+
+  defp derive_size(width, nil, nil) do
+    {width, nil}
+  end
+
+  defp derive_size(nil, height, nil) do
+    {nil, height}
+  end
+
+  defp derive_size(width, nil, ratio) do
+    {width, max(round(width / ratio), 1)}
+  end
+
+  defp derive_size(nil, height, ratio) do
+    {max(round(height * ratio), 1), height}
+  end
+
+  defp derive_size(width, height, _ratio) do
+    {width, height}
+  end
 
   defp positive_integer(value)
        when is_integer(value) and value > 0 and value <= @max_dimension do
     value
   end
 
-  defp positive_integer(_value), do: nil
+  defp positive_integer(_value) do
+    nil
+  end
 
   defp normalise_aspect_ratio(ratio)
        when is_number(ratio) and ratio >= 1 / @max_dimension and ratio <= @max_dimension do
@@ -917,7 +1007,9 @@ defmodule Image.Components do
     width / height
   end
 
-  defp normalise_aspect_ratio(_ratio), do: nil
+  defp normalise_aspect_ratio(_ratio) do
+    nil
+  end
 
   # An explicit `srcset` wins and is emitted with the caller's
   # `sizes` as given. Otherwise a width-descriptor `srcset` is
@@ -934,8 +1026,13 @@ defmodule Image.Components do
     end
   end
 
-  defp default_sizes(nil), do: "100vw"
-  defp default_sizes(width), do: "(min-width: #{width}px) #{width}px, 100vw"
+  defp default_sizes(nil) do
+    "100vw"
+  end
+
+  defp default_sizes(width) do
+    "(min-width: #{width}px) #{width}px, 100vw"
+  end
 
   # One `<url> <w>w` row per valid entry of `:widths`, ascending
   # and de-duplicated. Each row keeps the `width`:`height` ratio
@@ -962,7 +1059,9 @@ defmodule Image.Components do
     |> Enum.sort()
   end
 
-  defp valid_widths(_assigns), do: []
+  defp valid_widths(_assigns) do
+    []
+  end
 
   defp srcset_row_url(assigns, row_width, url_options) do
     build_url(assigns.provider, srcset_row_pipeline(assigns, row_width), url_options)
@@ -1038,14 +1137,33 @@ defmodule Image.Components do
     max(round(row_width * base_height / base_width), 1)
   end
 
-  defp scaled_height(_base_width, _base_height, _row_width), do: nil
+  defp scaled_height(_base_width, _base_height, _row_width) do
+    nil
+  end
 
-  defp build_url(:cloudflare, pipeline, options), do: URL.cloudflare(pipeline, options)
-  defp build_url(:cloudinary, pipeline, options), do: URL.cloudinary(pipeline, options)
-  defp build_url(:imgix, pipeline, options), do: URL.imgix(pipeline, options)
-  defp build_url(:imagekit, pipeline, options), do: URL.imagekit(pipeline, options)
-  defp build_url(:iiif, pipeline, options), do: URL.iiif(pipeline, options)
-  defp build_url(_provider, _pipeline, options), do: valid_text(options[:source_path])
+  defp build_url(:cloudflare, pipeline, options) do
+    URL.cloudflare(pipeline, options)
+  end
+
+  defp build_url(:cloudinary, pipeline, options) do
+    URL.cloudinary(pipeline, options)
+  end
+
+  defp build_url(:imgix, pipeline, options) do
+    URL.imgix(pipeline, options)
+  end
+
+  defp build_url(:imagekit, pipeline, options) do
+    URL.imagekit(pipeline, options)
+  end
+
+  defp build_url(:iiif, pipeline, options) do
+    URL.iiif(pipeline, options)
+  end
+
+  defp build_url(_provider, _pipeline, options) do
+    valid_text(options[:source_path])
+  end
 
   # The `type` of a `<source>`. `:auto` has none, as the provider chooses.
   defp mime(:auto) do

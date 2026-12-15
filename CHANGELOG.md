@@ -2,7 +2,11 @@
 
 All notable changes to this project will be documented in this file. See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [v0.6.0] — Unreleased
+## [v0.6.0] — 2026-12-15
+
+### Breaking changes
+
+* Requires Image 1.3 and image_plug 0.6 (`{:image, "~> 1.3"}`, `{:image_plug, "~> 0.6"}`), whose `Format` has the `:jxl` type.
 
 ### Added
 

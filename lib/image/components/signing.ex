@@ -70,8 +70,13 @@ defmodule Image.Components.Signing do
     append_query(base_with_expiry, "#{@signature_param}=#{signature}")
   end
 
-  defp encode_expiry(nil), do: nil
-  defp encode_expiry(value) when is_integer(value), do: "#{@expiry_param}=#{value}"
+  defp encode_expiry(nil) do
+    nil
+  end
+
+  defp encode_expiry(value) when is_integer(value) do
+    "#{@expiry_param}=#{value}"
+  end
 
   defp encode_expiry(%DateTime{} = dt) do
     "#{@expiry_param}=#{DateTime.to_unix(dt)}"
@@ -85,6 +90,8 @@ defmodule Image.Components.Signing do
   end
 
   defp hmac(key, payload) when is_binary(key) and is_binary(payload) do
-    :crypto.mac(:hmac, :sha256, key, payload) |> Base.encode16(case: :lower)
+    :hmac
+    |> :crypto.mac(:sha256, key, payload)
+    |> Base.encode16(case: :lower)
   end
 end

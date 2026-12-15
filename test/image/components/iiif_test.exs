@@ -362,7 +362,11 @@ defmodule Image.Components.IIIFTest do
 
         # /iiif/3/<id>/<region>/<size>/<rotation>/<quality>.<format>
         # → 7 leading segments after splitting on /
-        segments = url |> String.trim_leading("/") |> String.split("/")
+        segments =
+          url
+          |> String.trim_leading("/")
+          |> String.split("/")
+
         assert length(segments) == 7, "expected 7 path components in #{url}"
       end
     end
